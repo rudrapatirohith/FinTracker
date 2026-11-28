@@ -189,6 +189,34 @@ export default function LoanTracker() {
     }
   }
 
+  const handleDeleteLoan = async (loan: Loan) => {
+    // Deleting a loan also deletes its associated payment history through the
+    // database's ON DELETE CASCADE constraint, so make that consequence explicit.
+    const confirmed = confirm(
+      `Permanently delete "${loan.loanName}" and all payments recorded against it? This cannot be undone.`
+    )
+    if (!confirmed) return
+    if (!accessToken) {
+      setError("Your session has expired. Please sign in again.")
+      return
+    }
+
+    setLoading(true)
+    setError("")
+    setSuccess("")
+    try {
+      await apiRequest<void>(`${API.loans}/${loan.id}`, accessToken, {
+        method: "DELETE",
+      })
+      setSuccess("Loan and its payment history deleted successfully.")
+      await fetchData()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Failed to delete loan")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -658,12 +686,25 @@ export default function LoanTracker() {
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-medium">{loan.interestRate}% interest</div>
-                    <div className="text-xs text-muted-foreground">
-                      Principal: {loan.currency === "INR" ? "₹" : "$"}
-                      {loan.principalAmount.toLocaleString()}
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="text-sm font-medium">{loan.interestRate}% interest</div>
+                      <div className="text-xs text-muted-foreground">
+                        Principal: {loan.currency === "INR" ? "₹" : "$"}
+                        {loan.principalAmount.toLocaleString()}
+                      </div>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${loan.loanName}`}
+                      title="Delete loan and its payment history"
+                      onClick={() => handleDeleteLoan(loan)}
+                      disabled={loading}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
                   </div>
                 </div>
               ))}
