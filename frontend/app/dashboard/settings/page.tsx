@@ -51,7 +51,7 @@ const timezones = [
 ]
 
 export default function SettingsPage() {
-  const { user, accessToken, isLoading: authLoading } = useAuth()
+  const { user, accessToken } = useAuth()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -68,9 +68,8 @@ export default function SettingsPage() {
   })
 
   useEffect(() => {
-    if (authLoading) return
-    void fetchUserData()
-  }, [authLoading, accessToken])
+    fetchUserData()
+  }, [])
 
   const fetchUserData = async () => {
     if (!accessToken) {

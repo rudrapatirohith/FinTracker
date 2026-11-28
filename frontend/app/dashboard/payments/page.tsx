@@ -67,7 +67,7 @@ const frequencies = [
 ]
 
 export default function ScheduledPaymentsPage() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { accessToken } = useAuth()
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -89,9 +89,8 @@ export default function ScheduledPaymentsPage() {
   })
 
   useEffect(() => {
-    if (authLoading) return
-    void fetchPayments()
-  }, [authLoading, accessToken])
+    fetchPayments()
+  }, [])
 
   const fetchPayments = async () => {
     if (!accessToken) { setLoading(false); return }

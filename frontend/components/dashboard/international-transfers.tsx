@@ -87,7 +87,7 @@ const transferPurposes = [
 ]
 
 export default function InternationalTransfers() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { accessToken } = useAuth()
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -115,12 +115,8 @@ export default function InternationalTransfers() {
   })
 
   useEffect(() => {
-    if (authLoading) return
-    void fetchTransfers()
-  }, [authLoading, accessToken])
-
-  useEffect(() => {
-    void fetchCurrentExchangeRate()
+    fetchTransfers()
+    fetchCurrentExchangeRate()
   }, [])
 
   const fetchCurrentExchangeRate = async () => {

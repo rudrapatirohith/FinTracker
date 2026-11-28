@@ -61,7 +61,7 @@ const frequencies = [
 ]
 
 export default function IncomeManagement() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { accessToken } = useAuth()
   const [incomes, setIncomes] = useState<Income[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -84,12 +84,8 @@ export default function IncomeManagement() {
   })
 
   useEffect(() => {
-    if (authLoading) return
-    void fetchIncomes()
-  }, [authLoading, accessToken])
-
-  useEffect(() => {
-    void fetchCurrentExchangeRate()
+    fetchIncomes()
+    fetchCurrentExchangeRate()
   }, [])
 
   const fetchCurrentExchangeRate = async () => {

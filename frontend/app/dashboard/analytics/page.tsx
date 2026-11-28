@@ -100,7 +100,9 @@ export default function AnalyticsPage() {
       const endDate = new Date()
       const startDate = new Date()
       const monthsBack = selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
-      startDate.setMonth(endDate.getMonth() - monthsBack)
+      // Include the current month plus the preceding months so the selected period
+      // matches the legacy UI's 3/6/12 calendar-month buckets.
+      startDate.setMonth(endDate.getMonth() - monthsBack + 1)
       startDate.setDate(1)
 
       // Use local calendar dates rather than UTC conversion so users west/east

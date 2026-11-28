@@ -67,7 +67,7 @@ interface Payment {
 type LoanPaymentWithLoan = { interestAmount: number; currency: string }
 
 export default function LoanTracker() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { accessToken } = useAuth()
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [totalInterestPaid, setTotalInterestPaid] = useState(0)
@@ -95,9 +95,8 @@ export default function LoanTracker() {
   })
 
   useEffect(() => {
-    if (authLoading) return
-    void fetchData()
-  }, [authLoading, accessToken])
+    fetchData()
+  }, [])
 
   useEffect(() => {
     // Auto-calculate total amount when principal or interest changes
