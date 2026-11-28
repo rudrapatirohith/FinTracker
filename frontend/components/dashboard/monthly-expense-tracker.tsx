@@ -70,7 +70,7 @@ const expenseCategories = [
 const paymentMethods = ["Cash", "Credit Card", "Debit Card", "Bank Transfer", "Digital Wallet", "UPI", "Other"]
 
 export default function MonthlyExpenseTracker() {
-  const { accessToken } = useAuth()
+  const { accessToken, isLoading: authLoading } = useAuth()
   const [expenses, setExpenses] = useState<MonthlyExpense[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -93,8 +93,12 @@ export default function MonthlyExpenseTracker() {
   })
 
   useEffect(() => {
-    fetchExpenses()
-    fetchCurrentExchangeRate()
+    if (authLoading) return
+    void fetchExpenses()
+  }, [authLoading, accessToken])
+
+  useEffect(() => {
+    void fetchCurrentExchangeRate()
   }, [])
 
   const fetchCurrentExchangeRate = async () => {
