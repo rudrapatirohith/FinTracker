@@ -256,7 +256,9 @@ export async function apiRequest<T>(
       problem?.detail ??
         problem?.message ??
         problem?.title ??
-        `Request failed (HTTP ${response.status}).`,
+        (response.status === 403
+          ? "You do not have permission to perform this action (HTTP 403)."
+          : `Request failed (HTTP ${response.status}).`),
       response.status,
       problem?.title
     );

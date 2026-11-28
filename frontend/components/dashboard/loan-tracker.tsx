@@ -73,6 +73,7 @@ export default function LoanTracker() {
   const [totalInterestPaid, setTotalInterestPaid] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [formError, setFormError] = useState("")
   const [success, setSuccess] = useState("")
 
   // Form states
@@ -154,9 +155,9 @@ export default function LoanTracker() {
   const handleAddLoan = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    setError("")
+    setFormError("")
     if (!accessToken) {
-      setError("Your session has expired. Please sign in again.")
+      setFormError("Your session has expired. Please sign in again.")
       setLoading(false)
       return
     }
@@ -183,7 +184,7 @@ export default function LoanTracker() {
       setLoanForm({ loan_name: "", principal_amount: "", interest_rate: "", currency: "INR" })
       await fetchData()
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to add loan")
+      setFormError(error instanceof Error ? error.message : "Failed to add loan")
     } finally {
       setLoading(false)
     }
@@ -220,9 +221,9 @@ export default function LoanTracker() {
   const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    setError("")
+    setFormError("")
     if (!accessToken) {
-      setError("Your session has expired. Please sign in again.")
+      setFormError("Your session has expired. Please sign in again.")
       setLoading(false)
       return
     }
@@ -230,13 +231,21 @@ export default function LoanTracker() {
       const principalAmount = Number.parseFloat(paymentForm.principal_amount) || 0
       const interestAmount = Number.parseFloat(paymentForm.interest_amount) || 0
       const totalAmount = principalAmount + interestAmount
-      if (totalAmount <= 0 || Number.parseFloat(paymentForm.total_amount) !== totalAmount) {
-        setError("Payment amount must equal principal + interest and be greater than zero.")
+      if (principalAmount < 0 || interestAmount < 0) {
+        setFormError("Principal and interest amounts cannot be negative.")
+        return
+      }
+      if (totalAmount <= 0 || Math.abs(Number.parseFloat(paymentForm.total_amount) - totalAmount) > 0.005) {
+        setFormError("Payment amount must equal principal + interest and be greater than zero.")
         return
       }
       const loan = loans.find((item) => item.id === paymentForm.loan_id)
       if (!loan) {
-        setError("Select a valid loan before recording a payment.")
+        setFormError("Select a valid loan before recording a payment.")
+        return
+      }
+      if (principalAmount > loan.currentBalance + 0.005) {
+        setFormError(`Principal payment cannot exceed the remaining loan balance of ${loan.currency} ${loan.currentBalance.toLocaleString()}.`)
         return
       }
       const payload = {
@@ -261,7 +270,7 @@ export default function LoanTracker() {
       })
       await fetchData()
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to record payment")
+      setFormError(error instanceof Error ? error.message : "Failed to record payment")
     } finally {
       setLoading(false)
     }
@@ -271,18 +280,27 @@ export default function LoanTracker() {
     e.preventDefault()
     if (!editingPayment || !accessToken) return
     setLoading(true)
-    setError("")
+    setFormError("")
     try {
       const principalAmount = Number.parseFloat(paymentForm.principal_amount) || 0
       const interestAmount = Number.parseFloat(paymentForm.interest_amount) || 0
       const totalAmount = principalAmount + interestAmount
+      if (principalAmount < 0 || interestAmount < 0) {
+        setFormError("Principal and interest amounts cannot be negative.")
+        return
+      }
       if (totalAmount <= 0) {
-        setError("Payment amount must be greater than zero.")
+        setFormError("Payment amount must be greater than zero.")
         return
       }
       const loan = loans.find((item) => item.id === editingPayment.loanId)
       if (!loan) {
-        setError("The parent loan for this payment could not be found.")
+        setFormError("The parent loan for this payment could not be found.")
+        return
+      }
+      const availablePrincipal = loan.currentBalance + editingPayment.principalAmount
+      if (principalAmount > availablePrincipal + 0.005) {
+        setFormError(`Principal payment cannot exceed the available balance of ${loan.currency} ${availablePrincipal.toLocaleString()}.`)
         return
       }
       const payload = {
@@ -309,7 +327,7 @@ export default function LoanTracker() {
       })
       await fetchData()
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to update payment")
+      setFormError(error instanceof Error ? error.message : "Failed to update payment")
     } finally {
       setLoading(false)
     }
@@ -391,7 +409,7 @@ export default function LoanTracker() {
           <p className="text-muted-foreground">Track your loans and payments</p>
         </div>
         <div className="flex gap-2">
-          <Dialog open={isAddingLoan} onOpenChange={setIsAddingLoan}>
+          <Dialog open={isAddingLoan} onOpenChange={(open) => { setIsAddingLoan(open); setFormError("") }}>
             <DialogTrigger asChild>
               <Button>
                 <Plus className="mr-2 h-4 w-4" />
@@ -404,6 +422,7 @@ export default function LoanTracker() {
                 <DialogDescription>Enter the details of your new loan</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAddLoan} className="space-y-4">
+                {formError && <Alert variant="destructive" role="alert"><AlertCircle className="h-4 w-4" /><AlertDescription>{formError}</AlertDescription></Alert>}
                 <div className="space-y-2">
                   <Label htmlFor="loan_name">Loan Name</Label>
                   <Input
@@ -467,7 +486,7 @@ export default function LoanTracker() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={isAddingPayment} onOpenChange={setIsAddingPayment}>
+          <Dialog open={isAddingPayment} onOpenChange={(open) => { setIsAddingPayment(open); setFormError("") }}>
             <DialogTrigger asChild>
               <Button variant="outline">
                 <DollarSign className="mr-2 h-4 w-4" />
@@ -489,6 +508,7 @@ export default function LoanTracker() {
               </Alert>
 
               <form onSubmit={handleAddPayment} className="space-y-4">
+                {formError && <Alert variant="destructive" role="alert"><AlertCircle className="h-4 w-4" /><AlertDescription>{formError}</AlertDescription></Alert>}
                 <div className="space-y-2">
                   <Label htmlFor="loan_select">Select Loan</Label>
                   <Select
@@ -794,7 +814,7 @@ export default function LoanTracker() {
       </Card>
 
       {/* Edit Payment Dialog */}
-      <Dialog open={!!editingPayment} onOpenChange={() => setEditingPayment(null)}>
+      <Dialog open={!!editingPayment} onOpenChange={(open) => { if (!open) setEditingPayment(null); setFormError("") }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Payment</DialogTitle>
@@ -809,6 +829,7 @@ export default function LoanTracker() {
           </Alert>
 
           <form onSubmit={handleEditPayment} className="space-y-4">
+            {formError && <Alert variant="destructive" role="alert"><AlertCircle className="h-4 w-4" /><AlertDescription>{formError}</AlertDescription></Alert>}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit_principal_amount">
