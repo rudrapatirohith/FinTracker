@@ -7,6 +7,7 @@
  * The outer orbit represents current outstanding debt. Values remain in DOM.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { formatCurrency } from "@/lib/utils";
 
 interface Props { income: number; expenses: number; transfers: number; debt: number; currency: string; }
@@ -39,7 +40,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
     return () => { observer.disconnect(); query.removeEventListener?.("change", sync); };
   }, []);
 
-  const handlePointer = (event: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointer = (event: PointerEvent<HTMLDivElement>) => {
     if (reduced || event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
     setTilt({
