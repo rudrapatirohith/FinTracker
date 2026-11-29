@@ -187,3 +187,7 @@ The assistant is now a responsive contextual workspace with route-aware starter 
 
 ### Realized transfer semantics
 The shared reporting CTE now includes only transfers whose status is `completed` in the `TRANSFER` metric. Pending transfers have not left the account and failed transfers did not complete, so neither is counted as realized cash outflow. The PostgreSQL repository integration test inserts completed, pending, and failed transfers and verifies that only the completed amount and record count reach the report. No schema change or new endpoint is required.
+
+
+### Dashboard currency integrity
+The dashboard now groups current-month income, expenses, and completed transfers by their original currency, and groups active loan balances by loan currency. A single display-currency control drives the four snapshot measures and the 3D instrument. It never adds unlike currencies or converts historical records using a fixed guessed rate. Recent activity continues to show each individual record in its own currency.
