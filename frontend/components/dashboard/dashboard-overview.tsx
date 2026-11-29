@@ -51,9 +51,7 @@ import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 // -----------------------------------------------------------------------------
 
 interface DashboardData {
-  totalIncome: number;
   totalLoans: number;
-  totalTransfers: number;
   totalExpenses: number;
   activeLoans: number;
   recentActivity: DashboardActivity[];
@@ -96,9 +94,7 @@ export default function DashboardOverview() {
 
   // Dashboard financial data.
   const [data, setData] = useState<DashboardData>({
-    totalIncome: 0,
     totalLoans: 0,
-    totalTransfers: 0,
     totalExpenses: 0,
     activeLoans: 0,
     recentActivity: [],
@@ -177,12 +173,10 @@ export default function DashboardOverview() {
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
       );
 
-      const totalIncome = incomeData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
       const totalLoans = loansData.reduce((sum, item) => {
         const amountInINR = item.currency === "USD" ? item.currentBalance * 83.25 : item.currentBalance;
         return sum + amountInINR;
       }, 0);
-      const totalTransfers = transfersData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
       const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
 
       // The 3D flow visualization compares the same calendar-month window for
@@ -196,9 +190,7 @@ export default function DashboardOverview() {
       const activeLoans = loansData.filter((loan) => loan.status === "active").length;
 
       setData({
-        totalIncome,
         totalLoans,
-        totalTransfers,
         totalExpenses,
         activeLoans,
         recentActivity: [
@@ -280,9 +272,7 @@ export default function DashboardOverview() {
   // 8. Dashboard UI
   // -----------------------------------------------------------------------------
 
-  const incomeUSD = toUSD(data.totalIncome, "INR");
   const debtUSD = toUSD(data.totalLoans, "INR");
-  const transfersUSD = toUSD(data.totalTransfers, "INR");
   const expensesUSD = toUSD(data.totalExpenses, "INR");
 
   return (
@@ -325,7 +315,7 @@ export default function DashboardOverview() {
         </div>
       </section>
 
-      <section className="ft-overview-section">
+      <section className="ft-overview-section ft-scroll-scene">
         <div className="ft-section-heading">
           <div><span className="ft-section-index">01 / AT A GLANCE</span><h2>Your financial snapshot</h2></div>
           <span className="ft-section-note">Select a measure to open its records</span>
