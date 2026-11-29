@@ -204,7 +204,7 @@ export default function AnalyticsPage() {
     if (!rows) return ["USD"]
     return Array.from(new Set([
       ...rows.monthly.map((row) => row.currency),
-      ...rows.categories.filter((row) => !NON_ACTIVITY_METRICS.has(row.metric)).map((row) => row.currency),
+      ...rows.categories.map((row) => row.currency),
     ].filter(Boolean))).sort()
   }, [rows])
 
@@ -307,7 +307,6 @@ export default function AnalyticsPage() {
       categories,
       currentDebt,
       debtSnapshotDate,
-      largestCategory: categories[0] ?? null,
       savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
       comparisonLabel: `vs preceding ${monthsBack}-month window`,
     }
