@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/auth/auth-provider";
-import { API, apiGetPage } from "@/lib/api";
+import { API, apiGetAllPages } from "@/lib/api";
 
 import {
   Card,
@@ -143,21 +143,21 @@ export default function DashboardOverview() {
       setError("");
 
       const [incomePage, loanPage, transferPage, expensePage] = await Promise.all([
-        apiGetPage<DashboardIncomeRow>(`${API.income}?page=0&size=1000&sort=date,desc`, token),
-        apiGetPage<DashboardLoanRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, token),
-        apiGetPage<DashboardTransferRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, token),
-        apiGetPage<DashboardExpenseRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, token),
+        apiGetAllPages<DashboardIncomeRow>(`${API.income}?page=0&size=1000&sort=date,desc`, token),
+        apiGetAllPages<DashboardLoanRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, token),
+        apiGetAllPages<DashboardTransferRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, token),
+        apiGetAllPages<DashboardExpenseRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, token),
       ]);
 
-      const incomeData = incomePage.content;
-      const loansData = loanPage.content;
-      const transfersData = transferPage.content;
+      const incomeData = incomePage;
+      const loansData = loanPage;
+      const transfersData = transferPage;
       const currentDate = new Date();
       const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
         .toISOString().slice(0, 10);
       const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
         .toISOString().slice(0, 10);
-      const expensesData = expensePage.content.filter(
+      const expensesData = expensePage.filter(
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
       );
 
