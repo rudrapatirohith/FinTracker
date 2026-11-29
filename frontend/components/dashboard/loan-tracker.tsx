@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -121,17 +121,17 @@ export default function LoanTracker() {
     }
     try {
       setError("")
-      const loanPage = await apiGetPage<Loan>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken)
-      const loansData = loanPage.content
+      const loanPage = await apiGetAllPages<Loan>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken)
+      const loansData = loanPage
       // Payments are a nested resource because the backend verifies ownership
       // of both the loan and each payment before returning or mutating records.
       const paymentPages = await Promise.all(
         loansData.map(async (loan) => {
-          const page = await apiGetPage<Payment>(
+          const page = await apiGetAllPages<Payment>(
             `${API.loans}/${loan.id}/payments?page=0&size=1000&sort=paymentDate,desc`,
             accessToken
           )
-          return page.content.map((payment) => ({ ...payment, loan }))
+          return page.map((payment) => ({ ...payment, loan }))
         })
       )
       const paymentsData = paymentPages.flat()
