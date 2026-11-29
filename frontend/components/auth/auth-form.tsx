@@ -381,6 +381,13 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
    * Clears old messages when the user switches between Sign In and Sign Up.
    */
   const handleTabChange = (value: string) => {
+    // Radix Tabs exposes a string callback, while this form supports only
+    // the two known authentication modes. Narrow the value before updating
+    // the strongly typed state so an unexpected tab value cannot enter it.
+    if (value !== "signin" && value !== "signup") {
+      return;
+    }
+
     setActiveTab(value);
     setError("");
     setMessage("");
