@@ -5,6 +5,8 @@ import com.fintracker.coreapi.ai.dto.AiChatRequest;
 import com.fintracker.coreapi.ai.dto.AiChatResponse;
 import com.fintracker.coreapi.financial.dto.response.FinancialReportRow;
 import com.fintracker.coreapi.financial.service.FinancialReportingService;
+import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -19,6 +21,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -38,8 +42,13 @@ public class AiAssistantService {
     public AiAssistantService(
             RestClient.Builder restClientBuilder,
             FinancialReportingService reportingService,
-            @Value("${fintracker.ai.gemini.api-key:}") String apiKey) {
-        this.restClient = restClientBuilder.build();
+            @Value("${fintracker.ai.gemini.api-key:}") String apiKey,
+            @Value("${fintracker.ai.connect-timeout:PT3S}") Duration connectTimeout,
+            @Value("${fintracker.ai.read-timeout:PT20S}") Duration readTimeout) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(connectTimeout);
+        requestFactory.setReadTimeout(readTimeout);
+        this.restClient = restClientBuilder.requestFactory(requestFactory).build();
         this.reportingService = reportingService;
         this.apiKey = apiKey;
     }
@@ -120,7 +129,26 @@ public class AiAssistantService {
             log.warn("Gemini request failed with HTTP status {}", exception.getStatusCode().value());
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY, "The AI provider could not complete the request.");
+        } catch (ResourceAccessException exception) {
+            // A bounded connect/read timeout prevents a slow provider from tying up API threads.
+            // Do not log the exception message: transport messages can contain the request URI/key.
+            boolean timedOut = hasSocketTimeout(exception);
+            log.warn("Gemini request failed before receiving a response (timeout={})", timedOut);
+            throw new ResponseStatusException(
+                    timedOut ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.BAD_GATEWAY,
+                    timedOut
+                            ? "The AI provider took too long to respond. Please try again."
+                            : "The AI provider is temporarily unavailable.");
         }
+    }
+
+    private static boolean hasSocketTimeout(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Map<String, Object> geminiMessage(String role, String content) {
