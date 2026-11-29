@@ -51,6 +51,7 @@ import {
   History,
   PieChart,
   Receipt,
+  DollarSign,
 } from "lucide-react";
 
 /**
@@ -184,7 +185,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
           
 
           <div className="flex min-w-0 flex-1 items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <div className="ft-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-sm font-semibold">F</div>
+            <div className="ft-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px]"><DollarSign className="h-[19px] w-[19px]" strokeWidth={2.35} /></div>
 
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-semibold tracking-[-0.035em] text-sidebar-foreground">
