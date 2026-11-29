@@ -44,7 +44,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { toUSD, formatUSDDisplay, formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
 // -----------------------------------------------------------------------------
@@ -52,13 +52,12 @@ import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 // -----------------------------------------------------------------------------
 
 interface DashboardData {
-  totalLoans: number;
-  totalExpenses: number;
   activeLoans: number;
   recentActivity: DashboardActivity[];
-  monthlyIncome: number;
-  monthlyExpenses: number;
-  monthlyTransfers: number;
+  monthlyIncomeByCurrency: Record<string, number>;
+  monthlyExpensesByCurrency: Record<string, number>;
+  monthlyTransfersByCurrency: Record<string, number>;
+  loanBalancesByCurrency: Record<string, number>;
 }
 
 // -----------------------------------------------------------------------------
