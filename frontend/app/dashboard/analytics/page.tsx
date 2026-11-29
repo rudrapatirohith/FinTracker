@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,19 +25,13 @@ import {
 import {
   Activity,
   ArrowDownRight,
-  ArrowUpRight,
   ArrowUpDown,
-  Banknote,
   CalendarDays,
   CreditCard,
-  Download,
   Landmark,
-  PiggyBank,
   Receipt,
   RefreshCw,
-  TrendingDown,
   TrendingUp,
-  Wallet,
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 
@@ -178,7 +172,6 @@ export default function AnalyticsPage() {
       const today = new Date()
       const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
       const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
-      const previousEnd = new Date(currentStart.getFullYear(), currentStart.getMonth(), 0)
       const from = localDate(previousStart)
       const to = localDate(today)
       const currentFrom = localDate(currentStart)
@@ -325,7 +318,6 @@ export default function AnalyticsPage() {
       largestCategory: categories[0] ?? null,
       savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
       comparisonLabel: `vs previous ${monthsBack} months`,
-      previousWindowStart: previousStart,
     }
   }, [rows, currency, monthsBack])
 
@@ -381,7 +373,7 @@ export default function AnalyticsPage() {
           <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
         </div>
         <div className="ft-analytics-lead-side">
-          <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as React.CSSProperties}>
+          <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as CSSProperties}>
             <div><strong>{analytics.savingsRate.toFixed(1)}%</strong><span>NET RETAINED</span></div>
           </div>
           <p>Net cash flow as a share of recorded income. This is not an investment or savings-account balance.</p>
