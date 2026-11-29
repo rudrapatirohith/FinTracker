@@ -295,6 +295,11 @@ export async function apiGetAllPages<T>(
   const [basePath, queryString = ""] = path.split("?", 2);
   const params = new URLSearchParams(queryString);
   params.set("size", String(pageSize));
+  // A unique tie-breaker keeps page boundaries deterministic when user records
+  // share the same business-date or amount sort value.
+  if (!params.getAll("sort").some((sort) => sort.startsWith("id,"))) {
+    params.append("sort", "id,asc");
+  }
 
   const requestPage = (pageNumber: number) => {
     params.set("page", String(pageNumber));
