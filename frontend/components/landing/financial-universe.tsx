@@ -94,6 +94,7 @@ export default function FinancialUniverse({ progress }: SceneProps) {
 
     let program: WebGLProgram | null = null;
     let frame = 0;
+    let isVisible = false;
     let width = 1;
     let height = 1;
     let pointerX = 0;
@@ -168,6 +169,7 @@ export default function FinancialUniverse({ progress }: SceneProps) {
 
     const start = performance.now();
     const draw = (now: number) => {
+      if (!isVisible) return;
       const elapsed = (now - start) / 1000;
       pointerX += (targetX - pointerX) * 0.045;
       pointerY += (targetY - pointerY) * 0.045;
@@ -182,12 +184,19 @@ export default function FinancialUniverse({ progress }: SceneProps) {
       gl.drawArrays(gl.POINTS, 0, count);
       if (!reducedMotion) frame = requestAnimationFrame(draw);
     };
-
-    if (reducedMotion) draw(start);
-    else frame = requestAnimationFrame(draw);
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      isVisible = entry.isIntersecting;
+      cancelAnimationFrame(frame);
+      if (isVisible) {
+        if (reducedMotion) draw(start);
+        else frame = requestAnimationFrame(draw);
+      }
+    }, { rootMargin: "120px" });
+    visibilityObserver.observe(canvas);
 
     return () => {
       cancelAnimationFrame(frame);
+      visibilityObserver.disconnect();
       observer.disconnect();
       canvas.removeEventListener("pointermove", onPointer);
       canvas.removeEventListener("pointerleave", onLeave);
