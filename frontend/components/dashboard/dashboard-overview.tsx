@@ -95,17 +95,17 @@ export default function DashboardOverview() {
 
   // Dashboard financial data.
   const [data, setData] = useState<DashboardData>({
-    totalLoans: 0,
-    totalExpenses: 0,
     activeLoans: 0,
     recentActivity: [],
-    monthlyIncome: 0,
-    monthlyExpenses: 0,
-    monthlyTransfers: 0,
+    monthlyIncomeByCurrency: {},
+    monthlyExpensesByCurrency: {},
+    monthlyTransfersByCurrency: {},
+    loanBalancesByCurrency: {},
   });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedCurrency, setSelectedCurrency] = useState("USD");
 
   // ---------------------------------------------------------------------------
   // 3. Load dashboard data after authentication is restored
@@ -180,25 +180,48 @@ export default function DashboardOverview() {
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
       );
 
-      const totalLoans = loansData.reduce((sum, item) => {
-        const amountInINR = item.currency === "USD" ? item.currentBalance * 83.25 : item.currentBalance;
-        return sum + amountInINR;
-      }, 0);
-      const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currency === "INR" ? item.amount : 0)), 0);
-
-      // The 3D flow visualization compares the same calendar-month window for
-      // income, expenses, and transfers. Outstanding debt remains a balance.
-      const monthlyIncome = incomeData
-        .filter((item) => item.date >= firstDay && item.date <= lastDay)
-        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currency === "INR" ? item.amount : 0)), 0);
-      const monthlyTransfers = transfersData
-        .filter((item) => item.status === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay)
-        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currencySent === "INR" ? item.amountSent : 0)), 0);
-      const activeLoans = loansData.filter((loan) => loan.status === "active").length;
+      // Keep every dashboard comparison inside one native currency. Summing
+      // USD and INR after applying a guessed global rate would make the result
+      // look precise while silently changing the historical meaning.
+      const monthlyIncomeRecords = incomeData.filter(
+        (item) => item.date >= firstDay && item.date <= lastDay
+      );
+      const monthlyTransferRecords = transfersData.filter(
+        (item) => item.status === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
+      );
+      const sumByCurrency = <T,>(
+        records: T[],
+        getCurrency: (record: T) => string,
+        getAmount: (record: T) => number,
+      ) => records.reduce<Record<string, number>>((totals, record) => {
+        const currency = getCurrency(record) || "USD";
+        totals[currency] = (totals[currency] ?? 0) + getAmount(record);
+        return totals;
+      }, {});
+      const monthlyIncomeByCurrency = sumByCurrency(
+        monthlyIncomeRecords,
+        (item) => item.currency,
+        (item) => Number(item.amount),
+      );
+      const monthlyExpensesByCurrency = sumByCurrency(
+        expensesData,
+        (item) => item.currency || "INR",
+        (item) => Number(item.amount),
+      );
+      const monthlyTransfersByCurrency = sumByCurrency(
+        monthlyTransferRecords,
+        (item) => item.currencySent || "USD",
+        (item) => Number(item.amountSent),
+      );
+      const activeLoanRecords = loansData.filter((loan) => loan.status === "active");
+      const loanBalancesByCurrency = sumByCurrency(
+        activeLoanRecords,
+        (loan) => loan.currency || "INR",
+        (loan) => Number(loan.currentBalance),
+      );
+      const activeLoans = activeLoanRecords.length;
 
       setData({
-        totalLoans,
-        totalExpenses,
         activeLoans,
         recentActivity: [
           ...incomeData.map((item) => ({
@@ -229,9 +252,10 @@ export default function DashboardOverview() {
             kind: "transfer" as const,
           })),
         ].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 6),
-        monthlyIncome,
-        monthlyExpenses: totalExpenses,
-        monthlyTransfers,
+        monthlyIncomeByCurrency,
+        monthlyExpensesByCurrency,
+        monthlyTransfersByCurrency,
+        loanBalancesByCurrency,
       });
     } catch (error: unknown) {
       console.error("Error fetching dashboard data:", error);
@@ -279,8 +303,19 @@ export default function DashboardOverview() {
   // 8. Dashboard UI
   // -----------------------------------------------------------------------------
 
-  const debtUSD = toUSD(data.totalLoans, "INR");
-  const expensesUSD = toUSD(data.totalExpenses, "INR");
+  const availableCurrencies = Array.from(new Set([
+    ...Object.keys(data.monthlyIncomeByCurrency),
+    ...Object.keys(data.monthlyExpensesByCurrency),
+    ...Object.keys(data.monthlyTransfersByCurrency),
+    ...Object.keys(data.loanBalancesByCurrency),
+  ])).sort();
+  const displayCurrency = availableCurrencies.includes(selectedCurrency)
+    ? selectedCurrency
+    : availableCurrencies[0] || "USD";
+  const monthlyIncome = data.monthlyIncomeByCurrency[displayCurrency] ?? 0;
+  const monthlyExpenses = data.monthlyExpensesByCurrency[displayCurrency] ?? 0;
+  const monthlyTransfers = data.monthlyTransfersByCurrency[displayCurrency] ?? 0;
+  const currentDebt = data.loanBalancesByCurrency[displayCurrency] ?? 0;
 
   return (
     <div className="ft-overview space-y-9">
@@ -300,7 +335,7 @@ export default function DashboardOverview() {
           </p>
           <div className="ft-overview-lead-metric">
             <span>Income this month</span>
-            <strong>{formatUSDDisplay(toUSD(data.monthlyIncome, "INR"))}</strong>
+            <strong>{formatCurrency(monthlyIncome, displayCurrency)}</strong>
             <small>Recorded from the 1st through today</small>
           </div>
           <div className="ft-overview-actions">
@@ -317,7 +352,7 @@ export default function DashboardOverview() {
             <span>CAPITAL FLOW</span>
             <span>MONTHLY FLOWS + CURRENT BALANCE</span>
           </div>
-          <CapitalFlowScene income={toUSD(data.monthlyIncome, "INR")} expenses={expensesUSD} transfers={toUSD(data.monthlyTransfers, "INR")} debt={debtUSD} />
+          <CapitalFlowScene income={monthlyIncome} expenses={monthlyExpenses} transfers={monthlyTransfers} debt={currentDebt} currency={displayCurrency} />
           <div className="ft-art-footnote">MONTHLY FLOWS + CURRENT DEBT BALANCE · USD</div>
         </div>
       </section>
@@ -325,24 +360,29 @@ export default function DashboardOverview() {
       <section className="ft-overview-section ft-scroll-scene">
         <div className="ft-section-heading">
           <div><span className="ft-section-index">01 / AT A GLANCE</span><h2>Your financial snapshot</h2></div>
-          <span className="ft-section-note">Select a measure to open its records</span>
+          <div className="ft-overview-currency-control">
+            <label htmlFor="dashboard-currency">DISPLAY CURRENCY</label>
+            <select id="dashboard-currency" value={displayCurrency} onChange={(event) => setSelectedCurrency(event.target.value)}>
+              {(availableCurrencies.length ? availableCurrencies : [displayCurrency]).map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+            </select>
+          </div>
         </div>
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income this month</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyIncome, "INR"))}</strong><span>Recorded income</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyIncome, displayCurrency)}</strong><span>Recorded income</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyExpenses, "INR"))}</strong><span>Recorded everyday spending</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyExpenses, displayCurrency)}</strong><span>Recorded everyday spending</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Completed transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyTransfers, "INR"))}</strong><span>Amount sent during this month</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyTransfers, displayCurrency)}</strong><span>Amount sent during this month</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(debtUSD)}</strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(currentDebt, displayCurrency)}</strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
           </Card>
         </div>
       </section>
