@@ -146,7 +146,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="ft-page-workspace ft-settings-page space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground">Manage your account settings and preferences</p>
@@ -172,7 +172,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-settings-page space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground">Manage your account settings and preferences</p>
@@ -200,7 +200,7 @@ export default function SettingsPage() {
             </CardTitle>
             <CardDescription>Update your personal information and preferences</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="ft-page-workspace ft-settings-page space-y-6">
             <div className="flex items-center gap-4">
               <Avatar className="h-20 w-20">
                 <AvatarImage src={user?.avatarUrl || profile?.avatarUrl || "/placeholder.svg"} />

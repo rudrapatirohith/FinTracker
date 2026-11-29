@@ -22,13 +22,11 @@ import { API, apiGetAllPages } from "@/lib/api";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import {
@@ -42,10 +40,11 @@ import {
   Calendar,
   History,
   ShoppingCart,
-  ArrowUpDown,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { toUSD, formatUSDDisplay } from "@/lib/utils";
+import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
 // -----------------------------------------------------------------------------
 // 1. Dashboard data structure
@@ -60,15 +59,16 @@ interface DashboardData {
   recentTransactions: any[];
   monthlyIncome: number;
   monthlyExpenses: number;
+  monthlyTransfers: number;
 }
 
 // -----------------------------------------------------------------------------
 // 2. Dashboard component
 // -----------------------------------------------------------------------------
 
-type DashboardIncomeRow = { inrEquivalent: number | null }
+type DashboardIncomeRow = { inrEquivalent: number | null; date: string }
 type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
-type DashboardTransferRow = { inrEquivalent: number | null }
+type DashboardTransferRow = { inrEquivalent: number | null; transferDate: string }
 type DashboardExpenseRow = { inrEquivalent: number | null; expenseDate: string }
 
 export default function DashboardOverview() {
@@ -91,6 +91,7 @@ export default function DashboardOverview() {
     recentTransactions: [],
     monthlyIncome: 0,
     monthlyExpenses: 0,
+    monthlyTransfers: 0,
   });
 
   const [loading, setLoading] = useState(true);
@@ -169,6 +170,15 @@ export default function DashboardOverview() {
       }, 0);
       const totalTransfers = transfersData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
       const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
+
+      // The 3D flow visualization compares the same calendar-month window for
+      // income, expenses, and transfers. Outstanding debt remains a balance.
+      const monthlyIncome = incomeData
+        .filter((item) => item.date >= firstDay && item.date <= lastDay)
+        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
+      const monthlyTransfers = transfersData
+        .filter((item) => item.transferDate >= firstDay && item.transferDate <= lastDay)
+        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
       const activeLoans = loansData.filter((loan) => loan.status === "active").length;
 
       setData({
@@ -178,8 +188,9 @@ export default function DashboardOverview() {
         totalExpenses,
         activeLoans,
         recentTransactions: [],
-        monthlyIncome: totalIncome,
+        monthlyIncome,
         monthlyExpenses: totalExpenses,
+        monthlyTransfers,
       });
     } catch (error: unknown) {
       console.error("Error fetching dashboard data:", error);
@@ -227,324 +238,117 @@ export default function DashboardOverview() {
   // 8. Dashboard UI
   // -----------------------------------------------------------------------------
 
-  return (
-    <div className="space-y-6">
+  const incomeUSD = toUSD(data.totalIncome, "INR");
+  const debtUSD = toUSD(data.totalLoans, "INR");
+  const transfersUSD = toUSD(data.totalTransfers, "INR");
+  const expensesUSD = toUSD(data.totalExpenses, "INR");
 
-      {/* Error Message */}
+  return (
+    <div className="ft-overview space-y-9">
       {error && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="ft-overview-alert">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      {/* Overview Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-green-500"
-          onClick={() => handleNavigation("/dashboard/income")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-            <DollarSign className="h-4 w-4 text-green-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatUSDDisplay(toUSD(data.totalIncome, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Total Income</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-red-500"
-          onClick={() => handleNavigation("/dashboard/loans")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Debt</CardTitle>
-            <CreditCard className="h-4 w-4 text-red-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatUSDDisplay(toUSD(data.totalLoans, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Active Loans</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-blue-500"
-          onClick={() => handleNavigation("/dashboard/transfers")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Transfers</CardTitle>
-            <ArrowUpDown className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatUSDDisplay(toUSD(data.totalTransfers, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Money Sent</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-purple-500"
-          onClick={() => handleNavigation("/dashboard/expenses")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-purple-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {formatUSDDisplay(toUSD(data.totalExpenses, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Spending</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Financial Summary */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="text-center p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
-          <div className="text-2xl font-bold text-green-600">
-            {formatUSDDisplay(toUSD(data.totalIncome, "INR"))}
+      <section className="ft-overview-hero">
+        <div className="ft-overview-copy">
+          <div className="ft-overview-eyebrow"><span /> YOUR FINANCIAL PICTURE <i /> LIVE ACCOUNT DATA</div>
+          <h1>Money, made<br /><em>clear.</em></h1>
+          <p className="ft-overview-intro">
+            A more considered view of what comes in, what moves out, and what you are building over time.
+          </p>
+          <div className="ft-overview-lead-metric">
+            <span>Income recorded</span>
+            <strong>{formatUSDDisplay(incomeUSD)}</strong>
+            <small>Across all recorded income sources</small>
           </div>
-          <div className="text-sm text-muted-foreground">Total Income</div>
+          <div className="ft-overview-actions">
+            <Button className="ft-primary-action" onClick={() => handleNavigation("/dashboard/income")}>
+              <Plus className="mr-2 h-4 w-4" /> Add income
+            </Button>
+            <Button variant="outline" className="ft-secondary-action" onClick={() => handleNavigation("/dashboard/analytics")}>
+              Explore insights <ArrowUpRight className="ml-2 h-4 w-4" />
+            </Button>
+          </div>
         </div>
-
-        <div className="text-center p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
-          <div className="text-2xl font-bold text-red-600">
-            {formatUSDDisplay(
-              toUSD(data.totalLoans + data.totalExpenses, "INR")
-            )}
+        <div className="ft-overview-art">
+          <div className="ft-art-caption">
+            <span>CAPITAL FLOW</span>
+            <span>MONTHLY FLOWS + CURRENT BALANCE</span>
           </div>
-          <div className="text-sm text-muted-foreground">Total Obligations</div>
+          <CapitalFlowScene income={toUSD(data.monthlyIncome, "INR")} expenses={expensesUSD} transfers={toUSD(data.monthlyTransfers, "INR")} debt={debtUSD} />
+          <div className="ft-art-footnote">MONTHLY FLOWS + CURRENT DEBT BALANCE · USD</div>
         </div>
+      </section>
 
-        <div className="text-center p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
-          <div
-            className={`text-2xl font-bold ${
-              data.totalIncome - data.totalLoans - data.totalExpenses >= 0
-                ? "text-green-600"
-                : "text-red-600"
-            }`}
-          >
-            {formatUSDDisplay(
-              toUSD(
-                data.totalIncome - data.totalLoans - data.totalExpenses,
-                "INR"
-              )
-            )}
-          </div>
-          <div className="text-sm text-muted-foreground">Net Position</div>
+      <section className="ft-overview-section">
+        <div className="ft-section-heading">
+          <div><span className="ft-section-index">01 / AT A GLANCE</span><h2>Your financial snapshot</h2></div>
+          <span className="ft-section-note">Select a measure to open its records</span>
         </div>
-      </div>
+        <div className="ft-snapshot-grid">
+          <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income recorded</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(incomeUSD)}</strong><span>All recorded income</span></CardContent>
+          </Card>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(debtUSD)}</strong><span>{data.activeLoans} active loans</span></CardContent>
+          </Card>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Transfers recorded</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(transfersUSD)}</strong><span>Across recorded transfers</span></CardContent>
+          </Card>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(expensesUSD)}</strong><span>Current calendar month</span></CardContent>
+          </Card>
+        </div>
+      </section>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Quick Actions
-          </CardTitle>
+      <section className="ft-overview-section">
+        <div className="ft-section-heading">
+          <div><span className="ft-section-index">02 / YOUR WORKSPACE</span><h2>Make your next move</h2></div>
+          <span className="ft-section-note">Your most-used tools, one step away</span>
+        </div>
+        <div className="ft-action-grid">
+          {[
+            { title: "Add income", detail: "Record a new source of income", icon: DollarSign, path: "/dashboard/income" },
+            { title: "Manage loans", detail: "Review balances and repayments", icon: CreditCard, path: "/dashboard/loans" },
+            { title: "Send money", detail: "Manage international transfers", icon: Send, path: "/dashboard/transfers" },
+            { title: "Track expenses", detail: "Keep monthly spending in view", icon: ShoppingCart, path: "/dashboard/expenses" },
+            { title: "View activity", detail: "Review your financial history", icon: History, path: "/dashboard/history" },
+            { title: "Analytics", detail: "Understand your financial patterns", icon: BarChart3, path: "/dashboard/analytics" },
+            { title: "Reports", detail: "Build a focused financial report", icon: FileText, path: "/dashboard/reports" },
+            { title: "Scheduled payments", detail: "Keep upcoming payments visible", icon: Calendar, path: "/dashboard/payments" },
+          ].map((action, index) => (
+            <button type="button" className="ft-action-link" key={action.title} onClick={() => handleNavigation(action.path)}>
+              <span className="ft-action-number">{String(index + 1).padStart(2, "0")}</span>
+              <span className="ft-action-icon"><action.icon /></span>
+              <span className="ft-action-copy"><strong>{action.title}</strong><small>{action.detail}</small></span>
+              <span className="ft-action-arrow">↗</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
-          <CardDescription>
-            Quickly access common financial management tasks
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-green-50 hover:border-green-200 dark:hover:bg-green-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/income")}
-            >
-              <DollarSign className="h-6 w-6 text-green-600" />
-              <div className="text-center">
-                <div className="font-medium">Add Income</div>
-                <div className="text-xs text-muted-foreground">Record new income</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-red-50 hover:border-red-200 dark:hover:bg-red-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/loans")}
-            >
-              <CreditCard className="h-6 w-6 text-red-600" />
-              <div className="text-center">
-                <div className="font-medium">Manage Loans</div>
-                <div className="text-xs text-muted-foreground">Track your debt</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-blue-50 hover:border-blue-200 dark:hover:bg-blue-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/transfers")}
-            >
-              <Send className="h-6 w-6 text-blue-600" />
-              <div className="text-center">
-                <div className="font-medium">Send Money</div>
-                <div className="text-xs text-muted-foreground">International transfers</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-purple-50 hover:border-purple-200 dark:hover:bg-purple-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/expenses")}
-            >
-              <ShoppingCart className="h-6 w-6 text-purple-600" />
-              <div className="text-center">
-                <div className="font-medium">Track Expenses</div>
-                <div className="text-xs text-muted-foreground">Monthly spending</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-orange-50 hover:border-orange-200 dark:hover:bg-orange-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/history")}
-            >
-              <History className="h-6 w-6 text-orange-600" />
-              <div className="text-center">
-                <div className="font-medium">View History</div>
-                <div className="text-xs text-muted-foreground">Transaction history</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-teal-50 hover:border-teal-200 dark:hover:bg-teal-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/analytics")}
-            >
-              <BarChart3 className="h-6 w-6 text-teal-600" />
-              <div className="text-center">
-                <div className="font-medium">Analytics</div>
-                <div className="text-xs text-muted-foreground">Financial insights</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-gray-50 hover:border-gray-200 dark:hover:bg-gray-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/reports")}
-            >
-              <FileText className="h-6 w-6 text-gray-600" />
-              <div className="text-center">
-                <div className="font-medium">Reports</div>
-                <div className="text-xs text-muted-foreground">Generate reports</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-indigo-50 hover:border-indigo-200 dark:hover:bg-indigo-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/payments")}
-            >
-              <Calendar className="h-6 w-6 text-indigo-600" />
-              <div className="text-center">
-                <div className="font-medium">Scheduled Payments</div>
-                <div className="text-xs text-muted-foreground">Future payments</div>
-              </div>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" />
-            Recent Activity
-          </CardTitle>
-
-          <CardDescription>
-            Your latest financial transactions and updates
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
-                  <DollarSign className="h-4 w-4 text-green-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Income Management</p>
-                  <p className="text-sm text-muted-foreground">
-                    Track earnings with accurate exchange rates
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">Active</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-                  <CreditCard className="h-4 w-4 text-red-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Loan Tracking</p>
-                  <p className="text-sm text-muted-foreground">
-                    Monitor debt with payment history
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">{data.activeLoans} loans</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center">
-                  <Send className="h-4 w-4 text-blue-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">International Transfers</p>
-                  <p className="text-sm text-muted-foreground">
-                    Send money globally with accurate rates
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">Available</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/20 flex items-center justify-center">
-                  <ShoppingCart className="h-4 w-4 text-purple-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Monthly Expense Tracker</p>
-                  <p className="text-sm text-muted-foreground">
-                    Track current month spending
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">New</Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <section className="ft-overview-bottom">
+        <div className="ft-bottom-statement">
+          <span className="ft-section-index">03 / THE BIGGER PICTURE</span>
+          <h2>Clarity is a<br /><em>better kind of wealth.</em></h2>
+          <p>Explore your trends and keep a clear record of the decisions that shape your financial picture.</p>
+        </div>
+        <div className="ft-bottom-links">
+          <button type="button" onClick={() => handleNavigation("/dashboard/analytics")}>
+            <span><BarChart3 /></span><strong>Explore analytics</strong><small>Patterns, categories and trends</small><b>↗</b>
+          </button>
+          <button type="button" onClick={() => handleNavigation("/dashboard/reports")}>
+            <span><FileText /></span><strong>Review reports</strong><small>Bring your records together</small><b>↗</b>
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

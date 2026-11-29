@@ -162,7 +162,7 @@ export default function AIAssistant() {
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           "fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-200",
-          "bg-blue-600 hover:bg-blue-700 text-white",
+          "ft-ai-launcher",
           open && "rotate-12 scale-90",
         )}
         aria-label="Open AI Financial Assistant"
@@ -174,14 +174,14 @@ export default function AIAssistant() {
       <div
         className={cn(
           "fixed bottom-24 right-6 z-50 w-[380px] max-w-[calc(100vw-3rem)] rounded-2xl shadow-2xl flex flex-col overflow-hidden",
-          "bg-background border border-border",
+          "ft-ai-panel bg-background border border-border",
           "transition-all duration-300 ease-in-out",
           open ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-8 pointer-events-none",
         )}
         style={{ height: "520px" }}
       >
         {/* Panel Header */}
-        <div className="flex items-center gap-3 px-4 py-3 bg-blue-600 text-white flex-shrink-0">
+        <div className="ft-ai-header flex items-center gap-3 px-4 py-3 text-white flex-shrink-0">
           <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
             <Bot className="h-5 w-5" />
           </div>
@@ -210,7 +210,7 @@ export default function AIAssistant() {
                     <button
                       key={q}
                       onClick={() => sendMessage(q)}
-                      className="text-xs text-left px-3 py-2 rounded-lg border border-border hover:bg-muted transition-colors text-foreground"
+                      className="ft-ai-suggestion text-xs text-left px-3 py-2 rounded-lg border border-border hover:bg-muted transition-colors text-foreground"
                     >
                       {q}
                     </button>
@@ -231,7 +231,7 @@ export default function AIAssistant() {
                   className={cn(
                     "max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
                     msg.role === "user"
-                      ? "bg-blue-600 text-white rounded-br-sm"
+                      ? "ft-ai-user-message text-white rounded-br-sm"
                       : "bg-muted text-foreground rounded-bl-sm",
                   )}
                 >

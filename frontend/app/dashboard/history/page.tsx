@@ -180,7 +180,7 @@ export default function TransactionHistoryPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="ft-page-workspace ft-history-page space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Transaction History</h1>
           <p className="text-muted-foreground">View and filter your financial transactions</p>
@@ -202,7 +202,7 @@ export default function TransactionHistoryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-history-page space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Transaction History</h1>
         <p className="text-muted-foreground">View and filter your financial transactions</p>

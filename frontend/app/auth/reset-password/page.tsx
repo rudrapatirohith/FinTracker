@@ -65,8 +65,18 @@ function ResetPasswordForm() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md">
+    <main className="ft-auth-page ft-auth-recovery">
+      <aside className="ft-auth-story">
+        <div className="ft-auth-brand"><span className="ft-brand-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE</small></span></div>
+        <div className="ft-auth-story-content">
+          <span className="ft-auth-story-kicker">A SECURE RESET, MADE SIMPLE</span>
+          <h1>A fresh start,<br/>on your terms.</h1>
+          <p>Choose a new password to secure your FinTracker workspace.</p>
+        </div>
+        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+      </aside>
+      <section className="ft-auth-form-stage">
+      <Card className="ft-auth-card w-full max-w-[470px]">
         <CardHeader>
           <CardTitle>Choose a new password</CardTitle>
           <CardDescription>Use at least 12 characters. This reset link can only be used once.</CardDescription>
@@ -94,6 +104,7 @@ function ResetPasswordForm() {
           </div>
         </CardContent>
       </Card>
+      </section>
     </main>
   )
 }

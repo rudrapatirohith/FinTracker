@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ArrowLeft, ArrowRight, Plus, Trash2, TrendingDown } from "lucide-react"
+import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
 import { toUSD, formatUSDDisplay, formatDate, getCurrentExchangeRate } from "@/lib/utils"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 
@@ -29,10 +29,7 @@ interface Expense {
 }
 
 interface MonthlyStats {
-  totalSpent: number
-  budgetLimit: number
   spent: number
-  remaining: number
 }
 
 const EXPENSE_CATEGORIES = [
@@ -52,12 +49,8 @@ export default function ExpenseTrackerPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [monthlyStats, setMonthlyStats] = useState<MonthlyStats>({
-    totalSpent: 0,
-    budgetLimit: 5000, // Default monthly budget in USD
-    spent: 0,
-    remaining: 5000,
-  })
+  const [monthlyStats, setMonthlyStats] = useState<MonthlyStats>({ spent: 0 })
+  const [actionError, setActionError] = useState("")
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -119,27 +112,26 @@ export default function ExpenseTrackerPage() {
   }, [fetchExpensesForMonth])
 
   const calculateMonthlyStats = (expenseList: Expense[]) => {
-    let totalSpent = 0
-    expenseList.forEach((expense) => {
-      totalSpent += toUSD(expense.amount, expense.currency)
-    })
-
-    const budgetLimit = 5000 // Can be made dynamic per user
-    setMonthlyStats({
-      totalSpent,
-      budgetLimit,
-      spent: totalSpent,
-      remaining: Math.max(0, budgetLimit - totalSpent),
-    })
+    const totalSpent = expenseList.reduce(
+      (sum, expense) => sum + toUSD(expense.amount, expense.currency),
+      0,
+    )
+    setMonthlyStats({ spent: totalSpent })
   }
 
   const handleAddExpense = async () => {
-    if (!newExpense.amount || isNaN(parseFloat(newExpense.amount))) {
-      alert("Please enter a valid amount")
+    setActionError("")
+    const enteredAmount = Number.parseFloat(newExpense.amount)
+    if (!Number.isFinite(enteredAmount) || enteredAmount <= 0) {
+      setActionError("Enter an expense amount greater than zero.")
+      return
+    }
+    if (newExpense.currency === "INR" && (!Number.isFinite(Number.parseFloat(newExpense.exchangeRate)) || Number.parseFloat(newExpense.exchangeRate) <= 0)) {
+      setActionError("Enter a valid INR-to-USD exchange rate greater than zero.")
       return
     }
     if (!accessToken) {
-      alert("Your session has expired. Please sign in again.")
+      setActionError("Your session has expired. Please sign in again.")
       return
     }
     try {
@@ -169,20 +161,24 @@ export default function ExpenseTrackerPage() {
       await fetchExpensesForMonth()
     } catch (error) {
       console.error("Error adding expense:", error)
-      alert(error instanceof Error ? error.message : "Failed to add expense")
+      setActionError(error instanceof Error ? error.message : "Failed to add expense.")
     }
   }
 
   const handleDeleteExpense = async (id: string) => {
     if (!confirm("Are you sure you want to delete this expense?")) return
-    if (!accessToken) return
+    if (!accessToken) {
+      setActionError("Your session has expired. Please sign in again.")
+      return
+    }
     try {
+      setActionError("")
       await apiRequest<void>(`${API.monthlyExpenses}/${id}`, accessToken, { method: "DELETE" })
       setExpenses((current) => current.filter((expense) => expense.id !== id))
       await fetchExpensesForMonth()
     } catch (error) {
       console.error("Error deleting expense:", error)
-      alert(error instanceof Error ? error.message : "Failed to delete expense")
+      setActionError(error instanceof Error ? error.message : "Failed to delete expense.")
     }
   }
 
@@ -198,11 +194,8 @@ export default function ExpenseTrackerPage() {
     setCurrentDate(new Date())
   }
 
-  const isOverBudget = monthlyStats.spent > monthlyStats.budgetLimit
-  const budgetPercentage = (monthlyStats.spent / monthlyStats.budgetLimit) * 100
-
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-expenses-page space-y-6">
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Expense Management</h1>
@@ -236,6 +229,7 @@ export default function ExpenseTrackerPage() {
             <DialogHeader>
               <DialogTitle>Add New Expense</DialogTitle>
             </DialogHeader>
+            {isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
             <div className="space-y-4">
               {/* Category */}
               <div className="space-y-2">
@@ -334,62 +328,41 @@ export default function ExpenseTrackerPage() {
         </Dialog>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
+      {!isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
+
+      {/* Actual month totals — no assumed budget or fabricated remaining balance. */}
+      <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="ft-expense-total">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <CardTitle className="text-sm font-medium">Monthly outflow</CardTitle>
+            <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatUSDDisplay(monthlyStats.spent)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {expenses.length} transaction{expenses.length !== 1 ? "s" : ""}
-            </p>
+            <div className="text-3xl font-bold tracking-tight">{formatUSDDisplay(monthlyStats.spent)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Recorded in {format(currentDate, "MMMM yyyy")}</p>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Budget</CardTitle>
-            <div className="h-4 w-4 rounded-full bg-blue-500" />
+            <CardTitle className="text-sm font-medium">Expense entries</CardTitle>
+            <ReceiptText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatUSDDisplay(monthlyStats.budgetLimit)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Monthly budget limit</p>
+            <div className="text-3xl font-bold tracking-tight">{expenses.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Records in the selected month</p>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Budget Remaining</CardTitle>
-            <div className={`h-4 w-4 rounded-full ${isOverBudget ? "bg-red-500" : "bg-green-500"}`} />
+            <CardTitle className="text-sm font-medium">Average entry</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${isOverBudget ? "text-red-600" : "text-green-600"}`}>
-              {isOverBudget ? "-" : ""}
-              {formatUSDDisplay(monthlyStats.remaining)}
-            </div>
-            {isOverBudget && <p className="text-xs text-red-600 mt-1">Over budget</p>}
+            <div className="text-3xl font-bold tracking-tight">{formatUSDDisplay(expenses.length ? monthlyStats.spent / expenses.length : 0)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Average recorded expense</p>
           </CardContent>
         </Card>
       </div>
-
-      {/* Budget Progress Bar */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Budget Progress</CardTitle>
-          <div className="mt-2 flex items-end gap-2">
-            <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-              <div
-                className={`h-full ${isOverBudget ? "bg-red-500" : "bg-green-500"}`}
-                style={{ width: `${Math.min(budgetPercentage, 100)}%` }}
-              />
-            </div>
-            <span className="text-xs font-semibold text-muted-foreground">{budgetPercentage.toFixed(1)}%</span>
-          </div>
-        </CardHeader>
-      </Card>
 
       {/* Expenses Table */}
       <Card>

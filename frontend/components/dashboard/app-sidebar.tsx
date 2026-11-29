@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 
 import {
@@ -20,6 +21,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import {
@@ -35,12 +37,9 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Separator } from "@/components/ui/separator";
 
 import {
   Home,
-  DollarSign,
   TrendingUp,
   CreditCard,
   PiggyBank,
@@ -138,6 +137,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   // Get the backend sign-out operation from our global auth context.
   const { signOut } = useAuth();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -176,42 +176,34 @@ export function AppSidebar({ user }: AppSidebarProps) {
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r">
-      <SidebarHeader className="border-b">
-        <div className="flex h-16 items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1" />
+    <Sidebar collapsible="icon" className="ft-sidebar border-r">
+      <SidebarHeader className="ft-sidebar-header border-b">
+        <div className="flex h-[68px] items-center gap-2 px-3">
+          {isMobile && <SidebarTrigger className="-ml-1" />}
 
-          <Separator
-            orientation="vertical"
-            className="mr-2 h-4"
-          />
+          
 
-          <div className="flex flex-1 items-center gap-2 group-data-[collapsible=icon]:hidden">
-            <div className="flex-shrink-0 rounded-lg bg-primary p-2">
-              <DollarSign className="h-5 w-5 text-primary-foreground" />
-            </div>
+          <div className="flex min-w-0 flex-1 items-center gap-3 group-data-[collapsible=icon]:justify-center">
+            <div className="ft-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-sm font-semibold">F</div>
 
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold text-sidebar-foreground">
-                FinanceTracker
+              <span className="truncate font-semibold tracking-[-0.035em] text-sidebar-foreground">
+                FinTracker
               </span>
 
-              <span className="truncate text-xs text-sidebar-foreground/70">
-                Personal Finance
+              <span className="truncate text-[9px] font-medium uppercase tracking-[0.18em] text-sidebar-foreground/55">
+                Financial clarity
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
-            <ThemeToggle />
-          </div>
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-2">
+      <SidebarContent className="ft-sidebar-content px-2.5">
         {navigationGroups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel className="px-2 py-2 text-xs font-medium text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
+          <SidebarGroup key={group.label} className="ft-nav-group">
+            <SidebarGroupLabel className="px-3 pb-2 pt-5 text-[9px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/45 group-data-[collapsible=icon]:hidden">
               {group.label}
             </SidebarGroupLabel>
 
@@ -222,18 +214,19 @@ export function AppSidebar({ user }: AppSidebarProps) {
                     <SidebarMenuButton
                       asChild
                       isActive={pathname === item.url}
-                      className="w-full justify-start"
+                      className="ft-nav-item w-full justify-start"
                       tooltip={item.title}
                     >
-                      <a
+                      <Link
                         href={item.url}
-                        className="flex items-center gap-3 px-3 py-2"
+                        onClick={() => { if (isMobile) setOpenMobile(false); }}
+                        className="flex items-center gap-3 px-3 py-[10px]"
                       >
                         <item.icon className="h-4 w-4 flex-shrink-0" />
                         <span className="truncate">
                           {item.title}
                         </span>
-                      </a>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -243,14 +236,14 @@ export function AppSidebar({ user }: AppSidebarProps) {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t p-2">
+      <SidebarFooter className="ft-sidebar-footer border-t p-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
-                  className="w-full data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  className="ft-account-trigger w-full data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
                   <Avatar className="h-8 w-8 flex-shrink-0 rounded-lg">
                     <AvatarImage

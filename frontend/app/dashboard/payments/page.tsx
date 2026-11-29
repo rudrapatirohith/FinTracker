@@ -220,7 +220,7 @@ export default function ScheduledPaymentsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="ft-page-workspace ft-payments-page space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Scheduled Payments</h1>
           <p className="text-muted-foreground">Manage your upcoming payments and reminders</p>
@@ -242,7 +242,7 @@ export default function ScheduledPaymentsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-payments-page space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Scheduled Payments</h1>
         <p className="text-muted-foreground">Manage your upcoming payments and reminders</p>

@@ -321,7 +321,7 @@ export default function InternationalTransfers() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-transfers-page space-y-6">
       {/* Error and Success Messages */}
       {error && (
         <Alert variant="destructive">
@@ -395,15 +395,15 @@ export default function InternationalTransfers() {
       </div>
 
       {/* Transfer Management */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+      <Card className="ft-ledger-card">
+        <CardHeader className="ft-ledger-header">
+          <div className="flex items-center justify-between gap-5">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Send className="h-5 w-5" />
                 International Money Transfers
               </CardTitle>
-              <CardDescription>
+              <CardDescription className="ft-ledger-description">
                 Track international transfers with accurate exchange rates for historical transparency
               </CardDescription>
             </div>

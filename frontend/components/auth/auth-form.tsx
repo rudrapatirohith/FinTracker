@@ -50,7 +50,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 
 import {
-  DollarSign,
   Mail,
   Lock,
   User,
@@ -392,29 +391,28 @@ export default function AuthForm() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md shadow-xl">
+    <div className="ft-auth-page">
+      <aside className="ft-auth-story">
+        <div className="ft-auth-brand"><span className="ft-brand-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE</small></span></div>
+        <div className="ft-auth-story-content">
+          <span className="ft-auth-story-kicker">A CLEARER FINANCIAL PICTURE</span>
+          <h1>See your money<br /><em>with new clarity.</em></h1>
+          <p>Bring income, spending, transfers and repayments into one considered view. Make the next decision with confidence.</p>
+        </div>
+        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+      </aside>
+      <section className="ft-auth-form-stage">
+      <Card className="ft-auth-card w-full max-w-[470px] shadow-xl">
         <CardHeader className="space-y-4 text-center">
-          <div className="flex items-center justify-center gap-2">
-            <div className="bg-primary rounded-lg p-2">
-              <DollarSign className="h-6 w-6 text-primary-foreground" />
-            </div>
-
-            <div className="flex items-center gap-1">
-              <DollarSign className="h-5 w-5 text-primary" />
-              <span className="text-2xl font-bold">
-                FinanceTracker
-              </span>
-            </div>
-          </div>
+          <div className="ft-auth-form-eyebrow">YOUR PERSONAL FINANCIAL WORKSPACE</div>
 
           <div>
             <CardTitle className="text-2xl">
-              Welcome
+              Money, in focus
             </CardTitle>
 
             <CardDescription>
-              Sign in to your account or create a new one
+              Sign in to continue, or create your private workspace
             </CardDescription>
           </div>
         </CardHeader>
@@ -753,6 +751,7 @@ export default function AuthForm() {
           </Tabs>
         </CardContent>
       </Card>
+      </section>
     </div>
   );
 }
