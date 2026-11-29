@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -144,8 +144,8 @@ export default function InternationalTransfers() {
     }
     try {
       setError("")
-      const page = await apiGetPage<Transfer>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken)
-      setTransfers(page.content)
+      const page = await apiGetAllPages<Transfer>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken)
+      setTransfers(page)
     } catch (error) {
       console.error("Error fetching transfers:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch transfers")
