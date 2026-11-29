@@ -337,6 +337,17 @@ export default function AnalyticsPage() {
 
   const netPositive = analytics.current.net >= 0
   const currencyCount = availableCurrencies.length
+  const chartCategories = analytics.categories.length > 7
+    ? [
+        ...analytics.categories.slice(0, 6),
+        analytics.categories.slice(6).reduce((other, item) => ({
+          category: "Other",
+          amount: other.amount + item.amount,
+          count: other.count + item.count,
+          percentage: other.percentage + item.percentage,
+        }), { category: "Other", amount: 0, count: 0, percentage: 0 }),
+      ]
+    : analytics.categories
 
   return (
     <div className="ft-page-workspace ft-analytics-page space-y-7">
@@ -408,10 +419,10 @@ export default function AnalyticsPage() {
           <CardContent className="grid gap-4 md:grid-cols-[minmax(170px,.85fr)_1fr] md:items-center">
             {analytics.categories.length > 0 ? <>
               <div className="relative h-[230px]">
-                <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={analytics.categories.slice(0, 7)} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{analytics.categories.slice(0, 7).map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
+                <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartCategories} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{chartCategories.map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
                 <div className="ft-analytics-donut-center"><strong>{format(analytics.current.spending)}</strong><span>EVERYDAY SPEND</span></div>
               </div>
-              <div className="ft-category-list">{analytics.categories.slice(0, 7).map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div>
+              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div>
             </> : <div className="ft-analytics-no-data"><Receipt size={22} /><strong>No everyday spending recorded</strong><span>Once expense records are available, category analysis will appear here.</span></div>}
           </CardContent>
         </Card>
