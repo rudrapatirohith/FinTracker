@@ -415,10 +415,10 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
             <div><small>EUR</small><strong>€3,240</strong><i>8 <b>RECORDS</b></i></div>
             <div><small>INR</small><strong>₹84,500</strong><i>5 <b>RECORDS</b></i></div>
           </div>
-          <div className="ft-auth-scene-chart"><div><span>MONTHLY MOVEMENT</span><b>USD · SAMPLE</b></div><section><i style="--bar:34%"></i><i style="--bar:49%"></i><i style="--bar:42%"></i><i style="--bar:61%"></i><i style="--bar:52%"></i><i style="--bar:73%"></i><i style="--bar:58%"></i><i style="--bar:84%"></i><i style="--bar:69%"></i><i style="--bar:92%"></i><i style="--bar:76%"></i><i style="--bar:64%"></i><i style="--bar:88%"></i><i style="--bar:72%"></i></section><footer><span>INCOME <b>$5,420</b></span><span>EXPENSES <b>$2,184</b></span></footer></div>
+          <div className="ft-auth-scene-chart"><div><span>MONTHLY MOVEMENT</span><b>USD · SAMPLE</b></div><section><i style={{ "--bar": "34%" } as React.CSSProperties}></i><i style={{ "--bar": "49%" } as React.CSSProperties}></i><i style={{ "--bar": "42%" } as React.CSSProperties}></i><i style={{ "--bar": "61%" } as React.CSSProperties}></i><i style={{ "--bar": "52%" } as React.CSSProperties}></i><i style={{ "--bar": "73%" } as React.CSSProperties}></i><i style={{ "--bar": "58%" } as React.CSSProperties}></i><i style={{ "--bar": "84%" } as React.CSSProperties}></i><i style={{ "--bar": "69%" } as React.CSSProperties}></i><i style={{ "--bar": "92%" } as React.CSSProperties}></i><i style={{ "--bar": "76%" } as React.CSSProperties}></i><i style={{ "--bar": "64%" } as React.CSSProperties}></i><i style={{ "--bar": "88%" } as React.CSSProperties}></i><i style={{ "--bar": "72%" } as React.CSSProperties}></i></section><footer><span>INCOME <b>$5,420</b></span><span>EXPENSES <b>$2,184</b></span></footer></div>
           <div className="ft-auth-scene-foot"><span><i/> RECORDS, CONNECTED</span><span>PRIVATE WORKSPACE</span></div>
         </div>
-                <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
       </aside>
       <section className="ft-auth-form-stage">
       <div className="ft-auth-topbar"><Link href="/" className="ft-auth-home-link">← Back to FinTracker</Link><ThemeToggle /></div>
