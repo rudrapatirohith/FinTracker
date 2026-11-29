@@ -50,7 +50,7 @@ public class MonthlyExpenseService {
     public Page<MonthlyExpenseResponse> getAll(Pageable pageable) {
         UUID userId = authenticatedUserProvider.getRequiredUserId();
         FinancialPageableValidator.validate(
-                pageable, Set.of("expenseDate", "amount", "expenseName", "category", "createdAt", "updatedAt"));
+                pageable, Set.of("id", "expenseDate", "amount", "expenseName", "category", "createdAt", "updatedAt"));
         return repository.findAllByUserId(userId, pageable).map(MonthlyExpenseResponse::from);
     }
 

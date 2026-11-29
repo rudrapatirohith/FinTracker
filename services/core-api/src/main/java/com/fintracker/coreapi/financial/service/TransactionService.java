@@ -54,7 +54,7 @@ public class TransactionService {
     public Page<TransactionResponse> getAll(Pageable pageable) {
         UUID userId = authenticatedUserProvider.getRequiredUserId();
         FinancialPageableValidator.validate(
-                pageable, Set.of("transactionDate", "amount", "type", "category", "createdAt", "updatedAt"));
+                pageable, Set.of("id", "transactionDate", "amount", "type", "category", "createdAt", "updatedAt"));
         return repository.findAllByUserId(userId, pageable).map(TransactionResponse::from);
     }
 

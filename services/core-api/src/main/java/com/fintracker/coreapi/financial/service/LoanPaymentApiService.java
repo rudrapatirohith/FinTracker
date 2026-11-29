@@ -57,7 +57,7 @@ public class LoanPaymentApiService {
     public Page<LoanPaymentView> all(UUID loanId, Pageable p) {
         UUID uid = users.getRequiredUserId();
         loans.requireOwned(loanId, uid);
-        FinancialPageableValidator.validate(p, Set.of("paymentDate", "amount", "principalAmount", "createdAt"));
+        FinancialPageableValidator.validate(p, Set.of("id", "paymentDate", "amount", "principalAmount", "createdAt"));
         return payments.findAllByLoanIdAndUserId(loanId, uid, p).map(LoanPaymentView::from);
     }
 

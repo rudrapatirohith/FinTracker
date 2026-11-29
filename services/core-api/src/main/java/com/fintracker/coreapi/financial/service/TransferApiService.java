@@ -56,6 +56,7 @@ public class TransferApiService {
         FinancialPageableValidator.validate(
                 p,
                 Set.of(
+                        "id",
                         "transferDate",
                         "amountSent",
                         "amountReceived",

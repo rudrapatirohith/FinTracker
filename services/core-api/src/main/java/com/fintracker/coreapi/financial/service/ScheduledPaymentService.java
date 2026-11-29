@@ -50,7 +50,7 @@ public class ScheduledPaymentService {
     public Page<ScheduledPaymentResponse> getAll(Pageable pageable) {
         UUID userId = authenticatedUserProvider.getRequiredUserId();
         FinancialPageableValidator.validate(
-                pageable, Set.of("dueDate", "amount", "paymentName", "status", "createdAt", "updatedAt"));
+                pageable, Set.of("id", "dueDate", "amount", "paymentName", "status", "createdAt", "updatedAt"));
         return repository.findAllByUserId(userId, pageable).map(ScheduledPaymentResponse::from);
     }
 

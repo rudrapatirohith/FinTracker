@@ -51,7 +51,7 @@ public class IncomeService {
     public Page<IncomeResponse> getAll(Pageable pageable) {
         UUID userId = authenticatedUserProvider.getRequiredUserId();
         FinancialPageableValidator.validate(
-                pageable, Set.of("date", "amount", "source", "category", "createdAt", "updatedAt"));
+                pageable, Set.of("id", "date", "amount", "source", "category", "createdAt", "updatedAt"));
         return incomeRepository.findAllByUserId(userId, pageable).map(IncomeResponse::from);
     }
 
