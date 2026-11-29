@@ -241,7 +241,7 @@ export default function AIAssistant() {
             <div className="ft-ai-welcome">
               <div className="ft-ai-welcome-orbit"><span /><i /><b /><Sparkles size={23} /></div>
               <span className="ft-ai-eyebrow">A CLEARER VIEW STARTS HERE</span>
-              <h2>Let's make sense<br />of your <em>money.</em></h2>
+              <h2>Let&apos;s make sense<br />of your <em>money.</em></h2>
               <p>Ask a question about your records, explore a pattern, or think through your next financial decision.</p>
               <div className="ft-ai-prompt-label">START WITH A QUESTION</div>
               <div className="ft-ai-prompt-grid">
