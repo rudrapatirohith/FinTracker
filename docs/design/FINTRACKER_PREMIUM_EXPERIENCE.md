@@ -183,3 +183,7 @@ Dashboard and analytics sections use browser view timelines for scroll-linked en
 
 ### Financial copilot
 The assistant is now a responsive contextual workspace with route-aware starter prompts, conversation reset, copy actions, accessible focus/escape behavior, voice-input status, and clear loading/error states. It continues to call the same authenticated Spring AI endpoint and preserves the existing role/content history contract.
+
+
+### Realized transfer semantics
+The shared reporting CTE now includes only transfers whose status is `completed` in the `TRANSFER` metric. Pending transfers have not left the account and failed transfers did not complete, so neither is counted as realized cash outflow. The PostgreSQL repository integration test inserts completed, pending, and failed transfers and verifies that only the completed amount and record count reach the report. No schema change or new endpoint is required.
