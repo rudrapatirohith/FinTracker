@@ -217,7 +217,6 @@ export default function AnalyticsPage() {
 
     const today = new Date()
     const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
-    const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
     const currentStartKey = `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
 
     const monthMap = new Map<string, MonthPoint>()
