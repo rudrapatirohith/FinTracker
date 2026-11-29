@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -121,13 +121,13 @@ export default function MonthlyExpenseTracker() {
       const currentDate = new Date()
       const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
       const lastDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
-      const page = await apiGetPage<MonthlyExpense>(
+      const page = await apiGetAllPages<MonthlyExpense>(
         `${API.monthlyExpenses}?page=0&size=100&sort=expenseDate,desc`,
         accessToken
       )
       const start = firstDayOfMonth.toISOString().slice(0, 10)
       const end = lastDayOfMonth.toISOString().slice(0, 10)
-      setExpenses(page.content.filter((expense) => expense.expenseDate >= start && expense.expenseDate <= end))
+      setExpenses(page.filter((expense) => expense.expenseDate >= start && expense.expenseDate <= end))
     } catch (error) {
       console.error("Error fetching expenses:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch expenses")
