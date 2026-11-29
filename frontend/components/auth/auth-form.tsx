@@ -399,7 +399,18 @@ export default function AuthForm() {
           <h1>See your money<br /><em>with new clarity.</em></h1>
           <p>Bring income, spending, transfers and repayments into one considered view. Make the next decision with confidence.</p>
         </div>
-        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+        <div className="ft-auth-constellation" aria-hidden="true">
+          <div className="ft-auth-constellation-grid" />
+          <div className="ft-auth-orbit ft-auth-orbit-one"><i /><b /></div>
+          <div className="ft-auth-orbit ft-auth-orbit-two"><i /><b /></div>
+          <div className="ft-auth-orbit ft-auth-orbit-three"><i /></div>
+          <div className="ft-auth-core"><span>F</span><small>CAPITAL / FLOW</small></div>
+          <div className="ft-auth-coordinate ft-auth-coordinate-a"><i /> INCOME <b>01</b></div>
+          <div className="ft-auth-coordinate ft-auth-coordinate-b"><i /> MOMENTUM <b>02</b></div>
+          <div className="ft-auth-coordinate ft-auth-coordinate-c"><i /> CONTROL <b>03</b></div>
+          <div className="ft-auth-axis-label">A MORE INTENTIONAL VIEW OF YOUR MONEY</div>
+        </div>
+                <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
       </aside>
       <section className="ft-auth-form-stage">
       <Card className="ft-auth-card w-full max-w-[470px] shadow-xl">
