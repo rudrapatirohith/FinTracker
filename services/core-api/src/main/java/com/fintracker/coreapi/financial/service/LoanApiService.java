@@ -50,7 +50,7 @@ public class LoanApiService {
     public Page<LoanView> all(Pageable p) {
         FinancialPageableValidator.validate(
                 p,
-                Set.of("createdAt", "startDate", "endDate", "principalAmount", "currentBalance", "loanName", "status"));
+                Set.of("id", "createdAt", "startDate", "endDate", "principalAmount", "currentBalance", "loanName", "status"));
         return repo.findAllByUserId(users.getRequiredUserId(), p).map(LoanView::from);
     }
 
