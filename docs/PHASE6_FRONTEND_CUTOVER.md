@@ -12,6 +12,26 @@ Backend:
 - `FINTRACKER_AI_GEMINI_API_KEY`: optional server-only Gemini credential. Do not use a `NEXT_PUBLIC_*` variable for this secret. If it is not configured, the assistant endpoint returns HTTP 503 and the frontend displays the backend message.
 - Keep refresh-cookie settings appropriate for the deployment. Production must use HTTPS and `REFRESH_COOKIE_SECURE=true`.
 
+## Production environment configuration
+
+Set the following in the hosting provider's secret/environment-variable manager; do not commit production values:
+
+Frontend deployment:
+- `NEXT_PUBLIC_CORE_API_URL`: public HTTPS origin of the deployed Spring Boot API.
+
+Backend deployment:
+- `SPRING_PROFILES_ACTIVE=prod`: enables secure refresh-cookie settings from `application-prod.properties`.
+- `SPRING_DATASOURCE_URL`: JDBC URL for the managed PostgreSQL database (use the provider's SSL-required connection string, for example `jdbc:postgresql://HOST:5432/DATABASE?sslmode=require`). This overrides the local Docker URL in `application.properties`.
+- `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`: database credentials.
+- `JWT_SECRET`: a high-entropy secret suitable for the configured HMAC signing algorithm; keep it stable across restarts and rotate it deliberately.
+- `FRONTEND_ORIGIN`: exact deployed frontend origin, with no wildcard.
+- `FRONTEND_OAUTH_CALLBACK_URL`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`: configure the Google OAuth application and ensure its authorized redirect URI points to the backend's `/login/oauth2/code/google` callback.
+- `REFRESH_COOKIE_SECURE=true` and `REFRESH_COOKIE_SAME_SITE=None`: secure cross-site refresh-cookie settings; the `prod` profile also sets these values.
+- SMTP variables listed below are required before enabling password recovery.
+- `FINTRACKER_AI_GEMINI_API_KEY` is optional and must remain server-side.
+
+Before opening production traffic, verify the deployed OAuth redirect/callback URLs, CORS origin, database SSL connection, migration permissions, SMTP delivery, and refresh-cookie behavior in the actual HTTPS browser environment. Run a backup and restore rehearsal for the managed database. Do not use the local `localhost:5433` datasource setting in a hosted deployment.
+
 ## Authentication and API contract
 
 - The frontend keeps the short-lived access JWT in AuthProvider memory only.
