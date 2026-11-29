@@ -164,10 +164,16 @@ export default function DashboardOverview() {
       const loansData = loanPage;
       const transfersData = transferPage;
       const currentDate = new Date();
-      const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
-        .toISOString().slice(0, 10);
-      const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
-        .toISOString().slice(0, 10);
+      // Build local calendar dates explicitly. Converting local midnight to ISO
+      // first can shift the date for users in negative UTC offsets.
+      const asLocalDate = (date: Date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+      const firstDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
+      const lastDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0));
       const allExpensesData = expensePage;
       const expensesData = allExpensesData.filter(
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
@@ -177,16 +183,16 @@ export default function DashboardOverview() {
         const amountInINR = item.currency === "USD" ? item.currentBalance * 83.25 : item.currentBalance;
         return sum + amountInINR;
       }, 0);
-      const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
+      const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currency === "INR" ? item.amount : 0)), 0);
 
       // The 3D flow visualization compares the same calendar-month window for
       // income, expenses, and transfers. Outstanding debt remains a balance.
       const monthlyIncome = incomeData
         .filter((item) => item.date >= firstDay && item.date <= lastDay)
-        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
+        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currency === "INR" ? item.amount : 0)), 0);
       const monthlyTransfers = transfersData
         .filter((item) => item.transferDate >= firstDay && item.transferDate <= lastDay)
-        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
+        .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currencySent === "INR" ? item.amountSent : 0)), 0);
       const activeLoans = loansData.filter((loan) => loan.status === "active").length;
 
       setData({
@@ -326,12 +332,12 @@ export default function DashboardOverview() {
             <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyIncome, "INR"))}</strong><span>Recorded income</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Tracked outflow</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyExpenses + data.monthlyTransfers, "INR"))}</strong><span>Expenses and transfers this month</span></CardContent>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyExpenses, "INR"))}</strong><span>Recorded everyday spending</span></CardContent>
           </Card>
-          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open analytics" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/analytics"); } }} onClick={() => handleNavigation("/dashboard/analytics")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Net cash flow</CardTitle><TrendingUp className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyIncome - data.monthlyExpenses - data.monthlyTransfers, "INR"))}</strong><span>Income less tracked outflow</span></CardContent>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyTransfers, "INR"))}</strong><span>Amount sent during this month</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
@@ -386,7 +392,7 @@ export default function DashboardOverview() {
         </div>
       </section>
 
-      <section className="ft-overview-bottom">
+      <section className="ft-overview-bottom ft-scroll-scene">
         <div className="ft-bottom-statement">
           <span className="ft-section-index">04 / THE BIGGER PICTURE</span>
           <h2>Clarity is a<br /><em>better kind of wealth.</em></h2>
