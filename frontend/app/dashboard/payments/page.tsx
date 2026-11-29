@@ -6,7 +6,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -95,10 +95,10 @@ export default function ScheduledPaymentsPage() {
   const fetchPayments = async () => {
     if (!accessToken) { setLoading(false); return }
     try {
-      const page = await apiGetPage<ScheduledPayment>(
+      const page = await apiGetAllPages<ScheduledPayment>(
         `${API.scheduledPayments}?page=0&size=1000&sort=dueDate,asc`, accessToken
       )
-      setPayments(page.content)
+      setPayments(page)
     } catch (error) {
       console.error("Error fetching scheduled payments:", error)
     } finally { setLoading(false) }
