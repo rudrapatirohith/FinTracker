@@ -122,7 +122,7 @@ export default function MonthlyExpenseTracker() {
       const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
       const lastDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
       const page = await apiGetAllPages<MonthlyExpense>(
-        `${API.monthlyExpenses}?page=0&size=100&sort=expenseDate,desc`,
+        `${API.monthlyExpenses}?sort=expenseDate,desc`,
         accessToken
       )
       const start = firstDayOfMonth.toISOString().slice(0, 10)
