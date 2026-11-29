@@ -1,550 +1,115 @@
 "use client";
 
-/**
- * Dashboard Overview
- *
- * Displays the user's financial summary and quick navigation actions.
- *
- * Authentication:
- *   - Managed by the global Spring Boot AuthProvider.
- *   - The authenticated user ID comes from useAuth().
- *
- * Financial data is loaded through owner-scoped Spring Boot APIs. The browser
- * never supplies a user ID; Spring derives ownership from the validated token.
- */
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
 import { API, apiGetAllPages } from "@/lib/api";
+import { formatUSDDisplay, toUSD } from "@/lib/utils";
+import { FinancialOrbitScene } from "@/components/dashboard/financial-orbit-scene";
+import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, CreditCard, Plus, ReceiptText, Send, Wallet } from "lucide-react";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-
-import {
-  DollarSign,
-  CreditCard,
-  Plus,
-  FileText,
-  BarChart3,
-  AlertCircle,
-  Send,
-  Calendar,
-  History,
-  ShoppingCart,
-  ArrowUpDown,
-} from "lucide-react";
-
-import { toUSD, formatUSDDisplay } from "@/lib/utils";
-
-// -----------------------------------------------------------------------------
-// 1. Dashboard data structure
-// -----------------------------------------------------------------------------
-
-interface DashboardData {
-  totalIncome: number;
-  totalLoans: number;
-  totalTransfers: number;
-  totalExpenses: number;
-  activeLoans: number;
-  recentTransactions: any[];
-  monthlyIncome: number;
-  monthlyExpenses: number;
+type IncomeRow = { inrEquivalent: number | null; date: string };
+type LoanRow = { currentBalance: number; currency: string; status: string };
+type TransferRow = { inrEquivalent: number | null; transferDate: string };
+type ExpenseRow = { inrEquivalent: number | null; expenseDate: string };
+interface OverviewData {
+  incomeINR: number; monthlyIncomeINR: number; expensesINR: number; transfersINR: number; monthlyTransfersINR: number; activeLoans: number;
+  debtUSD: number; debtINR: number; incomeCount: number; expenseCount: number; transferCount: number;
 }
+const emptyData: OverviewData = { incomeINR:0,monthlyIncomeINR:0,expensesINR:0,transfersINR:0,monthlyTransfersINR:0,activeLoans:0,debtUSD:0,debtINR:0,incomeCount:0,expenseCount:0,transferCount:0 };
+const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+const inr = (value: number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(value);
 
-// -----------------------------------------------------------------------------
-// 2. Dashboard component
-// -----------------------------------------------------------------------------
-
-type DashboardIncomeRow = { inrEquivalent: number | null }
-type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
-type DashboardTransferRow = { inrEquivalent: number | null }
-type DashboardExpenseRow = { inrEquivalent: number | null; expenseDate: string }
-
+/** All figures are sourced from authenticated Spring APIs; mixed-currency loan balances stay separated. */
 export default function DashboardOverview() {
-  const router = useRouter();
-
-  /**
-   * Read the authenticated user from our Spring Boot AuthProvider.
-   *
-   * We no longer ask Supabase to identify the logged-in user.
-   */
-  const { user, accessToken, isLoading: authLoading } = useAuth();
-
-  // Dashboard financial data.
-  const [data, setData] = useState<DashboardData>({
-    totalIncome: 0,
-    totalLoans: 0,
-    totalTransfers: 0,
-    totalExpenses: 0,
-    activeLoans: 0,
-    recentTransactions: [],
-    monthlyIncome: 0,
-    monthlyExpenses: 0,
-  });
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // ---------------------------------------------------------------------------
-  // 3. Load dashboard data after authentication is restored
-  // ---------------------------------------------------------------------------
+  const { accessToken, isLoading: authLoading } = useAuth();
+  const [data,setData] = useState<OverviewData>(emptyData);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
 
   useEffect(() => {
-    /**
-     * Do not fetch financial data while authentication is being restored.
-     *
-     * Otherwise, the component might try to fetch data before the
-     * AuthProvider has identified the logged-in user.
-     */
-    if (authLoading) {
-      return;
-    }
+    if (authLoading) return;
+    if (!accessToken) { setError("Your session has expired. Sign in again to load your financial workspace."); setLoading(false); return; }
+    let active = true;
+    const load = async () => {
+      setLoading(true); setError("");
+      try {
+        const [income,loans,transfers,expenses] = await Promise.all([
+          apiGetAllPages<IncomeRow>(`${API.income}?sort=date,desc`,accessToken),
+          apiGetAllPages<LoanRow>(`${API.loans}?sort=createdAt,desc`,accessToken),
+          apiGetAllPages<TransferRow>(`${API.transfers}?sort=transferDate,desc`,accessToken),
+          apiGetAllPages<ExpenseRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`,accessToken),
+        ]);
+        const now = new Date(), start = localDate(new Date(now.getFullYear(),now.getMonth(),1)), end = localDate(new Date(now.getFullYear(),now.getMonth()+1,0));
+        const currentExpenses = expenses.filter((row) => row.expenseDate >= start && row.expenseDate <= end);
+        const activeLoans = loans.filter((loan) => loan.status?.toLowerCase() === "active");
+        const next: OverviewData = {
+          incomeINR:income.reduce((sum,row)=>sum+Number(row.inrEquivalent??0),0),
+          monthlyIncomeINR:income.filter((row)=>row.date>=start&&row.date<=end).reduce((sum,row)=>sum+Number(row.inrEquivalent??0),0),
+          expensesINR:currentExpenses.reduce((sum,row)=>sum+Number(row.inrEquivalent??0),0),
+          transfersINR:transfers.reduce((sum,row)=>sum+Number(row.inrEquivalent??0),0),
+          monthlyTransfersINR:transfers.filter((row)=>row.transferDate>=start&&row.transferDate<=end).reduce((sum,row)=>sum+Number(row.inrEquivalent??0),0),
+          activeLoans:activeLoans.length,
+          debtUSD:activeLoans.filter((row)=>row.currency==="USD").reduce((sum,row)=>sum+Number(row.currentBalance??0),0),
+          debtINR:activeLoans.filter((row)=>row.currency==="INR").reduce((sum,row)=>sum+Number(row.currentBalance??0),0),
+          incomeCount:income.length,expenseCount:currentExpenses.length,transferCount:transfers.length,
+        };
+        if(active)setData(next);
+      } catch(cause) { console.error("Unable to load financial overview:",cause); if(active)setError(cause instanceof Error?cause.message:"We couldn't load your financial overview."); }
+      finally { if(active)setLoading(false); }
+    };
+    void load(); return ()=>{active=false};
+  },[accessToken,authLoading]);
 
-    /**
-     * No authenticated user means there is no user ID to query.
-     */
-    if (!user) {
-      setError("Please log in to view dashboard.");
-      setLoading(false);
-      return;
-    }
+  const composition = useMemo(() => {
+    const total=data.monthlyIncomeINR+data.expensesINR+data.monthlyTransfersINR;
+    if(!total)return {income:0,transfer:0};
+    const income=data.monthlyIncomeINR/total*100;
+    return {income,transfer:income+data.monthlyTransfersINR/total*100};
+  },[data]);
+  const netThisMonth=data.monthlyIncomeINR-data.expensesINR;
 
-    // Load financial data for the authenticated backend user.
-    if (!accessToken) {
-      setError("Your session has expired. Please sign in again.");
-      setLoading(false);
-      return;
-    }
-    void fetchDashboardData(accessToken);
-  }, [authLoading, user, accessToken]);
+  if(authLoading||loading)return <div className="ft-dashboard"><div className="h-[350px] animate-pulse rounded-[24px] bg-muted/60"/><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0,1,2,3].map((n)=><div key={n} className="h-28 animate-pulse rounded-2xl bg-muted/60"/>)}</div></div>;
 
-  // ---------------------------------------------------------------------------
-  // 4. Fetch financial data
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Fetches every page from each owner-scoped resource using the shared bounded
-   * pagination helper. The backend enforces ownership from the bearer token;
-   * no user ID is sent by this client.
-   */
-  const fetchDashboardData = async (token: string) => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const [incomePage, loanPage, transferPage, expensePage] = await Promise.all([
-        apiGetAllPages<DashboardIncomeRow>(`${API.income}?sort=date,desc`, token),
-        apiGetAllPages<DashboardLoanRow>(`${API.loans}?sort=createdAt,desc`, token),
-        apiGetAllPages<DashboardTransferRow>(`${API.transfers}?sort=transferDate,desc`, token),
-        apiGetAllPages<DashboardExpenseRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, token),
-      ]);
-
-      const incomeData = incomePage;
-      const loansData = loanPage;
-      const transfersData = transferPage;
-      const currentDate = new Date();
-      const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
-        .toISOString().slice(0, 10);
-      const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
-        .toISOString().slice(0, 10);
-      const expensesData = expensePage.filter(
-        (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
-      );
-
-      const totalIncome = incomeData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
-      const totalLoans = loansData.reduce((sum, item) => {
-        const amountInINR = item.currency === "USD" ? item.currentBalance * 83.25 : item.currentBalance;
-        return sum + amountInINR;
-      }, 0);
-      const totalTransfers = transfersData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
-      const totalExpenses = expensesData.reduce((sum, item) => sum + Number(item.inrEquivalent ?? 0), 0);
-      const activeLoans = loansData.filter((loan) => loan.status === "active").length;
-
-      setData({
-        totalIncome,
-        totalLoans,
-        totalTransfers,
-        totalExpenses,
-        activeLoans,
-        recentTransactions: [],
-        monthlyIncome: totalIncome,
-        monthlyExpenses: totalExpenses,
-      });
-    } catch (error: unknown) {
-      console.error("Error fetching dashboard data:", error);
-      setError(error instanceof Error ? error.message : "Failed to fetch dashboard data.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // 6. Dashboard navigation
-  // ---------------------------------------------------------------------------
-
-  const handleNavigation = (path: string) => {
-    router.push(path);
-  };
-
-  // ---------------------------------------------------------------------------
-  // 7. Loading state
-  // ---------------------------------------------------------------------------
-
-  if (authLoading || loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <div className="h-4 bg-muted rounded w-24 animate-pulse" />
-                <div className="h-4 w-4 bg-muted rounded animate-pulse" />
-              </CardHeader>
-
-              <CardContent>
-                <div className="h-8 bg-muted rounded w-32 animate-pulse mb-2" />
-                <div className="h-3 bg-muted rounded w-20 animate-pulse" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+  return <div className="ft-dashboard">
+    <section className="ft-overview-hero" aria-labelledby="overview-title">
+      <div className="ft-hero-copy">
+        <div className="ft-hero-overline"><span className="ft-live-dot"/> Your financial command center</div>
+        <h1 id="overview-title" className="ft-hero-title">Your money.<br/><span>In perspective.</span></h1>
+        <p className="ft-hero-description">A considered view of what comes in, what moves out, and what you&apos;re building. Your financial picture, without the noise.</p>
+        <div className="ft-hero-actions"><Link href="/dashboard/income" className="ft-hero-primary"><Plus size={14}/> Add an entry</Link><Link href="/dashboard/analytics" className="ft-hero-secondary">Explore insights <ArrowRight size={13}/></Link></div>
+        <div className="ft-hero-footnote"><span className="ft-live-dot"/> Connected to your private workspace <span>·</span> Figures reflect records currently in your account</div>
       </div>
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 8. Dashboard UI
-  // -----------------------------------------------------------------------------
-
-  return (
-    <div className="space-y-6">
-
-      {/* Error Message */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Overview Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-green-500"
-          onClick={() => handleNavigation("/dashboard/income")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-            <DollarSign className="h-4 w-4 text-green-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {formatUSDDisplay(toUSD(data.totalIncome, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Total Income</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-red-500"
-          onClick={() => handleNavigation("/dashboard/loans")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Debt</CardTitle>
-            <CreditCard className="h-4 w-4 text-red-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatUSDDisplay(toUSD(data.totalLoans, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Active Loans</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-blue-500"
-          onClick={() => handleNavigation("/dashboard/transfers")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Transfers</CardTitle>
-            <ArrowUpDown className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              {formatUSDDisplay(toUSD(data.totalTransfers, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Money Sent</div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105 border-l-4 border-l-purple-500"
-          onClick={() => handleNavigation("/dashboard/expenses")}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-purple-600" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-purple-600">
-              {formatUSDDisplay(toUSD(data.totalExpenses, "INR"))}
-            </div>
-            <div className="text-sm text-muted-foreground">Spending</div>
-          </CardContent>
-        </Card>
+      <div className="ft-hero-scene"><FinancialOrbitScene incomeINR={data.incomeINR} expensesINR={data.expensesINR} activeLoans={data.activeLoans}/></div>
+    </section>
+    {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>}
+    <section aria-labelledby="snapshot-heading">
+      <div className="ft-section-heading"><div><h2 id="snapshot-heading">The financial snapshot</h2><p>A concise read on the records in your workspace.</p></div><span className="text-[9px] font-bold uppercase tracking-[.15em] text-muted-foreground">Live account data</span></div>
+      <div className="ft-dashboard-stats">
+        <article className="ft-stat"><span className="ft-stat-mark"><Wallet size={14}/></span><div className="ft-stat-label">Income recorded</div><div className="ft-stat-value">{formatUSDDisplay(toUSD(data.incomeINR,"INR"))}</div><div className="ft-stat-note">{data.incomeCount} recorded income entries</div></article>
+        <article className="ft-stat"><span className="ft-stat-mark"><CreditCard size={14}/></span><div className="ft-stat-label">Outstanding loans</div><div className="ft-stat-value">{data.debtUSD>0&&formatUSDDisplay(data.debtUSD)}{data.debtUSD>0&&data.debtINR>0&&<span className="text-sm text-muted-foreground"> · </span>}{data.debtINR>0&&inr(data.debtINR)}{data.debtUSD===0&&data.debtINR===0&&"—"}</div><div className="ft-stat-note">{data.activeLoans} active loans · balances in stored currency</div></article>
+        <article className="ft-stat"><span className="ft-stat-mark"><ArrowUpRight size={14}/></span><div className="ft-stat-label">Transfers recorded</div><div className="ft-stat-value">{formatUSDDisplay(toUSD(data.transfersINR,"INR"))}</div><div className="ft-stat-note">{data.transferCount} recorded transfers</div></article>
+        <article className="ft-stat"><span className="ft-stat-mark"><ReceiptText size={14}/></span><div className="ft-stat-label">Spent this month</div><div className="ft-stat-value">{inr(data.expensesINR)}</div><div className="ft-stat-note">{data.expenseCount} expense records this month</div></article>
       </div>
-
-      {/* Financial Summary */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="text-center p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
-          <div className="text-2xl font-bold text-green-600">
-            {formatUSDDisplay(toUSD(data.totalIncome, "INR"))}
+    </section>
+    <section className="ft-dashboard-lower">
+      <div className="ft-feature-panel">
+        <div className="flex items-start justify-between gap-4"><div><h2 className="ft-panel-title">Your money, in motion</h2><p className="ft-panel-subtitle">This month&apos;s income, transfers, and expenses—compared over the same period.</p></div><div className="rounded-lg border border-border/70 p-2 text-primary"><Activity size={16}/></div></div>
+        <div className="ft-composition-row"><div className="ft-composition-ring" style={{"--income-share":`${composition.income}%`,"--transfer-share":`${composition.transfer}%`} as CSSProperties} role="img" aria-label="Relative composition of recorded income, transfers and current-month expenses"/>
+          <div className="ft-legend">
+            <div className="ft-legend-row"><span className="ft-legend-name"><i className="ft-legend-dot"/> Income this month</span><strong>{formatUSDDisplay(toUSD(data.monthlyIncomeINR,"INR"))}</strong></div>
+            <div className="ft-legend-row"><span className="ft-legend-name"><i className="ft-legend-dot ft-legend-dot-cyan"/> Transfers this month</span><strong>{formatUSDDisplay(toUSD(data.monthlyTransfersINR,"INR"))}</strong></div>
+            <div className="ft-legend-row"><span className="ft-legend-name"><i className="ft-legend-dot ft-legend-dot-violet"/> Expenses this month</span><strong>{inr(data.expensesINR)}</strong></div>
           </div>
-          <div className="text-sm text-muted-foreground">Total Income</div>
         </div>
-
-        <div className="text-center p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
-          <div className="text-2xl font-bold text-red-600">
-            {formatUSDDisplay(
-              toUSD(data.totalLoans + data.totalExpenses, "INR")
-            )}
-          </div>
-          <div className="text-sm text-muted-foreground">Total Obligations</div>
-        </div>
-
-        <div className="text-center p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
-          <div
-            className={`text-2xl font-bold ${
-              data.totalIncome - data.totalLoans - data.totalExpenses >= 0
-                ? "text-green-600"
-                : "text-red-600"
-            }`}
-          >
-            {formatUSDDisplay(
-              toUSD(
-                data.totalIncome - data.totalLoans - data.totalExpenses,
-                "INR"
-              )
-            )}
-          </div>
-          <div className="text-sm text-muted-foreground">Net Position</div>
-        </div>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4"><div><div className="text-[9px] font-extrabold uppercase tracking-[.16em] text-muted-foreground">Income less expenses · this month</div><div className={`mt-1 text-xl font-bold tracking-tight ${netThisMonth>=0?"text-primary":"text-destructive"}`}>{inr(netThisMonth)}</div></div><span className="max-w-[220px] text-right text-[9px] leading-relaxed text-muted-foreground">A simple comparison, not a complete net-worth calculation.</span></div>
       </div>
-
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Quick Actions
-          </CardTitle>
-
-          <CardDescription>
-            Quickly access common financial management tasks
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-green-50 hover:border-green-200 dark:hover:bg-green-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/income")}
-            >
-              <DollarSign className="h-6 w-6 text-green-600" />
-              <div className="text-center">
-                <div className="font-medium">Add Income</div>
-                <div className="text-xs text-muted-foreground">Record new income</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-red-50 hover:border-red-200 dark:hover:bg-red-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/loans")}
-            >
-              <CreditCard className="h-6 w-6 text-red-600" />
-              <div className="text-center">
-                <div className="font-medium">Manage Loans</div>
-                <div className="text-xs text-muted-foreground">Track your debt</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-blue-50 hover:border-blue-200 dark:hover:bg-blue-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/transfers")}
-            >
-              <Send className="h-6 w-6 text-blue-600" />
-              <div className="text-center">
-                <div className="font-medium">Send Money</div>
-                <div className="text-xs text-muted-foreground">International transfers</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-purple-50 hover:border-purple-200 dark:hover:bg-purple-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/expenses")}
-            >
-              <ShoppingCart className="h-6 w-6 text-purple-600" />
-              <div className="text-center">
-                <div className="font-medium">Track Expenses</div>
-                <div className="text-xs text-muted-foreground">Monthly spending</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-orange-50 hover:border-orange-200 dark:hover:bg-orange-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/history")}
-            >
-              <History className="h-6 w-6 text-orange-600" />
-              <div className="text-center">
-                <div className="font-medium">View History</div>
-                <div className="text-xs text-muted-foreground">Transaction history</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-teal-50 hover:border-teal-200 dark:hover:bg-teal-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/analytics")}
-            >
-              <BarChart3 className="h-6 w-6 text-teal-600" />
-              <div className="text-center">
-                <div className="font-medium">Analytics</div>
-                <div className="text-xs text-muted-foreground">Financial insights</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-gray-50 hover:border-gray-200 dark:hover:bg-gray-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/reports")}
-            >
-              <FileText className="h-6 w-6 text-gray-600" />
-              <div className="text-center">
-                <div className="font-medium">Reports</div>
-                <div className="text-xs text-muted-foreground">Generate reports</div>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="h-auto p-4 flex flex-col items-center gap-2 hover:bg-indigo-50 hover:border-indigo-200 dark:hover:bg-indigo-950/20 bg-transparent"
-              onClick={() => handleNavigation("/dashboard/payments")}
-            >
-              <Calendar className="h-6 w-6 text-indigo-600" />
-              <div className="text-center">
-                <div className="font-medium">Scheduled Payments</div>
-                <div className="text-xs text-muted-foreground">Future payments</div>
-              </div>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" />
-            Recent Activity
-          </CardTitle>
-
-          <CardDescription>
-            Your latest financial transactions and updates
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
-                  <DollarSign className="h-4 w-4 text-green-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Income Management</p>
-                  <p className="text-sm text-muted-foreground">
-                    Track earnings with accurate exchange rates
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">Active</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-                  <CreditCard className="h-4 w-4 text-red-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Loan Tracking</p>
-                  <p className="text-sm text-muted-foreground">
-                    Monitor debt with payment history
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">{data.activeLoans} loans</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center">
-                  <Send className="h-4 w-4 text-blue-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">International Transfers</p>
-                  <p className="text-sm text-muted-foreground">
-                    Send money globally with accurate rates
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">Available</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-purple-100 dark:bg-purple-900/20 flex items-center justify-center">
-                  <ShoppingCart className="h-4 w-4 text-purple-600" />
-                </div>
-
-                <div>
-                  <p className="font-medium">Monthly Expense Tracker</p>
-                  <p className="text-sm text-muted-foreground">
-                    Track current month spending
-                  </p>
-                </div>
-              </div>
-
-              <Badge variant="outline">New</Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+      <div className="ft-feature-panel"><h2 className="ft-panel-title">Move with intention</h2><p className="ft-panel-subtitle">The places you&apos;ll reach for most.</p><div className="ft-action-list">
+        <Link href="/dashboard/income" className="ft-action-link"><span className="ft-action-main"><span className="ft-action-icon"><ArrowDownLeft size={15}/></span>Record income</span><ArrowRight size={14} className="ft-action-arrow"/></Link>
+        <Link href="/dashboard/expenses" className="ft-action-link"><span className="ft-action-main"><span className="ft-action-icon"><ReceiptText size={15}/></span>Track an expense</span><ArrowRight size={14} className="ft-action-arrow"/></Link>
+        <Link href="/dashboard/loans" className="ft-action-link"><span className="ft-action-main"><span className="ft-action-icon"><CreditCard size={15}/></span>Manage a loan</span><ArrowRight size={14} className="ft-action-arrow"/></Link>
+        <Link href="/dashboard/transfers" className="ft-action-link"><span className="ft-action-main"><span className="ft-action-icon"><Send size={15}/></span>Record a transfer</span><ArrowRight size={14} className="ft-action-arrow"/></Link>
+      </div></div>
+    </section>
+  </div>;
 }

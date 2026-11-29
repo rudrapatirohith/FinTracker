@@ -202,8 +202,9 @@ export default function TransactionHistoryPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 ft-history-workspace">
+      <div className="ft-page-heading">
+        <div className="ft-page-eyebrow">LEDGER / 06</div>
         <h1 className="text-3xl font-bold tracking-tight">Transaction History</h1>
         <p className="text-muted-foreground">View and filter your financial transactions</p>
       </div>

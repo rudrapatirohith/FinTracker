@@ -392,10 +392,21 @@ export default function AuthForm() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md shadow-xl">
+    <main className="ft-auth-layout">
+      <aside className="ft-auth-story">
+        <Link href="/" className="ft-auth-logo"><span className="ft-brand-mark">FT</span><span><strong>FinTracker</strong><small>FINANCIAL INTELLIGENCE</small></span></Link>
+        <div className="ft-auth-story-copy">
+          <div className="ft-auth-overline"><span className="ft-live-dot"/> A clearer relationship with money</div>
+          <h1>Make every<br/>decision <span>count.</span></h1>
+          <p>Your financial life, brought into focus. Understand your cash flow, stay ahead of commitments, and move with confidence.</p>
+        </div>
+        <div className="ft-auth-art" aria-hidden="true"><div className="ft-auth-art-ring ft-auth-art-ring-a"/><div className="ft-auth-art-ring ft-auth-art-ring-b"/><div className="ft-auth-art-core"/></div>
+        <div className="ft-auth-story-foot"><span>PRIVATE BY DESIGN</span><span>FINTRACKER / 01</span></div>
+      </aside>
+      <section className="ft-auth-main">
+      <Card className="ft-auth-card w-full max-w-md shadow-xl">
         <CardHeader className="space-y-4 text-center">
-          <div className="flex items-center justify-center gap-2">
+          <div className="ft-auth-card-brand flex items-center justify-center gap-2">
             <div className="bg-primary rounded-lg p-2">
               <DollarSign className="h-6 w-6 text-primary-foreground" />
             </div>
@@ -403,18 +414,18 @@ export default function AuthForm() {
             <div className="flex items-center gap-1">
               <DollarSign className="h-5 w-5 text-primary" />
               <span className="text-2xl font-bold">
-                FinanceTracker
+                FinTracker
               </span>
             </div>
           </div>
 
           <div>
             <CardTitle className="text-2xl">
-              Welcome
+              Welcome to FinTracker
             </CardTitle>
 
             <CardDescription>
-              Sign in to your account or create a new one
+              Sign in to continue, or create your private financial workspace
             </CardDescription>
           </div>
         </CardHeader>
@@ -753,6 +764,7 @@ export default function AuthForm() {
           </Tabs>
         </CardContent>
       </Card>
-    </div>
+      </section>
+    </main>
   );
 }

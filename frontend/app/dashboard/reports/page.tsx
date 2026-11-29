@@ -263,8 +263,9 @@ export default function ExportReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 ft-reports-workspace">
+      <div className="ft-page-heading">
+        <div className="ft-page-eyebrow">DOCUMENTS / 08</div>
         <h1 className="text-3xl font-bold tracking-tight">Export Reports</h1>
         <p className="text-muted-foreground">Generate and export comprehensive financial reports</p>
       </div>

@@ -258,7 +258,7 @@ export default function IncomeManagement() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 ft-income-workspace">
       {/* Error and Success Messages */}
       {error && (
         <Alert variant="destructive">
@@ -282,7 +282,7 @@ export default function IncomeManagement() {
       </Alert>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="ft-income-summary grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Income (USD)</CardTitle>
@@ -318,15 +318,15 @@ export default function IncomeManagement() {
       </div>
 
       {/* Income Management */}
-      <Card>
+      <Card className="ft-income-ledger">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <DollarSign className="h-5 w-5" />
-                Income Management
+                Income ledger
               </CardTitle>
-              <CardDescription>Track income with accurate exchange rates for historical transparency</CardDescription>
+              <CardDescription>Every source, clearly recorded with its historical exchange rate</CardDescription>
             </div>
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>

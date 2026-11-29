@@ -65,8 +65,8 @@ function ResetPasswordForm() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md">
+    <main className="ft-auth-simple min-h-screen flex items-center justify-center p-4">
+      <Card className="ft-auth-card w-full max-w-md">
         <CardHeader>
           <CardTitle>Choose a new password</CardTitle>
           <CardDescription>Use at least 12 characters. This reset link can only be used once.</CardDescription>

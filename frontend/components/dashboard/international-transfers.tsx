@@ -321,7 +321,7 @@ export default function InternationalTransfers() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 ft-transfer-workspace">
       {/* Error and Success Messages */}
       {error && (
         <Alert variant="destructive">

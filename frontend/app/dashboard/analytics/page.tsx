@@ -34,7 +34,7 @@ import {
 } from "lucide-react"
 import { toUSD, formatUSDDisplay } from "@/lib/utils"
 
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"]
+const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))", "hsl(190 76% 62%)"]
 
 interface MonthlyTrend {
   month: string
@@ -229,10 +229,11 @@ export default function AnalyticsPage() {
   const donutData = data.categoryBreakdown.map((c) => ({ name: c.category, value: c.amount }))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 ft-analytics-workspace">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="ft-page-heading ft-page-heading-inline">
         <div>
+          <div className="ft-page-eyebrow">INTELLIGENCE / 07</div>
           <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
           <p className="text-muted-foreground">Detailed insights into your financial patterns</p>
         </div>

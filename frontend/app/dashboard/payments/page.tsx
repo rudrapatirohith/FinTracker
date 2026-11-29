@@ -242,8 +242,9 @@ export default function ScheduledPaymentsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 ft-payments-workspace">
+      <div className="ft-page-heading">
+        <div className="ft-page-eyebrow">COMMITMENTS / 10</div>
         <h1 className="text-3xl font-bold tracking-tight">Scheduled Payments</h1>
         <p className="text-muted-foreground">Manage your upcoming payments and reminders</p>
       </div>

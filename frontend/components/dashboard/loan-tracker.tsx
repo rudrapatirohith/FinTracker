@@ -381,7 +381,7 @@ export default function LoanTracker() {
 
   if (loading && loans.length === 0) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 ft-loan-workspace">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[...Array(3)].map((_, i) => (
             <Card key={i}>
@@ -401,10 +401,11 @@ export default function LoanTracker() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 ft-loan-workspace">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="ft-page-heading">
         <div>
+          <div className="ft-page-eyebrow">CREDIT / 03</div>
           <h1 className="text-3xl font-bold tracking-tight">Loan Management</h1>
           <p className="text-muted-foreground">Track your loans and payments</p>
         </div>

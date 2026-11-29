@@ -3,66 +3,28 @@
 import type React from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-
 import { useAuth } from "@/components/auth/auth-provider";
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
-import AIAssistant from "@/components/dashboard/ai-assistant";
-
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Loader2 } from "lucide-react";
 
-/**
- * Dashboard Layout
- *
- * This layout protects every route under /dashboard.
- *
- * It reads the authentication state from the global AuthProvider.
- * Unauthenticated users are redirected to the sign-in page.
- */
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** Protects dashboard routes while keeping the visual shell separate from page logic. */
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  useEffect(() => { if (!isLoading && !user) router.replace("/"); }, [isLoading, user, router]);
 
-  // Redirect only after the provider finishes restoring the session.
-  useEffect(() => {
-    if (!isLoading && !user) {
-      router.replace("/");
-    }
-  }, [isLoading, user, router]);
+  if (isLoading) return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex flex-col items-center gap-4 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin text-primary" /><span className="text-[10px] font-bold uppercase tracking-[.2em]">Restoring workspace</span></div></div>;
+  if (!user) return null;
 
-  // Show a loading indicator while checking the backend session.
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
-  // Do not display protected dashboard content without a user.
-  if (!user) {
-    return null;
-  }
-
-  return (
-    <SidebarProvider>
-      <div className="flex min-h-screen w-full">
-        <AppSidebar user={user} />
-
-        <SidebarInset className="flex-1">
-          <div className="flex min-h-screen flex-col">
-            <main className="flex-1 overflow-auto p-6">
-              {children}
-            </main>
-          </div>
-        </SidebarInset>
-      </div>
-
-      <AIAssistant />
-    </SidebarProvider>
-  );
+  return <div className="ft-layout">
+    <AppSidebar user={user} />
+    <div className="ft-main">
+      <header className="ft-topbar">
+        <div><div className="ft-topbar-kicker">Private financial workspace</div><div className="ft-topbar-date">Your money, with a clearer perspective.</div></div>
+        <div className="ft-topbar-actions"><span className="hidden text-[10px] font-semibold text-muted-foreground sm:inline">{new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric"}).format(new Date())}</span><ThemeToggle /></div>
+      </header>
+      <main className="ft-page">{children}</main>
+    </div>
+  </div>;
 }
