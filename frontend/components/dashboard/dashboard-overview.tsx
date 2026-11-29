@@ -143,10 +143,10 @@ export default function DashboardOverview() {
       setError("");
 
       const [incomePage, loanPage, transferPage, expensePage] = await Promise.all([
-        apiGetAllPages<DashboardIncomeRow>(`${API.income}?page=0&size=1000&sort=date,desc`, token),
-        apiGetAllPages<DashboardLoanRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, token),
-        apiGetAllPages<DashboardTransferRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, token),
-        apiGetAllPages<DashboardExpenseRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, token),
+        apiGetAllPages<DashboardIncomeRow>(`${API.income}?sort=date,desc`, token),
+        apiGetAllPages<DashboardLoanRow>(`${API.loans}?sort=createdAt,desc`, token),
+        apiGetAllPages<DashboardTransferRow>(`${API.transfers}?sort=transferDate,desc`, token),
+        apiGetAllPages<DashboardExpenseRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, token),
       ]);
 
       const incomeData = incomePage;
