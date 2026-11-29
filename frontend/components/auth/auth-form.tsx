@@ -102,7 +102,7 @@ async function getBackendErrorMessage(
 // 2. Authentication form component
 // -----------------------------------------------------------------------------
 
-export default function AuthForm() {
+export default function AuthForm({ initialTab = "signin" }: { initialTab?: "signin" | "signup" }) {
   // ---------------------------------------------------------------------------
   // Form state
   // ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ export default function AuthForm() {
   const [message, setMessage] = useState("");
 
   // Controls which authentication tab is currently visible.
-  const [activeTab, setActiveTab] = useState("signin");
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Next.js navigation.
   const router = useRouter();
@@ -501,12 +501,12 @@ export default function AuthForm() {
             onValueChange={handleTabChange}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="signin">
+            <TabsList className="ft-auth-tabs-list grid w-full grid-cols-2">
+              <TabsTrigger className="ft-auth-tab-trigger" value="signin">
                 Sign In
               </TabsTrigger>
 
-              <TabsTrigger value="signup">
+              <TabsTrigger className="ft-auth-tab-trigger" value="signup">
                 Sign Up
               </TabsTrigger>
             </TabsList>
