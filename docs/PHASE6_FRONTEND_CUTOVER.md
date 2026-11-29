@@ -10,6 +10,7 @@ Backend:
 
 - `FRONTEND_ORIGIN`: exact frontend origin allowed by the API CORS policy (for local development, `http://localhost:3000`).
 - `FINTRACKER_AI_GEMINI_API_KEY`: optional server-only Gemini credential. Do not use a `NEXT_PUBLIC_*` variable for this secret. If it is not configured, the assistant endpoint returns HTTP 503 and the frontend displays the backend message.
+- `fintracker.ai.connect-timeout` and `fintracker.ai.read-timeout`: outbound Gemini connection/read timeouts (defaults: 3 seconds and 20 seconds). Timeout failures return HTTP 504; other transport failures return HTTP 502.
 - Keep refresh-cookie settings appropriate for the deployment. Production must use HTTPS and `REFRESH_COOKIE_SECURE=true`.
 
 ## Production environment configuration
@@ -51,7 +52,7 @@ The standalone expenses screen is backed by the existing `monthly_expenses` reso
 
 ## AI assistant
 
-The browser no longer calls Gemini directly or receives a provider key. It calls the authenticated `POST /api/v1/ai/chat` endpoint. The backend builds the financial context from owner-scoped reporting queries and calls Gemini using the server-only `FINTRACKER_AI_GEMINI_API_KEY`.
+The browser no longer calls Gemini directly or receives a provider key. It calls the authenticated `POST /api/v1/ai/chat` endpoint. The backend builds the financial context from owner-scoped reporting queries and calls Gemini using the server-only `FINTRACKER_AI_GEMINI_API_KEY`. The outbound HTTP client has explicit 3-second connection and 20-second response timeouts; timeout and provider HTTP failures are mapped to controlled gateway responses without logging the API-key-bearing URL.
 
 ## Password recovery after the migration
 
