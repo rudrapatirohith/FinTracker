@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -110,8 +110,8 @@ export default function IncomeManagement() {
 
     try {
       setError("")
-      const page = await apiGetPage<Income>(`${API.income}?page=0&size=100&sort=date,desc`, accessToken)
-      setIncomes(page.content)
+      const page = await apiGetAllPages<Income>(`${API.income}?page=0&size=100&sort=date,desc`, accessToken)
+      setIncomes(page)
     } catch (error) {
       console.error("Error fetching incomes:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch income data")
