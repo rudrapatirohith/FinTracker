@@ -40,7 +40,7 @@ Before opening production traffic, verify the deployed OAuth redirect/callback U
 - The shared API client attaches bearer authentication and obtains a CSRF token for mutations.
 - On an expired access token, concurrent requests share one refresh operation; the refreshed token is validated against `/api/v1/auth/me`, then the original request is retried once.
 - Financial record ownership is always resolved from the authenticated JWT. The browser must not send a trusted owner/user ID.
-- Spring Data collections that require complete local filtering, summary calculations, or exports are retrieved through `apiGetAllPages`. It requests pages sequentially (100 records by default), validates pagination metadata, and fails visibly above 1,000 pages rather than silently truncating results. This is appropriate for current personal-finance collection sizes; very large datasets should move to server-side filters, cursor pagination, and server-side aggregates.
+- Spring Data collections that require complete local filtering, summary calculations, or exports are retrieved through `apiGetAllPages`. It requests pages sequentially (100 records by default), adds a stable ID tie-breaker to the requested sort, validates each page's metadata and consistent total count, and fails visibly above 1,000 pages rather than silently truncating results. This is appropriate for current personal-finance collection sizes; very large datasets should move to server-side filters, cursor pagination, and server-side aggregates.
 
 ## Financial screens
 
@@ -62,7 +62,7 @@ Configure SMTP before enabling this flow in a deployment: `MAIL_HOST`, `MAIL_POR
 
 ## Verification
 
-Collection retrieval note: list/history/report screens currently materialize the full matching collection in browser memory because their existing UX performs local filtering and aggregation. The shared helper removes the previous 100/1,000-row truncation, but it is not a substitute for server-side pagination at very large scale. Before scaling beyond the helper's documented ceiling, add date/category filters and cursor-based pagination to the API and UI.
+Collection retrieval note: list/history/report screens currently materialize the full matching collection in browser memory because their existing UX performs local filtering and aggregation. The shared helper removes the previous 100/1,000-row truncation and detects pagination metadata/count changes while fetching. Offset pagination is not a database snapshot: simultaneous writes can still shift rows between requests, so the UI should ask the user to refresh if page metadata changes. It is not a substitute for server-side pagination at very large scale. Before scaling beyond the helper's documented ceiling, add date/category filters and cursor-based pagination to the API and UI.
 
 CI runs:
 
