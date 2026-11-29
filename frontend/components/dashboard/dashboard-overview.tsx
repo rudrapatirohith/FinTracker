@@ -72,7 +72,7 @@ type DashboardIncomeRow = {
 type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
 type DashboardTransferRow = {
   id: string; recipientName: string; amountSent: number; currencySent: string;
-  inrEquivalent: number | null; transferDate: string; status: string;
+  inrEquivalent: number | null; transferDate: string; status: string | null;
 }
 type DashboardExpenseRow = {
   id: string; expenseName: string; category: string | null; amount: number; currency: string;
@@ -222,7 +222,7 @@ export default function DashboardOverview() {
           ...transfersData.map((item) => ({
             id: `transfer-${item.id}`,
             title: item.recipientName || "Transfer",
-            detail: `International transfer · ${item.status}`,
+            detail: `International transfer · ${item.status || "status unknown"}`,
             date: item.transferDate,
             amount: Number(item.amountSent),
             currency: item.currencySent || "USD",
