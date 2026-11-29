@@ -156,3 +156,30 @@ Definition of done: the result feels like one intentional, premium financial pro
 The overview proof of concept uses a custom WebGL renderer and hand-built box/tube geometry rather than a stock orb, third-party scene, or animated icon. The monthly income, expense, and transfer values share the same calendar window; outstanding debt is explicitly presented as a current balance. A static isometric SVG is used when WebGL is unavailable or reduced motion is requested. The renderer pauses while offscreen or when the browser tab is hidden.
 
 The app shell keeps the existing sidebar component and interaction contract. Styling and layout changes are layered around it, with saved collapse state restored from the existing cookie and the mobile drawer closed after route selection.
+
+
+## November 2026 refinement pass
+
+### Financial analysis semantics
+Analytics now treats the reporting repository's metric names as domain concepts rather than treating every non-income row as an expense:
+
+- Income: `INCOME`, `TRANSACTION_INCOME`
+- Everyday spending: `MONTHLY_EXPENSE`, `TRANSACTION_EXPENSE`
+- Debt service / paid bills: `LOAN_PAYMENT`, `SCHEDULED_PAYMENT`
+- Transfers: `TRANSFER`
+- Current loan balance snapshot: `LOAN_OUTSTANDING`
+
+The page offers a currency selector and calculates cash flow only within one currency at a time. It does not silently add USD and INR or apply a guessed exchange rate. Current outstanding debt is displayed separately from period activity because it is a current snapshot, not historical cash flow.
+
+The existing reporting endpoints already provide these source-level rows, date windows, counts, and currency codes under authenticated owner scoping. This iteration therefore improves the frontend's interpretation without duplicating reporting SQL or changing the database schema.
+
+### Dashboard activity and calendar boundaries
+The overview's recent-record feed is built from the canonical income, monthly expense, and international transfer APIs. It is explicitly labelled to identify those record types rather than implying that it contains every possible event. Current-month date boundaries are constructed in local calendar time to avoid UTC date shifts.
+
+### Motion system
+The dashboard WebGL scene now maps scroll progress into a damped spring model (stiffness 42, damping 13) and uses that spring position for a bounded camera tilt. The scene still pauses while offscreen or while the document is hidden. Reduced-motion users receive the static isometric fallback.
+
+Dashboard and analytics sections use browser view timelines for scroll-linked entry reveals with a subtle spring-like settle. The page keeps native scrolling; no wheel interception or forced scroll position is used.
+
+### Financial copilot
+The assistant is now a responsive contextual workspace with route-aware starter prompts, conversation reset, copy actions, accessible focus/escape behavior, voice-input status, and clear loading/error states. It continues to call the same authenticated Spring AI endpoint and preserves the existing role/content history contract.
