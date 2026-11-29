@@ -229,7 +229,7 @@ export default function AIAssistant() {
             <span><strong>FinTracker intelligence</strong><small>YOUR FINANCIAL COPILOT</small></span>
           </div>
           <div className="ft-ai-top-actions">
-            {hasMessages && <button type="button" onClick={() => { setMessages([]); setNotice(""); }} aria-label="Start a new conversation" title="New conversation"><Plus size={16} /></button>}
+            {hasMessages && <button type="button" onClick={() => { setMessages([]); setNotice(""); }} disabled={loading} aria-label="Start a new conversation" title="New conversation"><Plus size={16} /></button>}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant"><ChevronDown size={18} /></button>
           </div>
         </header>
