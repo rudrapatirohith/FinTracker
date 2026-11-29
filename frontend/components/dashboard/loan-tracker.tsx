@@ -121,14 +121,14 @@ export default function LoanTracker() {
     }
     try {
       setError("")
-      const loanPage = await apiGetAllPages<Loan>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken)
+      const loanPage = await apiGetAllPages<Loan>(`${API.loans}?sort=createdAt,desc`, accessToken)
       const loansData = loanPage
       // Payments are a nested resource because the backend verifies ownership
       // of both the loan and each payment before returning or mutating records.
       const paymentPages = await Promise.all(
         loansData.map(async (loan) => {
           const page = await apiGetAllPages<Payment>(
-            `${API.loans}/${loan.id}/payments?page=0&size=1000&sort=paymentDate,desc`,
+            `${API.loans}/${loan.id}/payments?sort=paymentDate,desc`,
             accessToken
           )
           return page.map((payment) => ({ ...payment, loan }))
