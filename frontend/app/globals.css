@@ -1305,3 +1305,6 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   .ft-flow-node-out { right:0; }
   .ft-flow-landscape .ft-capital-legend { justify-content:flex-start; }
 }
+
+/* The dashboard reveal is observer-driven for consistent browser support. */
+.ft-overview .ft-scroll-scene { animation:none!important; }
