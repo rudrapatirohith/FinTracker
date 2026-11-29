@@ -276,9 +276,59 @@ export async function apiRequest<T>(
  * here keeps screen components independent of pagination metadata when they
  * intentionally request the first page only.
  */
-export async function apiGetPage<T>(
+
+/**
+ * Retrieves every page of an owner-scoped Spring Data collection.
+ *
+ * Use this only on screens that need the complete collection for local filtering,
+ * summaries, or exports. Requests are deliberately sequential to avoid creating
+ * a burst of concurrent database queries. The hard page ceiling prevents a
+ * malformed or unexpectedly huge response from causing an unbounded browser loop;
+ * reaching it fails visibly rather than silently presenting partial data.
+ *
+ * For large-scale datasets, prefer server-side filtering and explicit UI pagination
+ * or cursor-based endpoints instead of loading an entire collection into memory.
+ */
+export async function apiGetAllPages<T>(
   path: string,
-  accessToken: string
-): Promise<ApiPage<T>> {
-  return apiRequest<ApiPage<T>>(path, accessToken);
+  accessToken: string,
+  pageSize = 100
+): Promise<T[]> {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
+    throw new Error("Page size must be an integer between 1 and 500.");
+  }
+
+  const [basePath, queryString = ""] = path.split("?", 2);
+  const params = new URLSearchParams(queryString);
+  params.set("size", String(pageSize));
+
+  const requestPage = (pageNumber: number) => {
+    params.set("page", String(pageNumber));
+    const query = params.toString();
+    return apiRequest<ApiPage<T>>(
+      `${basePath}?${query}`,
+      accessToken
+    );
+  };
+
+  const firstPage = await requestPage(0);
+  if (!Number.isInteger(firstPage.totalPages) || firstPage.totalPages < 0) {
+    throw new Error("The API returned invalid pagination metadata.");
+  }
+  if (firstPage.totalPages > 1000) {
+    throw new Error(
+      "This collection is too large to load all at once. Please narrow the date range or use paginated browsing."
+    );
+  }
+
+  const results = [...firstPage.content];
+  for (let pageNumber = 1; pageNumber < firstPage.totalPages; pageNumber += 1) {
+    const page = await requestPage(pageNumber);
+    if (!Array.isArray(page.content)) {
+      throw new Error("The API returned an invalid page response.");
+    }
+    results.push(...page.content);
+  }
+
+  return results;
 }
