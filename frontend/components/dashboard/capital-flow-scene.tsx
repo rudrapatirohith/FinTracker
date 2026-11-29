@@ -14,12 +14,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import { formatCurrency } from "@/lib/utils";
 
 interface CapitalFlowSceneProps {
   income: number;
   expenses: number;
   transfers: number;
   debt: number;
+  currency: string;
 }
 
 type Metric = {
@@ -229,7 +231,7 @@ function StaticInstrument({ metrics }: { metrics: Metric[] }) {
   );
 }
 
-export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalFlowSceneProps) {
+export function CapitalFlowScene({ income, expenses, transfers, debt, currency }: CapitalFlowSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
   const [fallback, setFallback] = useState(false);
@@ -237,7 +239,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
     { label: "Income · month", value: income, color: [0.36, 0.56, 0.92] },
     { label: "Spending · month", value: expenses, color: [0.83, 0.49, 0.37] },
     { label: "Completed transfers · month", value: transfers, color: [0.36, 0.67, 0.58] },
-    { label: "Debt balance", value: debt, color: [0.62, 0.57, 0.78] },
+    { label: "Outstanding debt · current", value: debt, color: [0.62, 0.57, 0.78] },
   ], [income, expenses, transfers, debt]);
 
   useEffect(() => {
@@ -402,7 +404,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
   };
 
   return (
-    <div className={fallback ? "ft-capital-scene is-fallback" : "ft-capital-scene"} role="img" aria-label="Three-dimensional comparison of income, expenses, transfers, and outstanding debt">
+    <div className={fallback ? "ft-capital-scene is-fallback" : "ft-capital-scene"} role="img" aria-label={`Three-dimensional comparison of monthly income, spending, completed transfers, and current debt in ${currency}`}>
       <div className="ft-capital-scene-light" />
       <div className="ft-capital-model">
         <StaticInstrument metrics={metrics} />
@@ -422,6 +424,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
           <div className="ft-capital-legend-item" key={metric.label}>
             <span style={{ backgroundColor: `rgb(${metric.color.map((v) => Math.round(v * 255)).join(",")})` }} />
             {metric.label}
+            <strong>{formatCurrency(metric.value, currency)}</strong>
           </div>
         ))}
       </div>
