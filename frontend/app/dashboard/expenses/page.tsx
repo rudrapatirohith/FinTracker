@@ -92,7 +92,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
-      }>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, accessToken)
+      }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
       const monthExpenses: Expense[] = page
