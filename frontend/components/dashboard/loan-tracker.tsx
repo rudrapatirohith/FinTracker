@@ -402,12 +402,7 @@ export default function LoanTracker() {
 
   return (
     <div className="ft-page-workspace ft-loans-page space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Loan Management</h1>
-          <p className="text-muted-foreground">Track your loans and payments</p>
-        </div>
+      <div className="flex items-center justify-end">
         <div className="flex gap-2">
           <Dialog open={isAddingLoan} onOpenChange={(open) => { setIsAddingLoan(open); setFormError("") }}>
             <DialogTrigger asChild>
