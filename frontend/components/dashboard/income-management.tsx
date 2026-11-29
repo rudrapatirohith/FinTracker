@@ -110,7 +110,7 @@ export default function IncomeManagement() {
 
     try {
       setError("")
-      const page = await apiGetAllPages<Income>(`${API.income}?page=0&size=100&sort=date,desc`, accessToken)
+      const page = await apiGetAllPages<Income>(`${API.income}?sort=date,desc`, accessToken)
       setIncomes(page)
     } catch (error) {
       console.error("Error fetching incomes:", error)
