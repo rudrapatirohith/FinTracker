@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fintracker.coreapi.ai.dto.AiChatRequest;
 import com.fintracker.coreapi.financial.service.FinancialReportingService;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,8 @@ class AiAssistantServiceTest {
     void refusesAiRequestsWhenServerCredentialIsNotConfigured() {
         FinancialReportingService reportingService = mock(FinancialReportingService.class);
         AiAssistantService service =
-                new AiAssistantService(RestClient.builder(), reportingService, " ");
+                new AiAssistantService(
+                        RestClient.builder(), reportingService, " ", Duration.ofSeconds(3), Duration.ofSeconds(20));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
