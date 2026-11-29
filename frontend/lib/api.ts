@@ -311,7 +311,14 @@ export async function apiGetAllPages<T>(
   };
 
   const firstPage = await requestPage(0);
-  if (!Number.isInteger(firstPage.totalPages) || firstPage.totalPages < 0) {
+  if (
+    firstPage.number !== 0 ||
+    !Number.isInteger(firstPage.totalPages) ||
+    firstPage.totalPages < 0 ||
+    !Number.isInteger(firstPage.totalElements) ||
+    firstPage.totalElements < 0 ||
+    firstPage.numberOfElements !== firstPage.content?.length
+  ) {
     throw new Error("The API returned invalid pagination metadata.");
   }
   if (firstPage.totalPages > 1000) {
@@ -327,8 +334,14 @@ export async function apiGetAllPages<T>(
   const results = [...firstPage.content];
   for (let pageNumber = 1; pageNumber < firstPage.totalPages; pageNumber += 1) {
     const page = await requestPage(pageNumber);
-    if (page.number !== pageNumber || !Array.isArray(page.content)) {
-      throw new Error("The API returned an invalid or out-of-order page response.");
+    if (
+      page.number !== pageNumber ||
+      page.totalElements !== firstPage.totalElements ||
+      page.totalPages !== firstPage.totalPages ||
+      page.numberOfElements !== page.content?.length ||
+      !Array.isArray(page.content)
+    ) {
+      throw new Error("The API returned an invalid, changing, or out-of-order page response.");
     }
     results.push(...page.content);
   }
