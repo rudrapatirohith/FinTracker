@@ -349,7 +349,7 @@ export default function DashboardOverview() {
 
       <section className="ft-overview-section ft-overview-activity ft-scroll-scene">
         <div className="ft-section-heading">
-          <div><span className="ft-section-index">02 / RECENT ACTIVITY</span><h2>What moved recently</h2></div>
+          <div><span className="ft-section-index">02 / RECENT RECORDS</span><h2>Recent income, spending & transfers</h2></div>
           <button type="button" className="ft-section-link" onClick={() => handleNavigation("/dashboard/history")}>View full history <ArrowUpRight className="h-3.5 w-3.5" /></button>
         </div>
         <div className="ft-activity-list">
@@ -367,7 +367,7 @@ export default function DashboardOverview() {
         </div>
       </section>
 
-      <section className="ft-overview-section">
+      <section className="ft-overview-section ft-scroll-scene">
         <div className="ft-section-heading">
           <div><span className="ft-section-index">03 / YOUR WORKSPACE</span><h2>Make your next move</h2></div>
           <span className="ft-section-note">Your most-used tools, one step away</span>
