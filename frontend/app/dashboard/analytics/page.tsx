@@ -171,8 +171,7 @@ export default function AnalyticsPage() {
     try {
       const today = new Date()
       const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
-      const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
-      const from = localDate(previousStart)
+        const from = localDate(previousStart)
       const to = localDate(today)
       const currentFrom = localDate(currentStart)
       const currentTo = localDate(today)
@@ -345,7 +344,6 @@ export default function AnalyticsPage() {
   }
 
   const netPositive = analytics.current.net >= 0
-  const hasActivity = analytics.current.records > 0
   const currencyCount = availableCurrencies.length
 
   return (
