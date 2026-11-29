@@ -106,6 +106,31 @@ export default function DashboardOverview() {
   const [error, setError] = useState("");
   const [selectedCurrency, setSelectedCurrency] = useState("USD");
 
+  /**
+   * Use IntersectionObserver for scroll reveals instead of relying exclusively
+   * on CSS view-timeline support, which is still inconsistent across browsers.
+   * Native scrolling remains untouched and reduced-motion users see no reveal.
+   */
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sections = document.querySelectorAll<HTMLElement>(".ft-overview .ft-scroll-scene");
+    if (reducedMotion) {
+      sections.forEach((section) => section.classList.add("is-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+
   // ---------------------------------------------------------------------------
   // 3. Load dashboard data after authentication is restored
   // ---------------------------------------------------------------------------
@@ -325,7 +350,7 @@ export default function DashboardOverview() {
         </Alert>
       )}
 
-      <section className="ft-overview-hero">
+      <section className="ft-overview-hero ft-scroll-scene">
         <div className="ft-overview-copy">
           <div className="ft-overview-eyebrow"><span /> YOUR FINANCIAL PICTURE <i /> LIVE ACCOUNT DATA</div>
           <h1>Your money,<br /><em>in motion.</em></h1>
