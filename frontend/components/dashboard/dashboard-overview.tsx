@@ -337,7 +337,7 @@ export default function DashboardOverview() {
             <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyExpenses, "INR"))}</strong><span>Recorded everyday spending</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Completed transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
             <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyTransfers, "INR"))}</strong><span>Amount sent during this month</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
