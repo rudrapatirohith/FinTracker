@@ -1,190 +1,208 @@
 "use client";
 
 /**
- * Public product landing page.
+ * FinTracker public landing experience.
  *
- * This page introduces the authenticated FinTracker workspace before asking
- * visitors to create an account. It does not fetch or fabricate financial data.
+ * The opening scene establishes the visual world; the pinned narrative then
+ * changes the WebGL composition as the visitor scrolls through the product
+ * story. All visuals are illustrative and contain no invented user balances.
  */
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
-  ArrowUpRight,
-  BrainCircuit,
-  CalendarDays,
-  BarChart3,
-  FileText,
-  Landmark,
-  LockKeyhole,
-  MoveUpRight,
-  ReceiptText,
-  Repeat2,
-  ShieldCheck,
-  Wallet,
+  ArrowDown, ArrowRight, ArrowUpRight, BarChart3, BrainCircuit,
+  CalendarDays, FileText, Landmark, LockKeyhole, ReceiptText, Repeat2, Wallet,
 } from "lucide-react";
+import FinancialUniverse from "@/components/landing/financial-universe";
 
-const workspaces = [
+const chapters = [
   {
     number: "01",
-    icon: Wallet,
-    title: "Overview",
-    description: "A single starting point for your financial picture, with key balances, recent activity and a clear view of recorded cash flow.",
-    detail: "YOUR FINANCIAL PICTURE",
+    eyebrow: "BRING THE PIECES TOGETHER",
+    title: "Your financial life,",
+    accent: "in one place.",
+    body: "Income, everyday spending, loans, payments and transfers stop feeling like separate stories. FinTracker gives the records you track a shared home.",
+    note: "ONE WORKSPACE / MANY MOVING PARTS",
   },
   {
     number: "02",
-    icon: ArrowUpRight,
-    title: "Income",
-    description: "Record income sources, amounts and dates so money coming in is easy to review over time.",
-    detail: "MONEY IN",
+    eyebrow: "FOLLOW THE MOVEMENT",
+    title: "See where money",
+    accent: "comes and goes.",
+    body: "Understand the relationship between what comes in, what goes out and what you still owe. Every amount keeps its original currency.",
+    note: "INCOME / SPENDING / OBLIGATIONS",
   },
   {
     number: "03",
-    icon: ReceiptText,
-    title: "Expenses",
-    description: "Organize recurring and one-off expenses, then understand where your everyday spending is going.",
-    detail: "MONEY OUT",
+    eyebrow: "FIND THE SIGNAL",
+    title: "Turn activity",
+    accent: "into perspective.",
+    body: "Explore trends, categories and reporting summaries that help make your recorded activity easier to understand over time.",
+    note: "PATTERNS / PERIODS / REPORTS",
   },
   {
     number: "04",
-    icon: Landmark,
-    title: "Loans",
-    description: "Keep loan details and repayment history together, with a view of the outstanding balance.",
-    detail: "BORROWING & REPAYMENT",
-  },
-  {
-    number: "05",
-    icon: CalendarDays,
-    title: "Payments",
-    description: "Track scheduled payments and due dates so upcoming commitments are easier to stay on top of.",
-    detail: "WHAT'S COMING UP",
-  },
-  {
-    number: "06",
-    icon: Repeat2,
-    title: "Transfers",
-    description: "Record international transfers and follow their status without mixing currencies into misleading totals.",
-    detail: "MOVEMENT BETWEEN PLACES",
-  },
-  {
-    number: "07",
-    icon: BarChart3,
-    title: "Analytics",
-    description: "Explore trends and category breakdowns to see how your recorded financial activity changes over time.",
-    detail: "PATTERNS & TRENDS",
-  },
-  {
-    number: "08",
-    icon: FileText,
-    title: "Reports",
-    description: "Review consolidated summaries of your recorded income, expenses, transfers and obligations.",
-    detail: "A CLOSER LOOK",
-  },
-  {
-    number: "09",
-    icon: BrainCircuit,
-    title: "AI Assistant",
-    description: "Ask questions about your financial workspace and get contextual help based on the information available in FinTracker.",
-    detail: "A MORE USEFUL WAY TO EXPLORE",
+    eyebrow: "ASK BETTER QUESTIONS",
+    title: "Make room for",
+    accent: "clearer decisions.",
+    body: "Use the contextual AI assistant to explore your financial workspace, ask questions and understand the information you have recorded.",
+    note: "YOUR DATA / YOUR QUESTIONS",
   },
 ];
 
+const areas = [
+  { icon: Wallet, number: "01", name: "Overview", description: "A considered snapshot of your recorded financial life." },
+  { icon: ArrowUpRight, number: "02", name: "Income", description: "Keep income sources, dates and amounts in view." },
+  { icon: ReceiptText, number: "03", name: "Expenses", description: "Understand everyday spending and recurring costs." },
+  { icon: Landmark, number: "04", name: "Loans", description: "Track borrowing, repayments and outstanding balances." },
+  { icon: CalendarDays, number: "05", name: "Payments", description: "Keep upcoming commitments and due dates close." },
+  { icon: Repeat2, number: "06", name: "Transfers", description: "Follow international transfers and their status." },
+  { icon: BarChart3, number: "07", name: "Analytics", description: "Explore cash flow, categories and changing patterns." },
+  { icon: FileText, number: "08", name: "Reports", description: "Review your financial activity in useful summaries." },
+  { icon: BrainCircuit, number: "09", name: "AI Assistant", description: "Ask contextual questions about your FinTracker data." },
+];
+
 export default function HomePage() {
+  const storyRef = useRef<HTMLElement>(null);
+  const [progress, setProgress] = useState(0);
+  const [activeChapter, setActiveChapter] = useState(0);
+
+  useEffect(() => {
+    const story = storyRef.current;
+    if (!story) return;
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const rect = story.getBoundingClientRect();
+        const distance = Math.max(1, story.offsetHeight - window.innerHeight);
+        const next = Math.max(0, Math.min(1, -rect.top / distance));
+        setProgress(next);
+        setActiveChapter(Math.min(chapters.length - 1, Math.floor(next * chapters.length)));
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   return (
-    <main className="ft-home">
-      <header className="ft-home-nav">
-        <Link href="/" className="ft-home-brand" aria-label="FinTracker home">
-          <span className="ft-home-mark">F</span>
-          <span><strong>FinTracker</strong><small>PERSONAL FINANCE, IN FOCUS</small></span>
+    <main className="ft-cinematic">
+      <header className="ft-cinema-nav">
+        <Link href="/" className="ft-cinema-brand" aria-label="FinTracker home">
+          <span className="ft-cinema-symbol">F</span>
+          <span>FINTRACKER<small>PERSONAL FINANCE, IN FOCUS</small></span>
         </Link>
-        <nav className="ft-home-nav-links" aria-label="Main navigation">
-          <a href="#workspaces">Explore</a>
-          <a href="#how-it-works">How it works</a>
-          <Link href="/login" className="ft-home-login">Log in</Link>
-          <Link href="/signup" className="ft-home-nav-cta">Create account <ArrowUpRight size={15} /></Link>
+        <nav aria-label="Main navigation">
+          <a href="#experience">The experience</a>
+          <a href="#workspace">Workspace</a>
+          <Link href="/login" className="ft-cinema-login">Log in</Link>
+          <Link href="/signup" className="ft-cinema-cta">Create account <ArrowUpRight size={15} /></Link>
         </nav>
       </header>
 
-      <section className="ft-home-hero">
-        <div className="ft-home-hero-copy">
-          <div className="ft-home-kicker"><span /> A MORE CONSIDERED FINANCIAL WORKSPACE <i /> BUILT AROUND YOUR DATA</div>
-          <h1>Your money has a story.<br /><em>See the whole picture.</em></h1>
-          <p>Income, expenses, loans, payments and transfers — brought into one clear workspace, so you can understand what is happening and decide what comes next.</p>
-          <div className="ft-home-hero-actions">
-            <Link href="/signup" className="ft-home-primary">Create your account <ArrowUpRight size={17} /></Link>
-            <Link href="/login" className="ft-home-secondary">I already have an account <ArrowRight size={15} /></Link>
-          </div>
-          <div className="ft-home-trust-line"><LockKeyhole size={13} /> Your personal workspace. Your financial records. Your control.</div>
-        </div>
-        <div className="ft-home-hero-art" aria-label="Abstract illustration of connected financial activity">
-          <div className="ft-home-art-top"><span>FINANCIAL OVERVIEW / 001</span><span>CAPITAL FLOW</span></div>
-          <div className="ft-home-art-grid" />
-          <div className="ft-home-art-orbit orbit-a" />
-          <div className="ft-home-art-orbit orbit-b" />
-          <div className="ft-home-art-orbit orbit-c" />
-          <div className="ft-home-art-core"><span>F</span><small>YOUR MONEY / IN MOTION</small></div>
-          <div className="ft-home-art-node node-income"><i /><span>INCOME</span><b>01</b></div>
-          <div className="ft-home-art-node node-spend"><i /><span>SPENDING</span><b>02</b></div>
-          <div className="ft-home-art-node node-plan"><i /><span>PLANNING</span><b>03</b></div>
-          <div className="ft-home-art-bottom"><span>TRACK WHAT MATTERS</span><span>UNDERSTAND THE FLOW <MoveUpRight size={12} /></span></div>
-        </div>
-        <div className="ft-home-scroll-cue"><span /> SCROLL TO EXPLORE</div>
-      </section>
-
-      <section className="ft-home-manifesto" id="how-it-works">
-        <div className="ft-home-section-label"><span>THE IDEA</span><i /> LESS SCATTERED. MORE CLEAR.</div>
-        <div className="ft-home-manifesto-grid">
-          <h2>Financial clarity<br />starts with <em>context.</em></h2>
-          <div>
-            <p>When the details live in different places, it is hard to see how they connect. FinTracker gives your everyday financial records a shared home — with useful summaries and tools to explore them.</p>
-            <div className="ft-home-principles">
-              <div><span>01</span><strong>Bring it together</strong><small>Keep the records you track in one workspace.</small></div>
-              <div><span>02</span><strong>Understand the movement</strong><small>See how income, spending and obligations relate.</small></div>
-              <div><span>03</span><strong>Make your next move</strong><small>Use clearer information to plan with intention.</small></div>
+      <section className="ft-cinema-hero">
+        <div className="ft-cinema-hero-scene">
+          <FinancialUniverse progress={0.08} />
+          <div className="ft-cinema-hero-glow" />
+          <div className="ft-cinema-hero-grid" />
+          <div className="ft-cinema-hero-index"><span>01 — 09</span><i /> A CLEARER VIEW OF YOUR FINANCIAL LIFE</div>
+          <div className="ft-cinema-hero-copy">
+            <p className="ft-cinema-overline"><span /> THE PERSONAL FINANCE WORKSPACE</p>
+            <h1>Make sense<br />of <em>your money.</em></h1>
+            <p className="ft-cinema-lede">The whole picture is more useful than scattered pieces. Bring your financial records together, follow the movement and see what matters.</p>
+            <div className="ft-cinema-actions">
+              <Link href="/signup" className="ft-cinema-button">Create your account <ArrowUpRight size={17} /></Link>
+              <Link href="/login" className="ft-cinema-textlink">I already have an account <ArrowRight size={15} /></Link>
             </div>
           </div>
+          <div className="ft-cinema-hero-side" aria-hidden="true"><span>INCOME</span><i /><span>OUTFLOW</span><i /><span>WHAT'S NEXT</span></div>
+          <a className="ft-cinema-scroll" href="#experience"><span>SCROLL TO ENTER</span><ArrowDown size={14} /></a>
+          <div className="ft-cinema-hero-foot"><span>BUILT AROUND YOUR RECORDS</span><span>NO GUESSED CURRENCY CONVERSIONS</span></div>
         </div>
       </section>
 
-      <section className="ft-home-workspaces" id="workspaces">
-        <div className="ft-home-section-heading">
-          <div><div className="ft-home-section-label"><span>INSIDE FINTRACKER</span><i /> THE WORKSPACE</div><h2>Every part of your money.<br /><em>One connected view.</em></h2></div>
-          <p>Each area has a purpose. Move between the details and the bigger picture without losing the thread.</p>
+      <section className="ft-cinema-intro" id="experience">
+        <div className="ft-cinema-intro-label"><span>THE IDEA</span><i /> FINANCIAL CLARITY STARTS WITH CONTEXT</div>
+        <div className="ft-cinema-intro-grid">
+          <h2>One connected view.<br /><em>More room to think.</em></h2>
+          <p>Your financial life isn't one number. It's the rhythm between income, spending, commitments and plans. FinTracker brings those moving parts into a workspace designed to help you understand the connections.</p>
         </div>
-        <div className="ft-home-feature-grid">
-          {workspaces.map((item) => {
-            const Icon = item.icon;
+      </section>
+
+      <section className="ft-cinema-story" ref={storyRef} aria-label="How FinTracker works">
+        <div className="ft-cinema-story-visual">
+          <div className="ft-cinema-visual-frame">
+            <FinancialUniverse progress={progress} />
+            <div className="ft-cinema-visual-vignette" />
+            <div className="ft-cinema-visual-top"><span>FINTRACKER / SYSTEM VIEW</span><span>LIVE COMPOSITION</span></div>
+            <div className="ft-cinema-visual-core"><span>F</span><small>{chapters[activeChapter].note}</small></div>
+            <div className="ft-cinema-visual-ring ring-one" />
+            <div className="ft-cinema-visual-ring ring-two" />
+            <div className="ft-cinema-visual-bottom"><span>SCROLL TO TRANSFORM</span><span>0{activeChapter + 1} / 04</span></div>
+          </div>
+          <div className="ft-cinema-progress"><span style={{ transform: `scaleX(${progress})` }} /></div>
+        </div>
+        <div className="ft-cinema-story-copy">
+          {chapters.map((chapter, index) => (
+            <article className={activeChapter === index ? "ft-cinema-beat is-active" : "ft-cinema-beat"} key={chapter.number}>
+              <div className="ft-cinema-beat-number">{chapter.number}<span> / 04</span></div>
+              <p className="ft-cinema-overline">{chapter.eyebrow}</p>
+              <h3>{chapter.title}<br /><em>{chapter.accent}</em></h3>
+              <p className="ft-cinema-beat-body">{chapter.body}</p>
+              <div className="ft-cinema-beat-rule"><span /></div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="ft-cinema-workspace" id="workspace">
+        <div className="ft-cinema-workspace-head">
+          <div><p className="ft-cinema-overline">THE FINTRACKER WORKSPACE</p><h2>Every detail has<br /><em>a place.</em></h2></div>
+          <p>Nine connected areas. One clear way to explore your personal finances, from everyday records to the bigger picture.</p>
+        </div>
+        <div className="ft-cinema-area-list">
+          {areas.map((area) => {
+            const Icon = area.icon;
             return (
-              <article className="ft-home-feature" key={item.number}>
-                <div className="ft-home-feature-top"><span>{item.number} / 09</span><Icon size={19} strokeWidth={1.55} /></div>
-                <div className="ft-home-feature-detail">{item.detail}</div>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-                <div className="ft-home-feature-line"><span /></div>
-              </article>
+              <div className="ft-cinema-area" key={area.number}>
+                <span className="ft-cinema-area-number">{area.number}</span>
+                <Icon size={21} strokeWidth={1.45} />
+                <h3>{area.name}</h3>
+                <p>{area.description}</p>
+                <ArrowUpRight className="ft-cinema-area-arrow" size={18} />
+              </div>
             );
           })}
         </div>
       </section>
 
-      <section className="ft-home-privacy">
-        <div className="ft-home-privacy-mark"><ShieldCheck size={25} strokeWidth={1.4} /></div>
-        <div><div className="ft-home-section-label"><span>BUILT WITH CARE</span><i /> YOUR DATA MATTERS</div><h2>A clearer view.<br /><em>Without the guesswork.</em></h2><p>FinTracker is designed to work with the financial records you enter. Amounts in different currencies are kept distinct rather than combined using invented exchange rates. Your summaries should be useful — and honest about what they represent.</p></div>
+      <section className="ft-cinema-integrity">
+        <div className="ft-cinema-integrity-mark"><LockKeyhole size={22} strokeWidth={1.5} /></div>
+        <div><p className="ft-cinema-overline">CLARITY WITHOUT THE GUESSWORK</p><h2>Numbers you can<br /><em>understand honestly.</em></h2></div>
+        <p>FinTracker works with the financial records you enter. Different currencies remain distinct rather than being combined with an invented exchange rate. Summaries should explain what they represent — and never imply more than the data supports.</p>
       </section>
 
-      <section className="ft-home-final">
-        <div className="ft-home-final-orbit" aria-hidden="true" />
-        <div className="ft-home-section-label"><span>YOUR NEXT CHAPTER</span><i /> START WITH A CLEARER VIEW</div>
-        <h2>Make room for<br /><em>better money decisions.</em></h2>
-        <p>Set up your personal workspace and bring the moving pieces into view.</p>
-        <div className="ft-home-hero-actions">
-          <Link href="/signup" className="ft-home-primary">Create your account <ArrowUpRight size={17} /></Link>
-          <Link href="/login" className="ft-home-secondary">Log in <ArrowRight size={15} /></Link>
+      <section className="ft-cinema-finale">
+        <FinancialUniverse progress={1} />
+        <div className="ft-cinema-finale-content">
+          <p className="ft-cinema-overline"><span /> YOUR FINANCIAL LIFE, IN FOCUS</p>
+          <h2>See the whole<br /><em>picture.</em></h2>
+          <p>Start with the records you have. Build a clearer view from there.</p>
+          <div className="ft-cinema-actions">
+            <Link href="/signup" className="ft-cinema-button">Create your account <ArrowUpRight size={17} /></Link>
+            <Link href="/login" className="ft-cinema-textlink">Log in <ArrowRight size={15} /></Link>
+          </div>
         </div>
       </section>
 
-      <footer className="ft-home-footer">
-        <Link href="/" className="ft-home-brand"><span className="ft-home-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE, IN FOCUS</small></span></Link>
+      <footer className="ft-cinema-footer">
+        <Link href="/" className="ft-cinema-brand"><span className="ft-cinema-symbol">F</span><span>FINTRACKER<small>PERSONAL FINANCE, IN FOCUS</small></span></Link>
         <span>MAKE THE NUMBERS MAKE SENSE.</span>
         <div><Link href="/login">Log in</Link><Link href="/signup">Create account</Link></div>
       </footer>
