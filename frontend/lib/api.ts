@@ -272,12 +272,6 @@ export async function apiRequest<T>(
 }
 
 /**
- * Spring Data returns collections in a Page envelope. Normalizing that shape
- * here keeps screen components independent of pagination metadata when they
- * intentionally request the first page only.
- */
-
-/**
  * Retrieves every page of an owner-scoped Spring Data collection.
  *
  * Use this only on screens that need the complete collection for local filtering,
