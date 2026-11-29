@@ -96,7 +96,7 @@ export default function ScheduledPaymentsPage() {
     if (!accessToken) { setLoading(false); return }
     try {
       const page = await apiGetAllPages<ScheduledPayment>(
-        `${API.scheduledPayments}?page=0&size=1000&sort=dueDate,asc`, accessToken
+        `${API.scheduledPayments}?sort=dueDate,asc`, accessToken
       )
       setPayments(page)
     } catch (error) {
