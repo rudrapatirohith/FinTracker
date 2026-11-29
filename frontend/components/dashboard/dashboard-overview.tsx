@@ -134,8 +134,9 @@ export default function DashboardOverview() {
   // ---------------------------------------------------------------------------
 
   /**
-   * Fetches the first bounded page from each owner-scoped resource. The backend
-   * enforces ownership from the bearer token; no user ID is sent by this client.
+   * Fetches every page from each owner-scoped resource using the shared bounded
+   * pagination helper. The backend enforces ownership from the bearer token;
+   * no user ID is sent by this client.
    */
   const fetchDashboardData = async (token: string) => {
     try {
