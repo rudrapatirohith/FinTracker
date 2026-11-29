@@ -121,7 +121,7 @@ export default function HomePage() {
               <Link href="/login" className="ft-cinema-textlink">I already have an account <ArrowRight size={15} /></Link>
             </div>
           </div>
-          <div className="ft-cinema-hero-side" aria-hidden="true"><span>INCOME</span><i /><span>OUTFLOW</span><i /><span>WHAT'S NEXT</span></div>
+          <div className="ft-cinema-hero-side" aria-hidden="true"><span>INCOME</span><i /><span>OUTFLOW</span><i /><span>WHAT&apos;S NEXT</span></div>
           <a className="ft-cinema-scroll" href="#experience"><span>SCROLL TO ENTER</span><ArrowDown size={14} /></a>
           <div className="ft-cinema-hero-foot"><span>BUILT AROUND YOUR RECORDS</span><span>NO GUESSED CURRENCY CONVERSIONS</span></div>
         </div>
@@ -131,7 +131,7 @@ export default function HomePage() {
         <div className="ft-cinema-intro-label"><span>THE IDEA</span><i /> FINANCIAL CLARITY STARTS WITH CONTEXT</div>
         <div className="ft-cinema-intro-grid">
           <h2>One connected view.<br /><em>More room to think.</em></h2>
-          <p>Your financial life isn't one number. It's the rhythm between income, spending, commitments and plans. FinTracker brings those moving parts into a workspace designed to help you understand the connections.</p>
+          <p>Your financial life isn&apos;t one number. It&apos;s the rhythm between income, spending, commitments and plans. FinTracker brings those moving parts into a workspace designed to help you understand the connections.</p>
         </div>
       </section>
 
