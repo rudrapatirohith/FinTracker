@@ -43,7 +43,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { toUSD, formatUSDDisplay } from "@/lib/utils";
+import { toUSD, formatUSDDisplay, formatCurrency } from "@/lib/utils";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
 // -----------------------------------------------------------------------------
@@ -56,7 +56,7 @@ interface DashboardData {
   totalTransfers: number;
   totalExpenses: number;
   activeLoans: number;
-  recentTransactions: any[];
+  recentActivity: DashboardActivity[];
   monthlyIncome: number;
   monthlyExpenses: number;
   monthlyTransfers: number;
@@ -66,10 +66,23 @@ interface DashboardData {
 // 2. Dashboard component
 // -----------------------------------------------------------------------------
 
-type DashboardIncomeRow = { inrEquivalent: number | null; date: string }
+type DashboardIncomeRow = {
+  id: string; source: string; category: string | null; amount: number; currency: string;
+  inrEquivalent: number | null; date: string;
+}
 type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
-type DashboardTransferRow = { inrEquivalent: number | null; transferDate: string }
-type DashboardExpenseRow = { inrEquivalent: number | null; expenseDate: string }
+type DashboardTransferRow = {
+  id: string; recipientName: string; amountSent: number; currencySent: string;
+  inrEquivalent: number | null; transferDate: string;
+}
+type DashboardExpenseRow = {
+  id: string; expenseName: string; category: string | null; amount: number; currency: string;
+  inrEquivalent: number | null; expenseDate: string;
+}
+interface DashboardActivity {
+  id: string; title: string; detail: string; date: string; amount: number; currency: string;
+  kind: "income" | "expense" | "transfer";
+}
 
 export default function DashboardOverview() {
   const router = useRouter();
@@ -88,7 +101,7 @@ export default function DashboardOverview() {
     totalTransfers: 0,
     totalExpenses: 0,
     activeLoans: 0,
-    recentTransactions: [],
+    recentActivity: [],
     monthlyIncome: 0,
     monthlyExpenses: 0,
     monthlyTransfers: 0,
@@ -159,7 +172,8 @@ export default function DashboardOverview() {
         .toISOString().slice(0, 10);
       const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
         .toISOString().slice(0, 10);
-      const expensesData = expensePage.filter(
+      const allExpensesData = expensePage;
+      const expensesData = allExpensesData.filter(
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
       );
 
@@ -187,7 +201,35 @@ export default function DashboardOverview() {
         totalTransfers,
         totalExpenses,
         activeLoans,
-        recentTransactions: [],
+        recentActivity: [
+          ...incomeData.map((item) => ({
+            id: `income-${item.id}`,
+            title: item.source || "Income",
+            detail: item.category || "Income received",
+            date: item.date,
+            amount: Number(item.amount),
+            currency: item.currency || "USD",
+            kind: "income" as const,
+          })),
+          ...allExpensesData.map((item) => ({
+            id: `expense-${item.id}`,
+            title: item.expenseName || "Expense",
+            detail: item.category || "Expense recorded",
+            date: item.expenseDate,
+            amount: Number(item.amount),
+            currency: item.currency || "INR",
+            kind: "expense" as const,
+          })),
+          ...transfersData.map((item) => ({
+            id: `transfer-${item.id}`,
+            title: item.recipientName || "Transfer",
+            detail: "International transfer",
+            date: item.transferDate,
+            amount: Number(item.amountSent),
+            currency: item.currencySent || "USD",
+            kind: "transfer" as const,
+          })),
+        ].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 6),
         monthlyIncome,
         monthlyExpenses: totalExpenses,
         monthlyTransfers,
@@ -260,9 +302,9 @@ export default function DashboardOverview() {
             A more considered view of what comes in, what moves out, and what you are building over time.
           </p>
           <div className="ft-overview-lead-metric">
-            <span>Income recorded</span>
-            <strong>{formatUSDDisplay(incomeUSD)}</strong>
-            <small>Across all recorded income sources</small>
+            <span>Income this month</span>
+            <strong>{formatUSDDisplay(toUSD(data.monthlyIncome, "INR"))}</strong>
+            <small>Recorded from the 1st through today</small>
           </div>
           <div className="ft-overview-actions">
             <Button className="ft-primary-action" onClick={() => handleNavigation("/dashboard/income")}>
@@ -290,27 +332,47 @@ export default function DashboardOverview() {
         </div>
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income recorded</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(incomeUSD)}</strong><span>All recorded income</span></CardContent>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income this month</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyIncome, "INR"))}</strong><span>Recorded income</span></CardContent>
+          </Card>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Tracked outflow</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyExpenses + data.monthlyTransfers, "INR"))}</strong><span>Expenses and transfers this month</span></CardContent>
+          </Card>
+          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open analytics" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/analytics"); } }} onClick={() => handleNavigation("/dashboard/analytics")}>
+            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Net cash flow</CardTitle><TrendingUp className="ft-snapshot-icon" /></CardHeader>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(toUSD(data.monthlyIncome - data.monthlyExpenses - data.monthlyTransfers, "INR"))}</strong><span>Income less tracked outflow</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(debtUSD)}</strong><span>{data.activeLoans} active loans</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(debtUSD)}</strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
           </Card>
-          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Transfers recorded</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(transfersUSD)}</strong><span>Across recorded transfers</span></CardContent>
-          </Card>
-          <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
-            <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatUSDDisplay(expensesUSD)}</strong><span>Current calendar month</span></CardContent>
-          </Card>
+        </div>
+      </section>
+
+      <section className="ft-overview-section ft-overview-activity ft-scroll-scene">
+        <div className="ft-section-heading">
+          <div><span className="ft-section-index">02 / RECENT ACTIVITY</span><h2>What moved recently</h2></div>
+          <button type="button" className="ft-section-link" onClick={() => handleNavigation("/dashboard/history")}>View full history <ArrowUpRight className="h-3.5 w-3.5" /></button>
+        </div>
+        <div className="ft-activity-list">
+          {data.recentActivity.length === 0 ? (
+            <div className="ft-activity-empty"><History className="h-5 w-5" /><span>Your recent financial records will appear here.</span></div>
+          ) : data.recentActivity.map((item) => (
+            <div className="ft-activity-row" key={item.id}>
+              <span className={`ft-activity-icon is-${item.kind}`}>
+                {item.kind === "income" ? <TrendingUp /> : item.kind === "expense" ? <ShoppingCart /> : <Send />}
+              </span>
+              <span className="ft-activity-copy"><strong>{item.title}</strong><small>{item.detail} · {new Date(`${item.date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</small></span>
+              <strong className={`ft-activity-amount is-${item.kind}`}>{item.kind === "income" ? "+" : "−"}{formatCurrency(item.amount, item.currency)}</strong>
+            </div>
+          ))}
         </div>
       </section>
 
       <section className="ft-overview-section">
         <div className="ft-section-heading">
-          <div><span className="ft-section-index">02 / YOUR WORKSPACE</span><h2>Make your next move</h2></div>
+          <div><span className="ft-section-index">03 / YOUR WORKSPACE</span><h2>Make your next move</h2></div>
           <span className="ft-section-note">Your most-used tools, one step away</span>
         </div>
         <div className="ft-action-grid">
@@ -336,7 +398,7 @@ export default function DashboardOverview() {
 
       <section className="ft-overview-bottom">
         <div className="ft-bottom-statement">
-          <span className="ft-section-index">03 / THE BIGGER PICTURE</span>
+          <span className="ft-section-index">04 / THE BIGGER PICTURE</span>
           <h2>Clarity is a<br /><em>better kind of wealth.</em></h2>
           <p>Explore your trends and keep a clear record of the decisions that shape your financial picture.</p>
         </div>
