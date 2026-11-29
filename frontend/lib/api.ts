@@ -315,13 +315,25 @@ export async function apiGetAllPages<T>(
     );
   }
 
+  if (!Array.isArray(firstPage.content)) {
+    throw new Error("The API returned an invalid page response.");
+  }
+
   const results = [...firstPage.content];
   for (let pageNumber = 1; pageNumber < firstPage.totalPages; pageNumber += 1) {
     const page = await requestPage(pageNumber);
-    if (!Array.isArray(page.content)) {
-      throw new Error("The API returned an invalid page response.");
+    if (page.number !== pageNumber || !Array.isArray(page.content)) {
+      throw new Error("The API returned an invalid or out-of-order page response.");
     }
     results.push(...page.content);
+  }
+
+  // Offset-based pages can shift while new records are being written. Never
+  // silently display a partial collection if the result no longer reconciles.
+  if (results.length !== firstPage.totalElements) {
+    throw new Error(
+      "This collection changed while it was loading. Please refresh and try again."
+    );
   }
 
   return results;
