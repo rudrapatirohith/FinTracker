@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic"
 
 import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage, apiRequest } from "@/lib/api"
+import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -126,8 +126,8 @@ export default function ExportReportsPage() {
       const [summaryRows, trendRows, loanPage, transferPage] = await Promise.all([
         apiRequest<FinancialReportRow[]>(`${API.reportsSummary}${query}`, accessToken),
         apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}${query}`, accessToken),
-        apiGetPage<LoanReportRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
-        apiGetPage<TransferReportRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
+        apiGetAllPages<LoanReportRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
+        apiGetAllPages<TransferReportRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
       ])
 
       const incomeRows = summaryRows.filter((row) => row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME")
@@ -150,12 +150,12 @@ export default function ExportReportsPage() {
         .sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount))
         .slice(0, 5)
 
-      const totalDebt = loanPage.content.reduce((sum, loan) => sum + toUSD(Number(loan.currentBalance), loan.currency), 0)
-      const totalPrincipal = loanPage.content.reduce((sum, loan) => sum + toUSD(Number(loan.principalAmount), loan.currency), 0)
+      const totalDebt = loanPage.reduce((sum, loan) => sum + toUSD(Number(loan.currentBalance), loan.currency), 0)
+      const totalPrincipal = loanPage.reduce((sum, loan) => sum + toUSD(Number(loan.principalAmount), loan.currency), 0)
       const totalPaid = Math.max(0, totalPrincipal - totalDebt)
       const averageProgress = totalPrincipal > 0 ? (totalPaid / totalPrincipal) * 100 : 0
 
-      const transfersInRange = transferPage.content.filter((transfer) =>
+      const transfersInRange = transferPage.filter((transfer) =>
         transfer.transferDate >= asLocalDate(startDate) && transfer.transferDate <= asLocalDate(endDate)
       )
       const totalSent = transfersInRange.reduce((sum, item) => sum + toUSD(Number(item.amountSent), item.currencySent), 0)
