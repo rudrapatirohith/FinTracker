@@ -255,7 +255,12 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
     let visible = true;
     let currentX = 0;
     let currentY = 0;
-    let startTime = performance.now();
+    // Scroll response uses a damped spring so the instrument follows the page
+    // with a little physical inertia instead of snapping to the scroll offset.
+    let scrollPosition = 0;
+    let scrollVelocity = 0;
+    let previousFrameTime = performance.now();
+    let startTime = previousFrameTime;
 
     try {
       gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
@@ -290,6 +295,15 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
       const draw = (timestamp: number) => {
         if (!gl || !program || !visible || document.hidden) { frameRef.current = null; return; }
         const rect = canvas.getBoundingClientRect();
+        const frameDelta = Math.min((timestamp - previousFrameTime) / 1000, 0.05);
+        previousFrameTime = timestamp;
+        const scrollProgress = Math.min(1, Math.max(0,
+          (window.innerHeight - rect.top) / (window.innerHeight + rect.height)
+        ));
+        const scrollTarget = scrollProgress - 0.5;
+        const springAcceleration = (scrollTarget - scrollPosition) * 42 - scrollVelocity * 13;
+        scrollVelocity += springAcceleration * frameDelta;
+        scrollPosition += scrollVelocity * frameDelta;
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
         const width = Math.max(1, Math.round(rect.width * pixelRatio));
         const height = Math.max(1, Math.round(rect.height * pixelRatio));
@@ -307,8 +321,11 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
         const pointerY = Number(canvas.dataset.pointerY ?? 0);
         currentX += (pointerY * 0.13 - currentX) * 0.055;
         currentY += (pointerX * 0.16 - currentY) * 0.055;
-        gl.uniform1f(rotateX, 0.62 + currentX);
-        gl.uniform1f(rotateY, -0.12 + currentY + Math.sin((timestamp - startTime) * 0.00012) * 0.018);
+        // Pointer tilt and scroll spring are deliberately bounded to a few
+        // degrees; financial values remain legible while the scene responds.
+        gl.uniform1f(rotateX, 0.62 + currentX + scrollPosition * 0.09);
+        gl.uniform1f(rotateY, -0.12 + currentY + scrollPosition * 0.14
+          + Math.sin((timestamp - startTime) * 0.00012) * 0.018);
         gl.uniform1f(aspect, width / height);
         gl.uniform1f(time, (timestamp - startTime) / 1000);
 
