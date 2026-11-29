@@ -1217,3 +1217,91 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 .ft-income-source-summary > small { color:hsl(var(--muted-foreground)); font-size:9px; }
 .ft-income-source-list { display:grid; gap:15px; }
 .ft-income-source-row { display:grid; gap:6px; }
+
+
+/* --------------------------------------------------------------------------
+   Dashboard signature scene — sculptural capital-flow ribbons.
+   -------------------------------------------------------------------------- */
+.ft-flow-landscape { isolation:isolate; overflow:visible; }
+.ft-flow-atmosphere {
+  position:absolute; inset:12% 8%; border-radius:50%;
+  background:radial-gradient(ellipse at 50% 48%,hsl(var(--primary)/.16),transparent 68%);
+  filter:blur(34px); pointer-events:none;
+}
+.ft-flow-stage {
+  position:relative; width:100%; aspect-ratio:760/430;
+  transform-style:preserve-3d; transition:transform 500ms cubic-bezier(.2,.75,.25,1);
+  will-change:transform;
+}
+.ft-flow-ribbons { position:absolute; inset:0; width:100%; height:100%; overflow:visible; transform:translateZ(18px); }
+.ft-flow-orbit { transform-origin:380px 216px; animation:ft-flow-orbit 28s linear infinite; }
+.ft-flow-ribbon-in { stroke-dasharray:1100; stroke-dashoffset:1100; animation:ft-flow-draw 2.2s .15s cubic-bezier(.2,.75,.2,1) forwards; }
+.ft-flow-ribbon-out { stroke-dasharray:1100; stroke-dashoffset:1100; animation:ft-flow-draw 2.4s .38s cubic-bezier(.2,.75,.2,1) forwards; }
+.ft-flow-center {
+  position:absolute; left:50%; top:50%; display:grid; justify-items:center; gap:5px;
+  width:min(43%,240px); padding:13px 10px; border:1px solid hsl(var(--border)/.72);
+  border-radius:14px; background:linear-gradient(145deg,hsl(var(--card)/.9),hsl(var(--background)/.72));
+  box-shadow:0 14px 42px hsl(var(--ft-shadow)/.13),inset 0 1px 0 rgb(255 255 255/.35);
+  transform:translate(-50%,-50%) translateZ(42px); backdrop-filter:blur(14px);
+}
+.ft-flow-center span,.ft-flow-debt span { color:hsl(var(--muted-foreground)); font-size:7px; font-weight:800; letter-spacing:.17em; }
+.ft-flow-center strong { font-size:clamp(14px,2vw,23px); font-weight:680; letter-spacing:-.055em; font-variant-numeric:tabular-nums; }
+.ft-flow-center strong.is-positive { color:#6bbd91; }
+.ft-flow-center strong.is-negative { color:#d98787; }
+.ft-flow-center small { color:hsl(var(--muted-foreground)); font-size:7px; text-align:center; }
+.ft-flow-node {
+  position:absolute; display:flex; align-items:center; gap:7px; padding:7px 10px;
+  border:1px solid hsl(var(--border)/.72); border-radius:999px;
+  background:hsl(var(--card)/.84); color:hsl(var(--muted-foreground));
+  box-shadow:0 8px 24px hsl(var(--ft-shadow)/.09); font-size:7px; font-weight:800; letter-spacing:.15em;
+  transform:translateZ(35px); backdrop-filter:blur(12px);
+}
+.ft-flow-node i,.ft-flow-dot { width:7px; height:7px; flex:none; border-radius:50%; }
+.ft-flow-node-in { left:5%; top:39%; }
+.ft-flow-node-in i,.ft-flow-dot.is-inflow { background:#91cfae; box-shadow:0 0 12px #91cfae88; }
+.ft-flow-node-out { right:4%; top:49%; }
+.ft-flow-node-out i,.ft-flow-dot.is-spending { background:#d98e91; box-shadow:0 0 12px #d98e9188; }
+.ft-flow-dot.is-transfer { background:#a99bd7; }
+.ft-flow-dot.is-debt { background:#78a9d6; }
+.ft-flow-debt {
+  position:absolute; right:8%; bottom:7%; display:grid; gap:4px; padding:9px 12px;
+  border-left:2px solid #78a9d6; background:linear-gradient(90deg,hsl(var(--card)/.8),transparent);
+  transform:translateZ(28px);
+}
+.ft-flow-debt strong { font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; }
+.ft-flow-landscape .ft-capital-legend { position:relative; z-index:1; gap:11px 18px; margin:0 auto; max-width:590px; }
+.ft-flow-landscape .ft-capital-legend-item { display:grid; grid-template-columns:7px auto; column-gap:7px; row-gap:3px; font-size:8px; }
+.ft-flow-landscape .ft-capital-legend-item strong { grid-column:2; margin:0; font-size:10px; }
+@keyframes ft-flow-draw { to { stroke-dashoffset:0; } }
+@keyframes ft-flow-orbit { to { transform:rotate(360deg); } }
+
+/* IntersectionObserver-backed reveals work in browsers without view timelines. */
+.ft-overview .ft-scroll-scene {
+  opacity:0; transform:perspective(1200px) translate3d(0,54px,0) rotateX(2.5deg) scale(.985);
+  filter:blur(7px); transform-origin:50% 50%;
+  transition:opacity 850ms cubic-bezier(.2,.75,.25,1),transform 1050ms cubic-bezier(.16,1,.3,1),filter 850ms ease;
+}
+.ft-overview .ft-scroll-scene.is-visible {
+  opacity:1; transform:perspective(1200px) translate3d(0,0,0) rotateX(0) scale(1); filter:blur(0);
+}
+.ft-overview .ft-snapshot-card { transition:transform 420ms cubic-bezier(.2,.8,.2,1),border-color 220ms ease,box-shadow 300ms ease; }
+.ft-overview .ft-snapshot-card:hover { transform:translateY(-5px) rotateX(1deg); }
+.ft-overview .ft-action-link { transition:background 240ms ease,transform 380ms cubic-bezier(.2,.8,.2,1),padding 240ms ease; }
+.ft-overview .ft-action-link:hover { transform:translateX(5px); }
+@media (prefers-reduced-motion:reduce) {
+  .ft-overview .ft-scroll-scene { opacity:1!important; transform:none!important; filter:none!important; transition:none!important; }
+  .ft-flow-orbit,.ft-flow-ribbon-in,.ft-flow-ribbon-out { animation:none!important; stroke-dashoffset:0!important; }
+  .ft-flow-stage { transition:none!important; }
+}
+@media (max-width:900px) {
+  .ft-flow-center { width:45%; padding:9px 7px; }
+  .ft-flow-node { padding:6px 8px; font-size:6px; }
+}
+@media (max-width:560px) {
+  .ft-flow-stage { aspect-ratio:760/470; }
+  .ft-flow-center { width:48%; }
+  .ft-flow-debt { right:2%; bottom:1%; }
+  .ft-flow-node-in { left:0; }
+  .ft-flow-node-out { right:0; }
+  .ft-flow-landscape .ft-capital-legend { justify-content:flex-start; }
+}
