@@ -19,7 +19,7 @@ Backend:
 - The shared API client attaches bearer authentication and obtains a CSRF token for mutations.
 - On an expired access token, concurrent requests share one refresh operation; the refreshed token is validated against `/api/v1/auth/me`, then the original request is retried once.
 - Financial record ownership is always resolved from the authenticated JWT. The browser must not send a trusted owner/user ID.
-- Spring Data page responses are consumed through the shared `apiGetPage` helper.
+- Spring Data collections that require complete local filtering, summary calculations, or exports are retrieved through `apiGetAllPages`. It requests pages sequentially (100 records by default), validates pagination metadata, and fails visibly above 1,000 pages rather than silently truncating results. This is appropriate for current personal-finance collection sizes; very large datasets should move to server-side filters, cursor pagination, and server-side aggregates.
 
 ## Financial screens
 
@@ -40,6 +40,8 @@ Supabase password hashes and active sessions were not migrated. Google-authentic
 Configure SMTP before enabling this flow in a deployment: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, and `FRONTEND_PASSWORD_RESET_URL`. Without SMTP configuration the API returns HTTP 503 and does not claim an email was sent.
 
 ## Verification
+
+Collection retrieval note: list/history/report screens currently materialize the full matching collection in browser memory because their existing UX performs local filtering and aggregation. The shared helper removes the previous 100/1,000-row truncation, but it is not a substitute for server-side pagination at very large scale. Before scaling beyond the helper's documented ceiling, add date/category filters and cursor-based pagination to the API and UI.
 
 CI runs:
 
