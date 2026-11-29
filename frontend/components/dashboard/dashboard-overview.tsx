@@ -294,9 +294,9 @@ export default function DashboardOverview() {
       <section className="ft-overview-hero">
         <div className="ft-overview-copy">
           <div className="ft-overview-eyebrow"><span /> YOUR FINANCIAL PICTURE <i /> LIVE ACCOUNT DATA</div>
-          <h1>Money, made<br /><em>clear.</em></h1>
+          <h1>Your money,<br /><em>in motion.</em></h1>
           <p className="ft-overview-intro">
-            A more considered view of what comes in, what moves out, and what you are building over time.
+            Track this month’s income, everyday spending and completed transfers alongside your current loan obligations.
           </p>
           <div className="ft-overview-lead-metric">
             <span>Income this month</span>
@@ -396,8 +396,8 @@ export default function DashboardOverview() {
       <section className="ft-overview-bottom ft-scroll-scene">
         <div className="ft-bottom-statement">
           <span className="ft-section-index">04 / THE BIGGER PICTURE</span>
-          <h2>Clarity is a<br /><em>better kind of wealth.</em></h2>
-          <p>Explore your trends and keep a clear record of the decisions that shape your financial picture.</p>
+          <h2>Know what moved.<br /><em>Choose what comes next.</em></h2>
+          <p>Use your records and trends to make the next financial decision with more context.</p>
         </div>
         <div className="ft-bottom-links">
           <button type="button" onClick={() => handleNavigation("/dashboard/analytics")}>
