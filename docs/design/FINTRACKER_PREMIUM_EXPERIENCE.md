@@ -149,3 +149,10 @@ Motion communicates hierarchy, cause/effect, continuity, progress, and state cha
 8. Run lint, TypeScript, production build, route smoke tests, and CRUD/auth regression tests before opening a PR.
 
 Definition of done: the result feels like one intentional, premium financial product; every existing feature still works; the overview's 3D visualization explains real financial data; and the design remains beautiful and usable when all motion is turned off.
+
+
+## Current implementation notes
+
+The overview proof of concept uses a custom WebGL renderer and hand-built box/tube geometry rather than a stock orb, third-party scene, or animated icon. The monthly income, expense, and transfer values share the same calendar window; outstanding debt is explicitly presented as a current balance. A static isometric SVG is used when WebGL is unavailable or reduced motion is requested. The renderer pauses while offscreen or when the browser tab is hidden.
+
+The app shell keeps the existing sidebar component and interaction contract. Styling and layout changes are layered around it, with saved collapse state restored from the existing cookie and the mobile drawer closed after route selection.
