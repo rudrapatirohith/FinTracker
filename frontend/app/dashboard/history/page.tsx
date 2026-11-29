@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic"
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { API, apiGetPage } from "@/lib/api"
+import { API, apiGetAllPages } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -112,30 +112,30 @@ export default function TransactionHistoryPage() {
     }
     try {
       const [incomePage, transferPage, loanPage, scheduledPage, expensePage] = await Promise.all([
-        apiGetPage<IncomeHistoryRow>(`${API.income}?page=0&size=1000&sort=date,desc`, accessToken),
-        apiGetPage<TransferHistoryRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
-        apiGetPage<LoanHistoryRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
-        apiGetPage<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?page=0&size=1000&sort=dueDate,desc`, accessToken),
-        apiGetPage<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, accessToken),
+        apiGetAllPages<IncomeHistoryRow>(`${API.income}?page=0&size=1000&sort=date,desc`, accessToken),
+        apiGetAllPages<TransferHistoryRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
+        apiGetAllPages<LoanHistoryRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
+        apiGetAllPages<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?page=0&size=1000&sort=dueDate,desc`, accessToken),
+        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, accessToken),
       ])
 
       // Loan payments are nested under their parent loan so the API can enforce
       // ownership of both resources. Fetch each loan's page and merge locally.
-      const paymentGroups = await Promise.all(loanPage.content.map(async (loan) => {
-        const page = await apiGetPage<LoanPaymentHistoryRow>(
+      const paymentGroups = await Promise.all(loanPage.map(async (loan) => {
+        const page = await apiGetAllPages<LoanPaymentHistoryRow>(
           `${API.loans}/${loan.id}/payments?page=0&size=1000&sort=paymentDate,desc`,
           accessToken
         )
-        return page.content.map((payment) => ({ ...payment, loanName: loan.loanName }))
+        return page.map((payment) => ({ ...payment, loanName: loan.loanName }))
       }))
 
       const allTransactions: Transaction[] = []
-      incomePage.content.forEach((income) => allTransactions.push({
+      incomePage.forEach((income) => allTransactions.push({
         id: income.id, type: "Income", category: income.category || "Income",
         amount: Number(income.amount), currency: income.currency || "USD",
         description: income.description, date: income.date, source: income.source,
       }))
-      transferPage.content.forEach((transfer) => allTransactions.push({
+      transferPage.forEach((transfer) => allTransactions.push({
         id: transfer.id, type: "International Transfer", category: "Transfer",
         amount: -Number(transfer.amountSent), currency: transfer.currencySent,
         description: `Transfer to ${transfer.recipientName} in ${transfer.recipientCountry}`,
@@ -146,12 +146,12 @@ export default function TransactionHistoryPage() {
         amount: -Number(payment.amount), currency: payment.currency || "INR",
         description: `Payment for ${payment.loanName || "Loan"}`, date: payment.paymentDate,
       }))
-      scheduledPage.content.filter((payment) => payment.status === "paid").forEach((payment) => allTransactions.push({
+      scheduledPage.filter((payment) => payment.status === "paid").forEach((payment) => allTransactions.push({
         id: payment.id, type: "Expense", category: payment.category || "Other",
         amount: -Number(payment.amount), currency: payment.currency,
         description: payment.paymentName, date: payment.dueDate, recipient: payment.recipient,
       }))
-      expensePage.content.forEach((expense) => allTransactions.push({
+      expensePage.forEach((expense) => allTransactions.push({
         id: expense.id, type: "Expense", category: expense.category || "Other",
         amount: -Number(expense.amount), currency: expense.currency,
         description: expense.notes || expense.expenseName, date: expense.expenseDate,
