@@ -236,7 +236,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt }: CapitalF
   const metrics = useMemo<Metric[]>(() => [
     { label: "Income · month", value: income, color: [0.36, 0.56, 0.92] },
     { label: "Spending · month", value: expenses, color: [0.83, 0.49, 0.37] },
-    { label: "Transfers · month", value: transfers, color: [0.36, 0.67, 0.58] },
+    { label: "Completed transfers · month", value: transfers, color: [0.36, 0.67, 0.58] },
     { label: "Debt balance", value: debt, color: [0.62, 0.57, 0.78] },
   ], [income, expenses, transfers, debt]);
 
