@@ -8,9 +8,9 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth/auth-provider";
 
 export const metadata: Metadata = {
-  title: "FinTracker — Personal Finance",
+  title: "FinTracker — See the Whole Picture",
   description:
-    "A clear, considered view of your personal finances.",
+    "Bring income, expenses, loans, payments and transfers into one clear personal finance workspace.",
 };
 
 /**
