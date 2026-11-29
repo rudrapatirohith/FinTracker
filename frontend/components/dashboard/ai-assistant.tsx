@@ -234,7 +234,7 @@ export default function AIAssistant() {
           </div>
         </header>
 
-        <div className="ft-ai-status"><span><i /> READY WHEN YOU ARE</span><span><ShieldCheck size={12} /> PRIVATE SESSION</span></div>
+        <div className="ft-ai-status"><span><i /> READY WHEN YOU ARE</span><span><ShieldCheck size={12} /> AUTHENTICATED SESSION</span></div>
 
         <div className="ft-ai-thread" ref={scrollRef} aria-live="polite">
           {!hasMessages ? (
