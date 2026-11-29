@@ -8,15 +8,11 @@
  */
 import Link from "next/link";
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  BarChart3,
   BrainCircuit,
   CalendarClock,
   ChartNoAxesCombined,
-  CircleDollarSign,
-  CreditCard,
   FileChartColumn,
   Landmark,
   LockKeyhole,
@@ -24,7 +20,6 @@ import {
   ReceiptText,
   Repeat2,
   ShieldCheck,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 
