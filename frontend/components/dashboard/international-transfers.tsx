@@ -144,7 +144,7 @@ export default function InternationalTransfers() {
     }
     try {
       setError("")
-      const page = await apiGetAllPages<Transfer>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken)
+      const page = await apiGetAllPages<Transfer>(`${API.transfers}?sort=transferDate,desc`, accessToken)
       setTransfers(page)
     } catch (error) {
       console.error("Error fetching transfers:", error)
