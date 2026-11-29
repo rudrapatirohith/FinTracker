@@ -186,7 +186,7 @@ export default function DashboardOverview() {
         (item) => item.date >= firstDay && item.date <= lastDay
       );
       const monthlyTransferRecords = transfersData.filter(
-        (item) => item.status === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
+        (item) => item.status?.toLowerCase() === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
       );
       const sumByCurrency = <T,>(
         records: T[],
