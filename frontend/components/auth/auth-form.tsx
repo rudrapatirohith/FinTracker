@@ -29,6 +29,7 @@ import {
 } from "@/lib/api";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -406,31 +407,32 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
           <h1>See your money<br /><em>with new clarity.</em></h1>
           <p>Bring income, spending, transfers and repayments into one considered view. Make the next decision with confidence.</p>
         </div>
-        <div className="ft-auth-constellation" aria-hidden="true">
-          <div className="ft-auth-constellation-grid" />
-          <div className="ft-auth-orbit ft-auth-orbit-one"><i /><b /></div>
-          <div className="ft-auth-orbit ft-auth-orbit-two"><i /><b /></div>
-          <div className="ft-auth-orbit ft-auth-orbit-three"><i /></div>
-          <div className="ft-auth-core"><span>F</span><small>CAPITAL / FLOW</small></div>
-          <div className="ft-auth-coordinate ft-auth-coordinate-a"><i /> INCOME <b>01</b></div>
-          <div className="ft-auth-coordinate ft-auth-coordinate-b"><i /> MOMENTUM <b>02</b></div>
-          <div className="ft-auth-coordinate ft-auth-coordinate-c"><i /> CONTROL <b>03</b></div>
-          <div className="ft-auth-axis-label">A MORE INTENTIONAL VIEW OF YOUR MONEY</div>
+        <div className="ft-auth-constellation ft-auth-financial-scene" aria-label="Illustrative financial dashboard preview">
+          <div className="ft-auth-scene-heading"><span>FINTRACKER / LIVE PREVIEW</span><i><b/> SAMPLE DATA</i></div>
+          <div className="ft-auth-scene-balance"><small>YOUR FINANCIAL PICTURE</small><strong>Everything, <em>in context.</em></strong><span>Three currencies. One considered workspace.</span></div>
+          <div className="ft-auth-scene-currencies">
+            <div><small>USD</small><strong>$12,840</strong><i>+4.8% <b>THIS MONTH</b></i></div>
+            <div><small>EUR</small><strong>€3,240</strong><i>8 <b>RECORDS</b></i></div>
+            <div><small>INR</small><strong>₹84,500</strong><i>5 <b>RECORDS</b></i></div>
+          </div>
+          <div className="ft-auth-scene-chart"><div><span>MONTHLY MOVEMENT</span><b>USD · SAMPLE</b></div><section><i style="--bar:34%"></i><i style="--bar:49%"></i><i style="--bar:42%"></i><i style="--bar:61%"></i><i style="--bar:52%"></i><i style="--bar:73%"></i><i style="--bar:58%"></i><i style="--bar:84%"></i><i style="--bar:69%"></i><i style="--bar:92%"></i><i style="--bar:76%"></i><i style="--bar:64%"></i><i style="--bar:88%"></i><i style="--bar:72%"></i></section><footer><span>INCOME <b>$5,420</b></span><span>EXPENSES <b>$2,184</b></span></footer></div>
+          <div className="ft-auth-scene-foot"><span><i/> RECORDS, CONNECTED</span><span>PRIVATE WORKSPACE</span></div>
         </div>
                 <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
       </aside>
       <section className="ft-auth-form-stage">
+      <div className="ft-auth-topbar"><Link href="/" className="ft-auth-home-link">← Back to FinTracker</Link><ThemeToggle /></div>
       <Card className="ft-auth-card w-full max-w-[470px] shadow-xl">
         <CardHeader className="space-y-4 text-center">
           <div className="ft-auth-form-eyebrow">YOUR PERSONAL FINANCIAL WORKSPACE</div>
 
           <div>
             <CardTitle className="text-2xl">
-              Money, in focus
+              {activeTab === "signin" ? "Welcome back." : "Start with a clearer picture."}
             </CardTitle>
 
             <CardDescription>
-              Sign in to continue, or create your private workspace
+              {activeTab === "signin" ? "Sign in to pick up where you left off." : "Create your private workspace in a few simple steps."}
             </CardDescription>
           </div>
         </CardHeader>
