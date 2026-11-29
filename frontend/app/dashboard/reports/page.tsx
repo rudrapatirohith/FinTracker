@@ -126,8 +126,8 @@ export default function ExportReportsPage() {
       const [summaryRows, trendRows, loanPage, transferPage] = await Promise.all([
         apiRequest<FinancialReportRow[]>(`${API.reportsSummary}${query}`, accessToken),
         apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}${query}`, accessToken),
-        apiGetAllPages<LoanReportRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
-        apiGetAllPages<TransferReportRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
+        apiGetAllPages<LoanReportRow>(`${API.loans}?sort=createdAt,desc`, accessToken),
+        apiGetAllPages<TransferReportRow>(`${API.transfers}?sort=transferDate,desc`, accessToken),
       ])
 
       const incomeRows = summaryRows.filter((row) => row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME")
