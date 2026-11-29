@@ -7,6 +7,7 @@
  * the real product workflows without pretending to connect to a visitor's account.
  */
 import { useEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import Link from "next/link";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, BrainCircuit,
@@ -55,7 +56,7 @@ function ProductWindow({ mode = "overview" }: { mode?: string }) {
 function CommandCenter() {
   const card = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const onMove = (event: React.MouseEvent<HTMLDivElement>) => {
+  const onMove = (event: MouseEvent<HTMLDivElement>) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.innerWidth < 900) return;
     const rect = event.currentTarget.getBoundingClientRect();
     setTilt({ x: ((event.clientY - rect.top) / rect.height - .5) * -5, y: ((event.clientX - rect.left) / rect.width - .5) * 7 });
