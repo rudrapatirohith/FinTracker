@@ -72,7 +72,7 @@ type DashboardIncomeRow = {
 type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
 type DashboardTransferRow = {
   id: string; recipientName: string; amountSent: number; currencySent: string;
-  inrEquivalent: number | null; transferDate: string;
+  inrEquivalent: number | null; transferDate: string; status: string;
 }
 type DashboardExpenseRow = {
   id: string; expenseName: string; category: string | null; amount: number; currency: string;
@@ -192,7 +192,7 @@ export default function DashboardOverview() {
         .filter((item) => item.date >= firstDay && item.date <= lastDay)
         .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currency === "INR" ? item.amount : 0)), 0);
       const monthlyTransfers = transfersData
-        .filter((item) => item.transferDate >= firstDay && item.transferDate <= lastDay)
+        .filter((item) => item.status === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay)
         .reduce((sum, item) => sum + Number(item.inrEquivalent ?? (item.currencySent === "INR" ? item.amountSent : 0)), 0);
       const activeLoans = loansData.filter((loan) => loan.status === "active").length;
 
@@ -222,7 +222,7 @@ export default function DashboardOverview() {
           ...transfersData.map((item) => ({
             id: `transfer-${item.id}`,
             title: item.recipientName || "Transfer",
-            detail: "International transfer",
+            detail: `International transfer · ${item.status}`,
             date: item.transferDate,
             amount: Number(item.amountSent),
             currency: item.currencySent || "USD",
