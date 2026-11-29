@@ -112,18 +112,18 @@ export default function TransactionHistoryPage() {
     }
     try {
       const [incomePage, transferPage, loanPage, scheduledPage, expensePage] = await Promise.all([
-        apiGetAllPages<IncomeHistoryRow>(`${API.income}?page=0&size=1000&sort=date,desc`, accessToken),
-        apiGetAllPages<TransferHistoryRow>(`${API.transfers}?page=0&size=1000&sort=transferDate,desc`, accessToken),
-        apiGetAllPages<LoanHistoryRow>(`${API.loans}?page=0&size=1000&sort=createdAt,desc`, accessToken),
-        apiGetAllPages<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?page=0&size=1000&sort=dueDate,desc`, accessToken),
-        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?page=0&size=1000&sort=expenseDate,desc`, accessToken),
+        apiGetAllPages<IncomeHistoryRow>(`${API.income}?sort=date,desc`, accessToken),
+        apiGetAllPages<TransferHistoryRow>(`${API.transfers}?sort=transferDate,desc`, accessToken),
+        apiGetAllPages<LoanHistoryRow>(`${API.loans}?sort=createdAt,desc`, accessToken),
+        apiGetAllPages<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?sort=dueDate,desc`, accessToken),
+        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken),
       ])
 
       // Loan payments are nested under their parent loan so the API can enforce
       // ownership of both resources. Fetch each loan's page and merge locally.
       const paymentGroups = await Promise.all(loanPage.map(async (loan) => {
         const page = await apiGetAllPages<LoanPaymentHistoryRow>(
-          `${API.loans}/${loan.id}/payments?page=0&size=1000&sort=paymentDate,desc`,
+          `${API.loans}/${loan.id}/payments?sort=paymentDate,desc`,
           accessToken
         )
         return page.map((payment) => ({ ...payment, loanName: loan.loanName }))
