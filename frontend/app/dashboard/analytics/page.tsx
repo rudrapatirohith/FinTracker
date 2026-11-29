@@ -385,11 +385,11 @@ export default function AnalyticsPage() {
         <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{deltaLabel(analytics.current.income, analytics.previous.income)} {analytics.comparisonLabel}</small></article>
         <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{deltaLabel(analytics.current.spending, analytics.previous.spending)} {analytics.comparisonLabel}</small></article>
         <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> DEBT &amp; BILLS PAID</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments and paid scheduled bills</small></article>
-        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> TRANSFERS SENT</span><strong>{format(analytics.current.transfers)}</strong><small>Shown separately from consumption</small></article>
+        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
       </section>
 
       <section className="ft-analytics-section ft-scroll-scene">
-        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Transfers and debt service are not mislabeled as everyday spending.</p></div><Badge variant="outline">{currency} · {monthsBack} months</Badge></div>
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Pending and failed transfers are excluded from realized cash flow.</p></div><Badge variant="outline">{currency} · {monthsBack} months</Badge></div>
         <Card className="ft-analytics-panel">
           <CardContent className="p-5 pt-6">
             <div className="ft-analytics-legend"><span><i className="income" />Income</span><span><i className="spending" />Spending</span><span><i className="debt" />Debt &amp; bills</span><span><i className="transfer" />Transfers</span></div>
@@ -428,7 +428,7 @@ export default function AnalyticsPage() {
         </Card>
 
         <Card className="ft-analytics-panel">
-          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">03 / WEEKLY RHYTHM</span><CardTitle>Outflow through the weeks</CardTitle><CardDescription>Spending, debt and bills, and transfers — separated by type.</CardDescription></div></CardHeader>
+          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">03 / WEEKLY RHYTHM</span><CardTitle>Outflow through the weeks</CardTitle><CardDescription>Spending, debt and bills, and completed transfers — separated by type.</CardDescription></div></CardHeader>
           <CardContent className="pt-2">
             {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar dataKey="debtService" name="Debt & bills" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
             <div className="ft-analytics-weekly-note"><span><ArrowDownRight size={14} /> Cash leaving your tracked records</span><strong>{format(analytics.current.outflow)}</strong></div>
@@ -441,7 +441,7 @@ export default function AnalyticsPage() {
         <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong>{format(analytics.currentDebt)}</strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
       </section>
 
-      <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>
+      <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>
     </div>
   )
 }
