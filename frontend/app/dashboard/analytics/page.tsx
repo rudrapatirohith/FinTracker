@@ -141,7 +141,7 @@ function currencyFormat(amount: number, currency: string) {
 function deltaLabel(current: number, previous: number) {
   if (previous === 0) return current === 0 ? "No change" : "New activity"
   const delta = ((current - previous) / Math.abs(previous)) * 100
-  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)}% vs prior period`
+  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`
 }
 
 function metricForRow(row: FinancialTrendRow) {
@@ -186,13 +186,6 @@ export default function AnalyticsPage() {
       ])
 
       setRows({ monthly, weekly, categories })
-      const knownCurrencies = new Set([
-        ...monthly.map((row) => row.currency),
-        ...categories.filter((row) => !NON_ACTIVITY_METRICS.has(row.metric)).map((row) => row.currency),
-      ].filter(Boolean))
-      if (!knownCurrencies.has(selectedCurrency) && knownCurrencies.size > 0) {
-        setSelectedCurrency(knownCurrencies.has("USD") ? "USD" : Array.from(knownCurrencies).sort()[0])
-      }
     } catch (requestError) {
       console.error("Analytics request failed:", requestError)
       setRows(null)
@@ -200,7 +193,7 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, monthsBack, selectedCurrency])
+  }, [accessToken, authLoading, monthsBack])
 
   useEffect(() => {
     void fetchAnalyticsData()
@@ -316,7 +309,7 @@ export default function AnalyticsPage() {
       debtSnapshotDate,
       largestCategory: categories[0] ?? null,
       savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
-      comparisonLabel: `vs previous ${monthsBack} months`,
+      comparisonLabel: `vs preceding ${monthsBack}-month window`,
     }
   }, [rows, currency, monthsBack])
 
