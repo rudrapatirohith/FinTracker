@@ -128,7 +128,7 @@ export default function DashboardOverview() {
     }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, []);
+  }, [loading, authLoading]);
 
 
   // ---------------------------------------------------------------------------
