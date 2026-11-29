@@ -191,3 +191,7 @@ The shared reporting CTE now includes only transfers whose status is `completed`
 
 ### Dashboard currency integrity
 The dashboard now groups current-month income, expenses, and completed transfers by their original currency, and groups active loan balances by loan currency. A single display-currency control drives the four snapshot measures and the 3D instrument. It never adds unlike currencies or converts historical records using a fixed guessed rate. Recent activity continues to show each individual record in its own currency.
+
+
+### Income-source analysis
+Analytics also aggregates the existing income category/source rows into a ranked contribution view. This complements the spending mix and shows which recorded income sources contribute most in the selected currency and period; it does not invent recurring income or forecast future earnings.
