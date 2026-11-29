@@ -31,6 +31,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import {
   DollarSign,
+  TrendingUp,
   CreditCard,
   Plus,
   FileText,
