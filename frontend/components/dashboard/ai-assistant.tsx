@@ -295,7 +295,7 @@ export default function AIAssistant() {
               </Button>
             </div>
           </div>
-          <div className="ft-ai-composer-foot"><span><AudioLines size={12} /> {listening ? "Listening…" : "Enter to send · Shift + Enter for a new line"}</span><span>AI can make mistakes. Verify important details.</span></div>
+          <div className="ft-ai-composer-foot"><span><AudioLines size={12} /> {listening ? "Listening…" : "Enter to send"}</span><span>AI can make mistakes. Verify important details.</span></div>
         </form>
       </section>
     </>
