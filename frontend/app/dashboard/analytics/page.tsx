@@ -24,6 +24,7 @@ import {
 } from "recharts"
 import {
   Activity,
+  Banknote,
   ArrowDownRight,
   ArrowUpDown,
   CalendarDays,
@@ -295,6 +296,21 @@ export default function AnalyticsPage() {
       .map((item) => ({ ...item, percentage: categoryTotal > 0 ? (item.amount / categoryTotal) * 100 : 0 }))
       .sort((left, right) => right.amount - left.amount)
 
+    const incomeSourceMap = new Map<string, CategoryPoint>()
+    rows.categories
+      .filter((row) => row.currency === currency && INCOME_METRICS.has(row.metric))
+      .forEach((row) => {
+        const source = row.category || "Uncategorized"
+        const point = incomeSourceMap.get(source) || { category: source, amount: 0, count: 0, percentage: 0 }
+        point.amount += Number(row.totalAmount)
+        point.count += row.recordCount
+        incomeSourceMap.set(source, point)
+      })
+    const incomeSourceTotal = Array.from(incomeSourceMap.values()).reduce((sum, item) => sum + item.amount, 0)
+    const incomeSources = Array.from(incomeSourceMap.values())
+      .map((item) => ({ ...item, percentage: incomeSourceTotal > 0 ? (item.amount / incomeSourceTotal) * 100 : 0 }))
+      .sort((left, right) => right.amount - left.amount)
+
     const debtRows = rows.categories.filter((row) => row.currency === currency && row.metric === "LOAN_OUTSTANDING")
     const currentDebt = debtRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
     const debtSnapshotDate = debtRows.find((row) => row.snapshotDate)?.snapshotDate ?? null
@@ -305,6 +321,7 @@ export default function AnalyticsPage() {
       monthly: monthValues,
       weekly: Array.from(weeklyMap.entries()).sort(([left], [right]) => left.localeCompare(right)).slice(-10).map(([, value]) => value),
       categories,
+      incomeSources,
       currentDebt,
       debtSnapshotDate,
       savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
@@ -436,8 +453,18 @@ export default function AnalyticsPage() {
         </Card>
       </section>
 
+      <section className="ft-analytics-section ft-scroll-scene">
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">04 / INCOME COMPOSITION</span><h2>Where your income comes from</h2><p>Recorded income sources in the selected currency, ranked by contribution.</p></div></div>
+        <Card className="ft-analytics-panel">
+          <CardContent className="grid gap-5 p-5 md:grid-cols-[minmax(180px,.55fr)_1fr] md:items-center">
+            <div className="ft-income-source-summary"><span>RECORDED INCOME</span><strong>{format(analytics.current.income)}</strong><small>{analytics.incomeSources.reduce((sum, item) => sum + item.count, 0)} income records in this period</small></div>
+            {analytics.incomeSources.length > 0 ? <div className="ft-income-source-list">{analytics.incomeSources.map((item, index) => <div className="ft-income-source-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div> : <div className="ft-analytics-no-data"><Banknote size={22} /><strong>No income sources recorded</strong><span>Income source analysis will appear when records are available.</span></div>}
+          </CardContent>
+        </Card>
+      </section>
+
       <section className="ft-analytics-balance-band ft-scroll-scene">
-        <div><span className="ft-analytics-kicker">04 / CURRENT OBLIGATIONS</span><h2>Debt is a balance, not a monthly expense.</h2><p>Outstanding principal is shown separately from payments made during the selected period.</p></div>
+        <div><span className="ft-analytics-kicker">05 / CURRENT OBLIGATIONS</span><h2>Debt is a balance, not a monthly expense.</h2><p>Outstanding principal is shown separately from payments made during the selected period.</p></div>
         <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong>{format(analytics.currentDebt)}</strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
       </section>
 
