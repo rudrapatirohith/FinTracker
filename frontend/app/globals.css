@@ -1193,3 +1193,9 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   .ft-ai-launcher-aura,.ft-ai-thinking > span:nth-child(2) i,.ft-ai-mic.is-listening { animation:none!important; }
   .ft-ai-workspace,.ft-ai-launcher,.ft-ai-prompt-grid button { transition:none!important; }
 }
+
+.ft-brand-mark {
+  color: #18210e;
+  background: linear-gradient(145deg,#ddff9b,#b5e86b);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .65), 0 4px 14px rgb(143 190 68 / .2);
+}
