@@ -78,6 +78,7 @@ export default function ScheduledPaymentsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<ScheduledPayment | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date>()
+  const [formError, setFormError] = useState("")
 
   const [formData, setFormData] = useState({
     paymentName: "",
@@ -121,6 +122,7 @@ export default function ScheduledPaymentsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError("")
     if (!accessToken) return
     try {
       const amount = Number.parseFloat(formData.amount)
@@ -156,6 +158,7 @@ export default function ScheduledPaymentsPage() {
       resetForm()
     } catch (error) {
       console.error("Error saving scheduled payment:", error)
+      setFormError(error instanceof Error ? error.message : "Unable to save this scheduled payment.")
     }
   }
 
@@ -236,6 +239,7 @@ export default function ScheduledPaymentsPage() {
       notes: "",
     })
     setEditingPayment(null)
+    setFormError("")
   }
 
   const upcomingPayments = payments.filter((p) => p.status === "pending")
@@ -339,6 +343,7 @@ export default function ScheduledPaymentsPage() {
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {formError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{formError}</p>}
                   <div className="space-y-2">
                     <Label htmlFor="paymentName">Payment Name</Label>
                     <Input
