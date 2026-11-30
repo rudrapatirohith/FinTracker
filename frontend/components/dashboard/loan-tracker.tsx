@@ -281,9 +281,9 @@ export default function LoanTracker() {
     setLoading(true)
     setFormError("")
     try {
-      const principalAmount = Number.parseFloat(paymentForm.principal_amount) || 0
-      const interestAmount = Number.parseFloat(paymentForm.interest_amount) || 0
-      const totalAmount = principalAmount + interestAmount
+      const principalAmount = roundCurrencyAmount(Number.parseFloat(paymentForm.principal_amount) || 0)
+      const interestAmount = roundCurrencyAmount(Number.parseFloat(paymentForm.interest_amount) || 0)
+      const totalAmount = roundCurrencyAmount(principalAmount + interestAmount)
       if (principalAmount < 0 || interestAmount < 0) {
         setFormError("Principal and interest amounts cannot be negative.")
         return

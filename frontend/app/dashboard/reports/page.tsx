@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart, BarChart3 } from "lucide-react"
-import { cn, formatCurrency, formatCurrencyAmount } from "@/lib/utils"
+import { cn, formatCurrencyAmount } from "@/lib/utils"
 import { format } from "date-fns"
 
 interface ReportData {
@@ -43,8 +43,8 @@ const reportTypes = [
 ]
 
 const exportFormats = [
-  { value: "pdf", label: "PDF Report", icon: FileText },
-  { value: "excel", label: "Excel Spreadsheet", icon: BarChart3 },
+  { value: "pdf", label: "PDF Report — coming soon", icon: FileText },
+  { value: "excel", label: "Excel Spreadsheet — coming soon", icon: BarChart3 },
   { value: "csv", label: "CSV Data", icon: TrendingUp },
 ]
 
@@ -83,7 +83,7 @@ export default function ExportReportsPage() {
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [selectedReportType, setSelectedReportType] = useState("monthly")
-  const [selectedFormat, setSelectedFormat] = useState("pdf")
+  const [selectedFormat, setSelectedFormat] = useState("csv")
   const [selectedCurrency, setSelectedCurrency] = useState("USD")
   const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD"])
   const [dateFrom, setDateFrom] = useState<Date>()
@@ -185,8 +185,8 @@ export default function ExportReportsPage() {
 
       const monthlyMap = new Map<string, { income: number; expenses: number }>()
       trendRows.forEach((row) => {
-        const current = monthlyMap.get(row.period) ?? { income: 0, expenses: 0 }
         if (row.currency !== currency) return
+        const current = monthlyMap.get(row.period) ?? { income: 0, expenses: 0 }
         const amount = Number(row.totalAmount)
         if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME") current.income += amount
         else current.expenses += amount
@@ -333,7 +333,7 @@ export default function ExportReportsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {exportFormats.map((format) => (
-                    <SelectItem key={format.value} value={format.value}>
+                    <SelectItem key={format.value} value={format.value} disabled={format.value !== "csv"}>
                       <div className="flex items-center gap-2">
                         <format.icon className="h-4 w-4" />
                         {format.label}

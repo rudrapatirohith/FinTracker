@@ -143,7 +143,7 @@ export default function ExpenseTrackerPage() {
       return
     }
     const exchangeRate = Number.parseFloat(newExpense.exchangeRate)
-    if (!isValidExchangeRate(exchangeRate)) {
+    if (newExpense.currency === "USD" && !isValidExchangeRate(exchangeRate)) {
       setActionError("Enter a valid USD-to-INR reference rate between 1 and 200.")
       return
     }
@@ -152,21 +152,18 @@ export default function ExpenseTrackerPage() {
       return
     }
     try {
-      const amountInUSD = roundCurrencyAmount(
-        newExpense.currency === "INR" ? enteredAmount / exchangeRate : enteredAmount,
-      )
-      // Preserve the amount the user entered in INR; converting it to USD and
-      // back would introduce a second rounding step and change the original value.
+      // Preserve the original currency and amount. Only USD records need a
+      // reference rate to calculate their INR reporting equivalent.
       const inrEquivalent = newExpense.currency === "INR"
         ? roundCurrencyAmount(enteredAmount)
-        : calculateINREquivalent(amountInUSD, exchangeRate)
+        : calculateINREquivalent(enteredAmount, exchangeRate)
       await apiRequest(API.monthlyExpenses, accessToken, {
         method: "POST",
         body: JSON.stringify({
           expenseName: newExpense.description.trim() || newExpense.category,
-          amount: amountInUSD,
-          currency: "USD",
-          exchangeRate: Number.isFinite(exchangeRate) ? exchangeRate : null,
+          amount: roundCurrencyAmount(enteredAmount),
+          currency: newExpense.currency,
+          exchangeRate: newExpense.currency === "USD" ? exchangeRate : null,
           inrEquivalent,
           category: newExpense.category,
           expenseDate: newExpense.date,
@@ -302,13 +299,15 @@ export default function ExpenseTrackerPage() {
               </div>
 
               {/* Exchange Rate (if INR) */}
-              {newExpense.currency === "INR" && (
+              {newExpense.currency === "USD" && (
                 <div className="space-y-2">
                   <Label>USD to INR reference rate</Label>
                   <Input
                     type="number"
-                    step="0.01"
-                    placeholder="83"
+                    step="0.000001"
+                    min="0.000001"
+                    max="199.999999"
+                    placeholder="83.25"
                     value={newExpense.exchangeRate}
                     onChange={(e) => setNewExpense({ ...newExpense, exchangeRate: e.target.value })}
                   />

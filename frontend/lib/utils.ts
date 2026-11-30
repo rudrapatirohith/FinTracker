@@ -59,7 +59,7 @@ export function formatCurrencyAmount(amount: number, currency = "USD"): string {
 /** Formats a set of currency totals while keeping each currency independent. */
 export function formatCurrencyTotals(totals: Record<string, number>): string {
   const entries = Object.entries(totals)
-    .filter(([, amount]) => Number.isFinite(amount) && amount !== 0)
+    .filter(([, amount]) => Number.isFinite(amount))
     .sort(([left], [right]) => left.localeCompare(right))
   return entries.length
     ? entries.map(([currency, amount]) => formatCurrencyAmount(amount, currency)).join(" · ")
@@ -110,8 +110,10 @@ export function formatDualCurrency(usdAmount: number, exchangeRate: number): str
 export async function getCurrentExchangeRate(): Promise<number> {
   try {
     const response = await fetch("https://api.exchangerate-api.com/v4/latest/USD")
-    const data = await response.json()
-    return data.rates.INR || 83.25 // fallback rate
+    if (!response.ok) throw new Error(`Exchange-rate service returned HTTP ${response.status}.`)
+    const data = await response.json() as { rates?: { INR?: number } }
+    const rate = Number(data.rates?.INR)
+    return Number.isFinite(rate) && rate > 0 ? rate : 83.25 // reference fallback when the quote is unavailable
   } catch (error) {
     console.error("Failed to fetch exchange rate:", error)
     return 83.25 // fallback rate
