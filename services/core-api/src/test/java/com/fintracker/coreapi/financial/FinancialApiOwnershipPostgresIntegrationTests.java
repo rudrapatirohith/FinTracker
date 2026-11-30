@@ -660,7 +660,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Bank",
                 "personal",
                 "active",
-                "INR");
+                "INR",
+                new BigDecimal("83.25"));
     }
     /**
      * Builds a representative payment request for the nested loan-payment endpoint.
