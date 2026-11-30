@@ -374,7 +374,7 @@ export default function DashboardOverview() {
       <section className="ft-overview-section ft-scroll-scene">
         <div className="ft-section-heading">
           <div><span className="ft-section-index">01 / AT A GLANCE</span><h2>Your financial snapshot</h2></div>
-          <div className="ft-overview-currency-control"><span>DISPLAY CURRENCY</span><strong>{displayCurrency}</strong></div>
+          <span className="ft-section-note">All amounts shown in {displayCurrency}</span>
         </div>
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
