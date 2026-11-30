@@ -180,10 +180,11 @@ export default function TransactionHistoryPage() {
           (transaction.currency.toUpperCase() === "USD" || transaction.currency.toUpperCase() === "INR")
         )
         .map((transaction) => transaction.date)
-        .filter((date) => /^\\d{4}-\\d{2}-\\d{2}/.test(date))
+        .filter((date) => /^\d{4}-\d{2}-\d{2}/.test(date))
         .map((date) => date.slice(0, 10))))
 
-      const rateResults = await Promise.all(missingRateDates.map(async (date) => {
+      setTransactions(allTransactions)
+      void Promise.all(missingRateDates.map(async (date) => {
         try {
           const result = await getHistoricalExchangeRate(date)
           return [date, { rate: result.rate, rateDate: result.rateDate }] as const
@@ -192,14 +193,15 @@ export default function TransactionHistoryPage() {
           return null
         }
       }))
-      setHistoricalRates((previous) => {
-        const next = { ...previous }
-        for (const result of rateResults) {
-          if (result) next[result[0]] = result[1]
-        }
-        return next
+      })).then((rateResults) => {
+        setHistoricalRates((previous) => {
+          const next = { ...previous }
+          for (const result of rateResults) {
+            if (result) next[result[0]] = result[1]
+          }
+          return next
+        })
       })
-      setTransactions(allTransactions)
     } catch (error) {
       console.error("Error fetching transactions:", error)
     } finally {
@@ -211,10 +213,14 @@ export default function TransactionHistoryPage() {
     if (!authLoading) void fetchTransactions()
   }, [authLoading, fetchTransactions])
 
-  // Convert every row with its own historical rate before calculating totals.
-  const incomeTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount > 0), displayCurrency)
-  const expenseTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount < 0), displayCurrency)
-  const netTotal = aggregateFinancialAmounts(filteredTransactions, displayCurrency)
+  // Apply record-specific stored or date-resolved rates before calculating totals.
+  const transactionsWithRates = filteredTransactions.map((transaction) => ({
+    ...transaction,
+    exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
+  }))
+  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0), displayCurrency)
+  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount < 0), displayCurrency)
+  const netTotal = aggregateFinancialAmounts(transactionsWithRates, displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -258,7 +264,7 @@ export default function TransactionHistoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(incomeTotal.total, displayCurrency)}
-            <p className="text-xs text-muted-foreground">{incomeTotal.unavailableCount} record(s) without a saved rate</p></div>
+            <p className="text-xs text-muted-foreground">{incomeTotal.unavailableCount} record(s) still need a rate</p></div>
           </CardContent>
         </Card>
 
@@ -269,7 +275,7 @@ export default function TransactionHistoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(expenseTotal.total, displayCurrency)}
-            <p className="text-xs text-muted-foreground">{expenseTotal.unavailableCount} record(s) without a saved rate</p></div>
+            <p className="text-xs text-muted-foreground">{expenseTotal.unavailableCount} record(s) still need a rate</p></div>
           </CardContent>
         </Card>
 
@@ -281,7 +287,7 @@ export default function TransactionHistoryPage() {
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
               {formatCurrencyAmount(netTotal.total, displayCurrency)}
-              <p className="text-xs text-muted-foreground">{netTotal.unavailableCount} record(s) without a saved rate</p>
+              <p className="text-xs text-muted-foreground">{netTotal.unavailableCount} record(s) still need a rate</p>
             </div>
           </CardContent>
         </Card>
@@ -476,7 +482,7 @@ export default function TransactionHistoryPage() {
                               : "outline"
                         }
                       >
-                        {transaction.status || "Recorded"}
+                        {(transaction.status || "Recorded").replace(/[_-]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase())}
                       </Badge>
                     </TableCell>
                   </TableRow>
