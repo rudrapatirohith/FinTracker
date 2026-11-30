@@ -36,9 +36,6 @@ export function CurrencyDisplayProvider({ userId, children }: { userId: string; 
 
   const value = useMemo(() => ({ displayCurrency, setDisplayCurrency }), [displayCurrency, setDisplayCurrency])
 
-  // Avoid a flash of the default currency before the saved preference is restored.
-  if (!hydrated) return <div className="contents">{children}</div>
-
   return <CurrencyDisplayContext.Provider value={value}>{children}</CurrencyDisplayContext.Provider>
 }
 

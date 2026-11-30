@@ -68,6 +68,9 @@ public class Loan {
     @Column(nullable = false, columnDefinition = "text")
     private String currency = "INR";
 
+    @Column(name = "exchange_rate", precision = 10, scale = 6)
+    private BigDecimal exchangeRate;
+
     protected Loan() {}
 
     public Loan(
@@ -113,7 +116,8 @@ public class Loan {
             String lender,
             String type,
             String status,
-            String currency) {
+            String currency,
+            BigDecimal exchangeRate) {
         loanName = name;
         principalAmount = principal;
         currentBalance = balance;
@@ -125,6 +129,7 @@ public class Loan {
         loanType = type;
         this.status = status;
         this.currency = currency;
+        this.exchangeRate = exchangeRate;
     }
 
     /**
@@ -203,5 +208,9 @@ public class Loan {
 
     public String getCurrency() {
         return currency;
+    }
+
+    public BigDecimal getExchangeRate() {
+        return exchangeRate;
     }
 }
