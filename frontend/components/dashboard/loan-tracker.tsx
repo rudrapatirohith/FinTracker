@@ -852,7 +852,9 @@ export default function LoanTracker() {
               <p className="text-muted-foreground">Record your first payment to see it here</p>
             </div>
           ) : (
-            <Table>
+            <>
+              <div className="ft-mobile-table-hint" aria-hidden="true">Swipe horizontally to view all payment details <span>→</span></div>
+              <Table className="ft-mobile-ledger-table ft-loan-payment-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Loan</TableHead>
@@ -923,7 +925,8 @@ export default function LoanTracker() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+            </>
           )}
           {payments.some((payment) => !isValidExchangeRate(Number(payment.exchangeRate))) && (
             <p className="mt-3 text-xs text-muted-foreground">
