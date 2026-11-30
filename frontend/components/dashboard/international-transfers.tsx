@@ -36,6 +36,7 @@ import {
 } from "lucide-react"
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 
 interface Transfer {
   id: string
@@ -91,6 +92,8 @@ export default function InternationalTransfers() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null)
@@ -310,6 +313,9 @@ export default function InternationalTransfers() {
     exchangeRate: transfer.usdToInrRate,
   })), displayCurrency)
   const pendingTransfers = transfers.filter((t) => t.status === "pending").length
+  const pageCount = Math.max(1, Math.ceil(transfers.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleTransfers = transfers.slice((safePage - 1) * pageSize, safePage * pageSize)
   const totalToIndia = aggregateFinancialAmounts(transfers
     .filter((t) => t.recipientCountry === "India")
     .map((transfer) => ({
@@ -739,7 +745,7 @@ export default function InternationalTransfers() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {transfers.map((transfer) => {
+                  {visibleTransfers.map((transfer) => {
                     const country = countries.find((c) => c.name === transfer.recipientCountry)
                     return (
                       <TableRow key={transfer.id}>
@@ -795,6 +801,13 @@ export default function InternationalTransfers() {
                   })}
                 </TableBody>
               </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={transfers.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           )}
         </CardContent>
