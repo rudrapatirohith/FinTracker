@@ -345,7 +345,7 @@ export default function InternationalTransfers() {
         <Info className="h-4 w-4" />
         <AlertDescription>
           <strong>Exchange Rate Policy:</strong> Enter the actual exchange rate used for each transfer to maintain
-          historical accuracy. Current live USD to INR rate: ₹{currentExchangeRate} per $1.
+          historical accuracy. Current reference USD to INR rate: ₹{currentExchangeRate} per $1.
         </AlertDescription>
       </Alert>
 
@@ -529,7 +529,7 @@ export default function InternationalTransfers() {
                           disabled={fetchingRate}
                         >
                           <RefreshCw className={`mr-2 h-4 w-4 ${fetchingRate ? "animate-spin" : ""}`} />
-                          Live
+                          Refresh rate
                         </Button>
                       </div>
                     </div>

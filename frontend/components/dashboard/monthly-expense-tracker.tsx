@@ -507,7 +507,7 @@ export default function MonthlyExpenseTracker() {
                           disabled={fetchingRate}
                         >
                           <RefreshCw className={`mr-2 h-4 w-4 ${fetchingRate ? "animate-spin" : ""}`} />
-                          Get Live Rate
+                          Refresh rate
                         </Button>
                       </div>
                       <Input
@@ -537,7 +537,7 @@ export default function MonthlyExpenseTracker() {
                               </span>
                             </div>
                             <div className="text-xs mt-1">
-                              Rate: ₹{formData.exchange_rate} per $1 (Live: ₹{currentExchangeRate})
+                              Rate: ₹{formData.exchange_rate} per $1 (reference: ₹{currentExchangeRate})
                             </div>
                           </div>
                         )}
