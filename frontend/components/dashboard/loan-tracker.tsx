@@ -34,7 +34,7 @@ import {
   Info,
   IndianRupee,
 } from "lucide-react"
-import { formatINR } from "@/lib/utils"
+import { formatCurrencyTotals, roundCurrencyAmount } from "@/lib/utils"
 
 interface Loan {
   id: string
@@ -70,7 +70,7 @@ export default function LoanTracker() {
   const { accessToken } = useAuth()
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
-  const [totalInterestPaid, setTotalInterestPaid] = useState(0)
+  const [totalInterestPaidByCurrency, setTotalInterestPaidByCurrency] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [formError, setFormError] = useState("")
@@ -103,7 +103,7 @@ export default function LoanTracker() {
     // Auto-calculate total amount when principal or interest changes
     const principal = Number.parseFloat(paymentForm.principal_amount) || 0
     const interest = Number.parseFloat(paymentForm.interest_amount) || 0
-    const total = principal + interest
+    const total = roundCurrencyAmount(principal + interest)
 
     if (total > 0) {
       setPaymentForm((prev) => ({
@@ -137,13 +137,12 @@ export default function LoanTracker() {
       const paymentsData = paymentPages.flat()
       setLoans(loansData)
       setPayments(paymentsData)
-      const totalInterest = paymentsData.reduce((sum, payment) => {
-        const interestInINR = payment.currency === "USD"
-          ? payment.interestAmount * 83.25
-          : payment.interestAmount
-        return sum + interestInINR
-      }, 0)
-      setTotalInterestPaid(totalInterest)
+      const totalInterestByCurrency = paymentsData.reduce<Record<string, number>>((totals, payment) => {
+        const currency = (payment.currency || "INR").toUpperCase()
+        totals[currency] = roundCurrencyAmount((totals[currency] ?? 0) + payment.interestAmount)
+        return totals
+      }, {})
+      setTotalInterestPaidByCurrency(totalInterestByCurrency)
     } catch (error) {
       console.error("Error fetching loan data:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch loans and payments")
@@ -162,7 +161,7 @@ export default function LoanTracker() {
       return
     }
     try {
-      const principalAmount = Number.parseFloat(loanForm.principal_amount)
+      const principalAmount = roundCurrencyAmount(Number.parseFloat(loanForm.principal_amount))
       const payload = {
         loanName: loanForm.loan_name,
         principalAmount,
@@ -228,9 +227,9 @@ export default function LoanTracker() {
       return
     }
     try {
-      const principalAmount = Number.parseFloat(paymentForm.principal_amount) || 0
-      const interestAmount = Number.parseFloat(paymentForm.interest_amount) || 0
-      const totalAmount = principalAmount + interestAmount
+      const principalAmount = roundCurrencyAmount(Number.parseFloat(paymentForm.principal_amount) || 0)
+      const interestAmount = roundCurrencyAmount(Number.parseFloat(paymentForm.interest_amount) || 0)
+      const totalAmount = roundCurrencyAmount(principalAmount + interestAmount)
       if (principalAmount < 0 || interestAmount < 0) {
         setFormError("Principal and interest amounts cannot be negative.")
         return
@@ -369,15 +368,11 @@ export default function LoanTracker() {
     })
   }
 
-  const getTotalDebt = (): number => {
-    return loans.reduce((sum, loan) => {
-      const balanceInINR =
-        loan.currency === "USD"
-          ? loan.currentBalance * 83.25
-          : loan.currentBalance
-      return sum + balanceInINR
-    }, 0)
-  }
+  const totalDebtByCurrency = loans.reduce<Record<string, number>>((totals, loan) => {
+    const currency = (loan.currency || "INR").toUpperCase()
+    totals[currency] = roundCurrencyAmount((totals[currency] ?? 0) + loan.currentBalance)
+    return totals
+  }, {})
 
   if (loading && loans.length === 0) {
     return (
@@ -629,11 +624,11 @@ export default function LoanTracker() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Debt</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Debt by Currency</CardTitle>
             <CreditCard className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatINR(getTotalDebt())}</div>
+            <div className="text-2xl font-bold text-red-600">{formatCurrencyTotals(totalDebtByCurrency)}</div>
             <p className="text-xs text-muted-foreground">
               {loans.filter((loan) => loan.status === "active").length} active loans
             </p>
@@ -642,11 +637,11 @@ export default function LoanTracker() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Interest Paid</CardTitle>
+            <CardTitle className="text-sm font-medium">Interest Paid by Currency</CardTitle>
             <TrendingDown className="h-4 w-4 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatINR(totalInterestPaid)}</div>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyTotals(totalInterestPaidByCurrency)}</div>
             <p className="text-xs text-muted-foreground">From {payments.length} payments</p>
           </CardContent>
         </Card>

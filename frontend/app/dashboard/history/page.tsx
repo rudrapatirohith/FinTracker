@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Search, Filter, Download, CalendarIcon, TrendingUp, TrendingDown } from "lucide-react"
-import { formatDate, cn, toUSD, formatUSDDisplay } from "@/lib/utils"
+import { formatDate, cn, formatCurrencyAmount, formatCurrencyTotals } from "@/lib/utils"
 import { format } from "date-fns"
 
 interface Transaction {
@@ -166,17 +166,29 @@ export default function TransactionHistoryPage() {
     }
   }
 
-  // Convert each record before aggregating; summing raw USD, INR, and other
-  // currency amounts together would produce a meaningless mixed-currency total.
-  const totalIncome = filteredTransactions
+  // Aggregate each currency independently. No assumed exchange rate is applied
+  // to historical activity, so the displayed totals remain faithful to source records.
+  const totalIncomeByCurrency = filteredTransactions
     .filter((transaction) => transaction.amount > 0)
-    .reduce((sum, transaction) => sum + toUSD(transaction.amount, transaction.currency), 0)
+    .reduce<Record<string, number>>((totals, transaction) => {
+      const currency = (transaction.currency || "USD").toUpperCase()
+      totals[currency] = (totals[currency] ?? 0) + transaction.amount
+      return totals
+    }, {})
 
-  const totalExpenses = filteredTransactions
+  const totalExpensesByCurrency = filteredTransactions
     .filter((transaction) => transaction.amount < 0)
-    .reduce((sum, transaction) => sum + toUSD(Math.abs(transaction.amount), transaction.currency), 0)
+    .reduce<Record<string, number>>((totals, transaction) => {
+      const currency = (transaction.currency || "USD").toUpperCase()
+      totals[currency] = (totals[currency] ?? 0) + Math.abs(transaction.amount)
+      return totals
+    }, {})
 
-  const netAmount = totalIncome - totalExpenses
+  const netByCurrency = filteredTransactions.reduce<Record<string, number>>((totals, transaction) => {
+    const currency = (transaction.currency || "USD").toUpperCase()
+    totals[currency] = (totals[currency] ?? 0) + transaction.amount
+    return totals
+  }, {})
 
   if (loading) {
     return (
@@ -212,32 +224,32 @@ export default function TransactionHistoryPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Income by Currency</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatUSDDisplay(toUSD(totalIncome, "USD"))}</div>
+            <div className="text-2xl font-bold text-green-600">{formatCurrencyTotals(totalIncomeByCurrency)}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Expenses by Currency</CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatUSDDisplay(toUSD(totalExpenses, "USD"))}</div>
+            <div className="text-2xl font-bold text-red-600">{formatCurrencyTotals(totalExpensesByCurrency)}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Amount</CardTitle>
+            <CardTitle className="text-sm font-medium">Net by Currency</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold ${netAmount >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {formatUSDDisplay(toUSD(netAmount, "USD"))}
+              {formatCurrencyTotals(netByCurrency)}
             </div>
           </CardContent>
         </Card>
@@ -416,7 +428,7 @@ export default function TransactionHistoryPage() {
                     <TableCell>
                       <span className={`font-semibold ${transaction.amount > 0 ? "text-green-600" : "text-red-600"}`}>
                         {transaction.amount > 0 ? "+" : ""}
-                        {formatUSDDisplay(toUSD(transaction.amount, transaction.currency))}
+                        {formatCurrencyAmount(transaction.amount, transaction.currency)}
                       </span>
                     </TableCell>
                     <TableCell>

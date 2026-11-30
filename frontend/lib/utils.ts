@@ -42,6 +42,36 @@ export function formatUSD(amount: number): string {
   }).format(amount)
 }
 
+/**
+ * Formats a currency amount without converting it into another currency.
+ * Invalid currency codes fall back to a readable amount + code instead of
+ * crashing a financial screen.
+ */
+export function formatCurrencyAmount(amount: number, currency = "USD"): string {
+  const code = currency.trim().toUpperCase() || "USD"
+  try {
+    return formatCurrency(amount, code)
+  } catch {
+    return `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${code}`
+  }
+}
+
+/** Formats a set of currency totals while keeping each currency independent. */
+export function formatCurrencyTotals(totals: Record<string, number>): string {
+  const entries = Object.entries(totals)
+    .filter(([, amount]) => Number.isFinite(amount) && amount !== 0)
+    .sort(([left], [right]) => left.localeCompare(right))
+  return entries.length
+    ? entries.map(([currency, amount]) => formatCurrencyAmount(amount, currency)).join(" · ")
+    : "—"
+}
+
+/** Rounds a finite JavaScript number to the minor unit used by currency inputs. */
+export function roundCurrencyAmount(amount: number): number {
+  if (!Number.isFinite(amount)) return 0
+  return Math.round((amount + Number.EPSILON * Math.max(1, Math.abs(amount))) * 100) / 100
+}
+
 export function formatDate(date: string | Date): string {
   return format(new Date(date), "MMM d, yyyy")
 }
@@ -67,9 +97,7 @@ export function generateReferenceNumber(): string {
 
 // Helper function to calculate INR equivalent with manual exchange rate
 export function calculateINREquivalent(usdAmount: number, exchangeRate: number): number {
-  // Round before sending currency values to the API, not only when formatting them.
-  if (!Number.isFinite(usdAmount) || !Number.isFinite(exchangeRate)) return 0
-  return Number((usdAmount * exchangeRate).toFixed(2))
+  return usdAmount * exchangeRate
 }
 
 // Helper function to format dual currency display with custom rate
