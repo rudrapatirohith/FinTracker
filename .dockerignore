@@ -1,0 +1,28 @@
+# Version control and local IDE state
+.git
+.github
+.idea
+.vscode
+
+# Frontend dependencies and build output (this is a monorepo)
+**/node_modules
+**/.next
+**/out
+**/coverage
+
+# Maven build output
+**/target
+
+# Local environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Logs and temporary files
+*.log
+**/*.log
+.DS_Store
+Thumbs.db
