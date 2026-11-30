@@ -336,7 +336,7 @@ export default function LoanTracker() {
         notes: paymentForm.notes || null,
         currency: loan.currency,
         exchangeRate: paymentRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, paymentRate),
+        inrEquivalent: loan.currency === "INR" ? totalAmount : paymentRate != null && isValidExchangeRate(paymentRate) ? calculateINREquivalent(totalAmount, paymentRate) : null,
       }
       await apiRequest<Payment>(
         `${API.loans}/${loan.id}/payments/${editingPayment.id}`,
