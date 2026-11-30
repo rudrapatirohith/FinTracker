@@ -465,10 +465,14 @@ export default function TransactionHistoryPage() {
                     <TableCell>
                       <span className={`font-semibold ${transaction.amount > 0 ? "text-green-600" : "text-red-600"}`}>
                         {transaction.amount > 0 ? "+" : ""}
-                        {formatFinancialAmount({
-                          ...transaction,
-                          exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
-                        }, displayCurrency)}
+                        <span title={historicalRates[transaction.date.slice(0, 10)]
+                          ? `Historical USD/INR observation: ${historicalRates[transaction.date.slice(0, 10)].rateDate}`
+                          : undefined}>
+                          {formatFinancialAmount({
+                            ...transaction,
+                            exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
+                          }, displayCurrency)}
+                        </span>
                       </span>
                     </TableCell>
                     <TableCell>
