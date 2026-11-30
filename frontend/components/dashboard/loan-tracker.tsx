@@ -280,7 +280,7 @@ export default function LoanTracker() {
         notes: paymentForm.notes || null,
         currency: loan.currency,
         exchangeRate: paymentRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, paymentRate),
+        inrEquivalent: loan.currency === "INR" ? totalAmount : paymentRate != null && isValidExchangeRate(paymentRate) ? calculateINREquivalent(totalAmount, paymentRate) : null,
       }
       await apiRequest<Payment>(`${API.loans}/${loan.id}/payments`, accessToken, {
         method: "POST", body: JSON.stringify(payload),
@@ -326,11 +326,7 @@ export default function LoanTracker() {
         setFormError(`Principal payment cannot exceed the available balance of ${loan.currency} ${availablePrincipal.toLocaleString()}.`)
         return
       }
-      const paymentRate = editingPayment.exchangeRate ?? currentExchangeRate
-      if (!isValidExchangeRate(paymentRate)) {
-        setFormError("A valid USD/INR reference rate is required to save this payment's historical conversion.")
-        return
-      }
+      const paymentRate = editingPayment.exchangeRate
       const payload = {
         amount: totalAmount,
         principalAmount,

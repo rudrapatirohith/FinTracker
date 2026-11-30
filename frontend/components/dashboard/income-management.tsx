@@ -189,7 +189,7 @@ export default function IncomeManagement() {
       date: income.date,
       is_recurring: Boolean(income.recurring),
       recurring_frequency: income.recurringFrequency || "",
-      exchange_rate: income.exchangeRate?.toString() || (currentExchangeRate > 0 ? currentExchangeRate.toString() : ""),
+      exchange_rate: income.exchangeRate?.toString() || "",
     })
     setDialogOpen(true)
   }

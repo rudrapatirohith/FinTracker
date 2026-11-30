@@ -126,14 +126,16 @@ export default function ScheduledPaymentsPage() {
     if (!accessToken) return
     try {
       const amount = Number.parseFloat(formData.amount)
-      const exchangeRate = Number.parseFloat(formData.exchangeRate)
-      if (!isValidExchangeRate(exchangeRate)) throw new Error("Enter a valid USD/INR reference rate between 1 and 200.")
+      const parsedRate = Number.parseFloat(formData.exchangeRate)
+      const needsUsdInrRate = formData.currency === "USD" || formData.currency === "INR"
+      if (needsUsdInrRate && !isValidExchangeRate(parsedRate)) throw new Error("Enter a valid USD/INR reference rate between 1 and 200.")
+      const exchangeRate = isValidExchangeRate(parsedRate) ? parsedRate : null
       const paymentData = {
         paymentName: formData.paymentName,
         amount,
         currency: formData.currency,
         exchangeRate,
-        inrEquivalent: formData.currency === "INR" ? amount : formData.currency === "USD" ? calculateINREquivalent(amount, exchangeRate) : null,
+        inrEquivalent: formData.currency === "INR" ? amount : formData.currency === "USD" && exchangeRate != null ? calculateINREquivalent(amount, exchangeRate) : null,
         category: formData.category || null,
         recipient: formData.recipient || null,
         dueDate: formData.dueDate,
@@ -168,7 +170,7 @@ export default function ScheduledPaymentsPage() {
       paymentName: payment.paymentName,
       amount: payment.amount.toString(),
       currency: payment.currency,
-      exchangeRate: payment.exchangeRate?.toString() || currentExchangeRate.toString(),
+      exchangeRate: payment.exchangeRate?.toString() || "",
       category: payment.category || "",
       recipient: payment.recipient || "",
       dueDate: payment.dueDate,
@@ -389,11 +391,11 @@ export default function ScheduledPaymentsPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  {(formData.currency === "USD" || formData.currency === "INR") && <div className="space-y-2">
                     <Label htmlFor="payment_exchange_rate">USD/INR reference rate saved with this payment</Label>
                     <Input id="payment_exchange_rate" type="number" step="0.000001" min="0.000001" max="199.999999" value={formData.exchangeRate} onChange={(e) => setFormData({ ...formData, exchangeRate: e.target.value })} required />
                     <p className="text-xs text-muted-foreground">$1 = ₹{Number.parseFloat(formData.exchangeRate || "0").toFixed(4)}. Non-USD/INR currencies remain in their original currency.</p>
-                  </div>
+                  </div>}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">

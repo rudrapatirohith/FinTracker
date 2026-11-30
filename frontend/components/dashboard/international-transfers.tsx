@@ -253,7 +253,7 @@ export default function InternationalTransfers() {
       status: transfer.status,
       transferDate: transfer.transferDate,
       referenceNumber: transfer.referenceNumber || "",
-      usdToInrRate: transfer.usdToInrRate?.toString() || currentExchangeRate.toString(),
+      usdToInrRate: transfer.usdToInrRate?.toString() || "",
     })
     setDialogOpen(true)
   }
