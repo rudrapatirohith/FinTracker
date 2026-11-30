@@ -32,11 +32,10 @@ import {
   Trash2,
   AlertCircle,
   Info,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react"
 import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 
 interface Loan {
   id: string
@@ -69,8 +68,6 @@ interface Payment {
   loan?: Loan
 }
 
-const PAYMENTS_PER_PAGE = 10
-
 function formatLoanStatus(status: string): string {
   return status
     .replace(/[_-]+/g, " ")
@@ -85,6 +82,7 @@ export default function LoanTracker() {
   const [payments, setPayments] = useState<Payment[]>([])
   const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
   const [currentPaymentPage, setCurrentPaymentPage] = useState(1)
+  const [paymentPageSize, setPaymentPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [formError, setFormError] = useState("")
@@ -481,11 +479,9 @@ export default function LoanTracker() {
     })),
     displayCurrency,
   )
-  const paymentPageCount = Math.max(1, Math.ceil(payments.length / PAYMENTS_PER_PAGE))
+  const paymentPageCount = Math.max(1, Math.ceil(payments.length / paymentPageSize))
   const safePaymentPage = Math.min(currentPaymentPage, paymentPageCount)
-  const firstVisiblePayment = payments.length === 0 ? 0 : (safePaymentPage - 1) * PAYMENTS_PER_PAGE + 1
-  const lastVisiblePayment = Math.min(safePaymentPage * PAYMENTS_PER_PAGE, payments.length)
-  const visiblePayments = payments.slice(firstVisiblePayment - 1, lastVisiblePayment)
+  const visiblePayments = payments.slice((safePaymentPage - 1) * paymentPageSize, safePaymentPage * paymentPageSize)
 
   if (loading && loans.length === 0) {
     return (
@@ -845,7 +841,7 @@ export default function LoanTracker() {
         <CardHeader>
           <CardTitle>Recent Payments</CardTitle>
           <CardDescription>
-            Showing {firstVisiblePayment}–{lastVisiblePayment} of {payments.length} payments, newest first
+            {payments.length} payments · newest first
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -935,34 +931,14 @@ export default function LoanTracker() {
               Hover over converted Principal or Interest amounts to see the actual rate date used.
             </p>
           )}
-          {payments.length > PAYMENTS_PER_PAGE && (
-            <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">
-                Page {safePaymentPage} of {paymentPageCount}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPaymentPage((page) => Math.max(1, page - 1))}
-                  disabled={safePaymentPage === 1}
-                >
-                  <ChevronLeft className="mr-1 h-4 w-4" />
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPaymentPage((page) => Math.min(paymentPageCount, page + 1))}
-                  disabled={safePaymentPage === paymentPageCount}
-                >
-                  Next
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+          {payments.length > 0 && (
+            <TablePagination
+              page={safePaymentPage}
+              pageSize={paymentPageSize}
+              totalItems={payments.length}
+              onPageChange={setCurrentPaymentPage}
+              onPageSizeChange={setPaymentPageSize}
+            />
           )}
         </CardContent>
       </Card>
