@@ -74,7 +74,7 @@ const PAYMENTS_PER_PAGE = 10
 function formatLoanStatus(status: string): string {
   return status
     .replace(/[_-]+/g, " ")
-    .replace(/\\b\\w/g, (character) => character.toUpperCase())
+    .replace(/\b\w/g, (character) => character.toUpperCase())
 }
 
 export default function LoanTracker() {
@@ -189,7 +189,7 @@ export default function LoanTracker() {
       ...payments
         .filter((payment) => !isValidExchangeRate(Number(payment.exchangeRate)))
         .map((payment) => payment.paymentDate),
-    ])).filter((date) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date))
+    ])).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
 
     if (missingRateDates.length === 0) return () => { cancelled = true }
 
