@@ -30,7 +30,7 @@ import { Loader2 } from "lucide-react";
 export default function OAuthCallbackPage() {
   const router = useRouter();
 
-  // completeLogin updates the global authentication state.
+  // completeLogin validates the backend token and establishes global auth state.
   const { completeLogin } = useAuth();
 
   // Prevent the OAuth code from being exchanged more than once.
@@ -115,14 +115,14 @@ export default function OAuthCallbackPage() {
         }
 
         /**
-         * Establish the authenticated session in our global AuthProvider.
-         *
-         * This updates the user and access token so the dashboard
-         * recognizes the user as authenticated.
+         * Validate the access token with Spring Boot and wait for AuthProvider
+         * to establish the user/token state before navigating. Navigating before
+         * this promise resolves lets the protected dashboard layout observe a
+         * null user and redirect back to the homepage.
          */
-        completeLogin(loginResponse);
+        await completeLogin(loginResponse);
 
-        // Authentication succeeded. Navigate to the dashboard.
+        // The authenticated session is now established; enter the dashboard.
         router.replace("/dashboard");
       } catch (err: unknown) {
         console.error("Google OAuth callback error:", err);
@@ -135,7 +135,7 @@ export default function OAuthCallbackPage() {
       }
     };
 
-    exchangeAuthorizationCode();
+    void exchangeAuthorizationCode();
   }, [completeLogin, router]);
 
   // Display an error if the authorization-code exchange fails.
