@@ -343,15 +343,10 @@ export default function DashboardOverview() {
       <section className="ft-overview-hero ft-scroll-scene">
         <div className="ft-overview-copy">
           <div className="ft-overview-eyebrow"><span /> YOUR FINANCIAL PICTURE <i /> LIVE ACCOUNT DATA</div>
-          <h1>Your money,<br /><em>in motion.</em></h1>
+          <h1>Your money,<br /><em>in context.</em></h1>
           <p className="ft-overview-intro">
-            Track this month’s income, everyday spending and completed transfers alongside your current loan obligations.
+            See what came in, what went out and what you still owe—with monthly movement kept separate from current debt.
           </p>
-          <div className="ft-overview-lead-metric">
-            <span>Income this month</span>
-            <strong>{formatCurrency(monthlyIncome, displayCurrency)}</strong>
-            <small>Recorded from the 1st through today</small>
-          </div>
           <div className="ft-overview-actions">
             <Button className="ft-primary-action" onClick={() => handleNavigation("/dashboard/income")}>
               <Plus className="mr-2 h-4 w-4" /> Add income
