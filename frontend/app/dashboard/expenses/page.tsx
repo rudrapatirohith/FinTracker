@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
 import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 
 interface Expense {
@@ -52,6 +53,8 @@ export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [actionError, setActionError] = useState("")
@@ -120,7 +123,12 @@ export default function ExpenseTrackerPage() {
   // Fetch expenses for current month
   useEffect(() => {
     void fetchExpensesForMonth()
+    setCurrentPage(1)
   }, [fetchExpensesForMonth])
+
+  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleExpenses = expenses.slice((safePage - 1) * pageSize, safePage * pageSize)
 
 
   const handleAddExpense = async () => {
@@ -404,7 +412,7 @@ export default function ExpenseTrackerPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((expense) => (
+                {visibleExpenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{formatDate(new Date(expense.date))}</TableCell>
                     <TableCell>
@@ -428,6 +436,13 @@ export default function ExpenseTrackerPage() {
                 ))}
               </TableBody>
             </Table>
+            <TablePagination
+              page={safePage}
+              pageSize={pageSize}
+              totalItems={expenses.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
           )}
         </CardContent>
       </Card>
