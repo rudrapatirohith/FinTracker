@@ -22,8 +22,8 @@ import com.fintracker.coreapi.financial.service.ScheduledPaymentService;
 import com.fintracker.coreapi.financial.service.TransactionService;
 import com.fintracker.coreapi.financial.service.TransferApiService;
 import com.fintracker.coreapi.identity.entity.AppUser;
-import jakarta.validation.Validator;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -118,9 +118,6 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     }
 
     /**
-     * Confirms that transfer CRUD is available to its owner and that another authenticated user cannot read, update, or delete it.
-     */
-    /**
      * Documents the transfer API's currency precision contract: INR equivalents
      * are persisted as monetary values and may contain at most two decimal places.
      */
@@ -146,6 +143,9 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 .contains("inrEquivalent");
     }
 
+    /**
+     * Confirms that transfer CRUD is available to its owner and that another authenticated user cannot read, update, or delete it.
+     */
     @Test
     void transferCrudIsScopedToAuthenticatedOwner() {
         AppUser owner = user("transfer.owner@example.com");
