@@ -37,6 +37,7 @@ import {
 } from "lucide-react"
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 
 interface Income {
   id: string
@@ -65,6 +66,8 @@ export default function IncomeManagement() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [incomes, setIncomes] = useState<Income[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingIncome, setEditingIncome] = useState<Income | null>(null)
@@ -121,6 +124,10 @@ export default function IncomeManagement() {
     void fetchIncomes()
     void fetchCurrentExchangeRate()
   }, [fetchIncomes, fetchCurrentExchangeRate])
+
+  const pageCount = Math.max(1, Math.ceil(incomes.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleIncomes = incomes.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -539,7 +546,7 @@ export default function IncomeManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {incomes.map((income) => (
+                  {visibleIncomes.map((income) => (
                     <TableRow key={income.id}>
                       <TableCell className="font-medium">{income.source}</TableCell>
                       <TableCell>{income.category && <Badge variant="secondary">{income.category}</Badge>}</TableCell>
@@ -581,6 +588,13 @@ export default function IncomeManagement() {
                   ))}
                 </TableBody>
               </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={incomes.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           )}
         </CardContent>
