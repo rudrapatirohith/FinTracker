@@ -27,7 +27,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrencyAmount, formatCurrencyTotals, formatDate } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -43,6 +44,8 @@ interface ScheduledPayment {
   recurring: boolean
   autoPay: boolean
   status: string
+  exchangeRate: number | null
+  inrEquivalent: number | null
   reminderDays: number
   notes: string | null
 }
@@ -68,6 +71,8 @@ const frequencies = [
 
 export default function ScheduledPaymentsPage() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
+  const [currentExchangeRate, setCurrentExchangeRate] = useState(83.25)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -78,6 +83,7 @@ export default function ScheduledPaymentsPage() {
     paymentName: "",
     amount: "",
     currency: "USD",
+    exchangeRate: "83.25",
     category: "",
     recipient: "",
     dueDate: new Date().toISOString().split("T")[0],
@@ -102,16 +108,28 @@ export default function ScheduledPaymentsPage() {
 
   useEffect(() => {
     void fetchPayments()
+    let cancelled = false
+    void getCurrentExchangeRate().then((rate) => {
+      if (cancelled) return
+      setCurrentExchangeRate(rate)
+      setFormData((previous) => ({ ...previous, exchangeRate: rate.toString() }))
+    })
+    return () => { cancelled = true }
   }, [fetchPayments])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!accessToken) return
     try {
+      const amount = Number.parseFloat(formData.amount)
+      const exchangeRate = Number.parseFloat(formData.exchangeRate)
+      if (!isValidExchangeRate(exchangeRate)) throw new Error("Enter a valid USD/INR reference rate between 1 and 200.")
       const paymentData = {
         paymentName: formData.paymentName,
-        amount: Number.parseFloat(formData.amount),
+        amount,
         currency: formData.currency,
+        exchangeRate,
+        inrEquivalent: formData.currency === "INR" ? amount : formData.currency === "USD" ? calculateINREquivalent(amount, exchangeRate) : null,
         category: formData.category || null,
         recipient: formData.recipient || null,
         dueDate: formData.dueDate,
@@ -145,6 +163,7 @@ export default function ScheduledPaymentsPage() {
       paymentName: payment.paymentName,
       amount: payment.amount.toString(),
       currency: payment.currency,
+      exchangeRate: payment.exchangeRate?.toString() || currentExchangeRate.toString(),
       category: payment.category || "",
       recipient: payment.recipient || "",
       dueDate: payment.dueDate,
@@ -178,6 +197,8 @@ export default function ScheduledPaymentsPage() {
         paymentName: payment.paymentName,
         amount: payment.amount,
         currency: payment.currency,
+        exchangeRate: payment.exchangeRate,
+        inrEquivalent: payment.inrEquivalent,
         category: payment.category,
         recipient: payment.recipient,
         dueDate: payment.dueDate,
@@ -202,6 +223,7 @@ export default function ScheduledPaymentsPage() {
       paymentName: "",
       amount: "",
       currency: "USD",
+      exchangeRate: currentExchangeRate.toString(),
       category: "",
       recipient: "",
       dueDate: new Date().toISOString().split("T")[0],
@@ -215,11 +237,7 @@ export default function ScheduledPaymentsPage() {
   }
 
   const upcomingPayments = payments.filter((p) => p.status === "pending")
-  const totalUpcomingByCurrency = upcomingPayments.reduce<Record<string, number>>((totals, payment) => {
-    const currency = (payment.currency || "USD").toUpperCase()
-    totals[currency] = (totals[currency] ?? 0) + payment.amount
-    return totals
-  }, {})
+  const totalUpcoming = aggregateFinancialAmounts(upcomingPayments, displayCurrency)
   const overduePayments = payments.filter((p) => p.status === "pending" && new Date(p.dueDate) < new Date()).length
 
   if (loading) {
@@ -256,11 +274,12 @@ export default function ScheduledPaymentsPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming Total by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Upcoming Total ({displayCurrency})</CardTitle>
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatCurrencyTotals(totalUpcomingByCurrency)}</div>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalUpcoming.total, displayCurrency)}
+            <p className="text-xs text-muted-foreground">{totalUpcoming.unavailableCount} record(s) without a saved rate</p></div>
           </CardContent>
         </Card>
 
@@ -361,6 +380,12 @@ export default function ScheduledPaymentsPage() {
                         </SelectContent>
                       </Select>
                     </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="payment_exchange_rate">USD/INR reference rate saved with this payment</Label>
+                    <Input id="payment_exchange_rate" type="number" step="0.000001" min="0.000001" max="199.999999" value={formData.exchangeRate} onChange={(e) => setFormData({ ...formData, exchangeRate: e.target.value })} required />
+                    <p className="text-xs text-muted-foreground">$1 = ₹{Number.parseFloat(formData.exchangeRate || "0").toFixed(4)}. Non-USD/INR currencies remain in their original currency.</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
@@ -536,7 +561,7 @@ export default function ScheduledPaymentsPage() {
                       </TableCell>
                       <TableCell>{payment.recipient || "—"}</TableCell>
                       <TableCell className="font-semibold">
-                        {formatCurrencyAmount(payment.amount, payment.currency)}
+                        {formatFinancialAmount(payment, displayCurrency)}
                       </TableCell>
                       <TableCell>
                         <div>

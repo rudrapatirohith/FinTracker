@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Search, Filter, Download, CalendarIcon, TrendingUp, TrendingDown } from "lucide-react"
-import { formatDate, cn, formatCurrencyAmount, formatCurrencyTotals } from "@/lib/utils"
+import { formatDate, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { format } from "date-fns"
 
 interface Transaction {
@@ -29,6 +30,8 @@ interface Transaction {
   source?: string
   recipient?: string | null
   status?: string
+  exchangeRate?: number | null
+  inrEquivalent?: number | null
 }
 
 const transactionTypes = ["All", "Income", "Expense", "Transfer", "Loan Payment", "International Transfer"]
@@ -48,15 +51,16 @@ const categories = [
   "Other",
 ]
 
-type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; description: string | null; date: string; source: string }
-type TransferHistoryRow = { id: string; amountSent: number; currencySent: string; recipientName: string; recipientCountry: string; transferDate: string; status: string }
+type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string }
+type TransferHistoryRow = { id: string; amountSent: number; currencySent: string; usdToInrRate: number | null; inrEquivalent: number | null; recipientName: string; recipientCountry: string; transferDate: string; status: string }
 type LoanHistoryRow = { id: string; loanName: string }
-type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; paymentDate: string }
-type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; paymentName: string; dueDate: string; recipient: string | null; status: string }
-type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; expenseName: string; expenseDate: string; notes: string | null }
+type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentDate: string }
+type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentName: string; dueDate: string; recipient: string | null; status: string }
+type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }
 
 export default function TransactionHistoryPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [filteredTransactions, setFilteredTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
@@ -130,26 +134,31 @@ export default function TransactionHistoryPage() {
         id: income.id, type: "Income", category: income.category || "Income",
         amount: Number(income.amount), currency: income.currency || "USD",
         description: income.description, date: income.date, source: income.source,
+        exchangeRate: income.exchangeRate, inrEquivalent: income.inrEquivalent,
       }))
       transferPage.forEach((transfer) => allTransactions.push({
         id: transfer.id, type: "International Transfer", category: "Transfer",
         amount: -Number(transfer.amountSent), currency: transfer.currencySent,
+        exchangeRate: transfer.usdToInrRate, inrEquivalent: transfer.inrEquivalent,
         description: `Transfer to ${transfer.recipientName} in ${transfer.recipientCountry}`,
         date: transfer.transferDate, recipient: transfer.recipientName, status: transfer.status,
       }))
       paymentGroups.flat().forEach((payment) => allTransactions.push({
         id: payment.id, type: "Loan Payment", category: "Loan Payment",
         amount: -Number(payment.amount), currency: payment.currency || "INR",
+        exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent,
         description: `Payment for ${payment.loanName || "Loan"}`, date: payment.paymentDate,
       }))
       scheduledPage.filter((payment) => payment.status === "paid").forEach((payment) => allTransactions.push({
         id: payment.id, type: "Expense", category: payment.category || "Other",
         amount: -Number(payment.amount), currency: payment.currency,
+        exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent,
         description: payment.paymentName, date: payment.dueDate, recipient: payment.recipient,
       }))
       expensePage.forEach((expense) => allTransactions.push({
         id: expense.id, type: "Expense", category: expense.category || "Other",
         amount: -Number(expense.amount), currency: expense.currency,
+        exchangeRate: expense.exchangeRate, inrEquivalent: expense.inrEquivalent,
         description: expense.notes || expense.expenseName, date: expense.expenseDate,
       }))
 
@@ -166,29 +175,10 @@ export default function TransactionHistoryPage() {
     if (!authLoading) void fetchTransactions()
   }, [authLoading, fetchTransactions])
 
-  // Aggregate each currency independently. No assumed exchange rate is applied
-  // to historical activity, so the displayed totals remain faithful to source records.
-  const totalIncomeByCurrency = filteredTransactions
-    .filter((transaction) => transaction.amount > 0)
-    .reduce<Record<string, number>>((totals, transaction) => {
-      const currency = (transaction.currency || "USD").toUpperCase()
-      totals[currency] = (totals[currency] ?? 0) + transaction.amount
-      return totals
-    }, {})
-
-  const totalExpensesByCurrency = filteredTransactions
-    .filter((transaction) => transaction.amount < 0)
-    .reduce<Record<string, number>>((totals, transaction) => {
-      const currency = (transaction.currency || "USD").toUpperCase()
-      totals[currency] = (totals[currency] ?? 0) + Math.abs(transaction.amount)
-      return totals
-    }, {})
-
-  const netByCurrency = filteredTransactions.reduce<Record<string, number>>((totals, transaction) => {
-    const currency = (transaction.currency || "USD").toUpperCase()
-    totals[currency] = (totals[currency] ?? 0) + transaction.amount
-    return totals
-  }, {})
+  // Convert every row with its own historical rate before calculating totals.
+  const incomeTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount > 0), displayCurrency)
+  const expenseTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount < 0), displayCurrency)
+  const netTotal = aggregateFinancialAmounts(filteredTransactions, displayCurrency)
 
   if (loading) {
     return (
@@ -224,32 +214,35 @@ export default function TransactionHistoryPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Income ({displayCurrency})</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatCurrencyTotals(totalIncomeByCurrency)}</div>
+            <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(incomeTotal.total, displayCurrency)}
+            <p className="text-xs text-muted-foreground">{incomeTotal.unavailableCount} record(s) without a saved rate</p></div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Expenses ({displayCurrency})</CardTitle>
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatCurrencyTotals(totalExpensesByCurrency)}</div>
+            <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(expenseTotal.total, displayCurrency)}
+            <p className="text-xs text-muted-foreground">{expenseTotal.unavailableCount} record(s) without a saved rate</p></div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Net ({displayCurrency})</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {formatCurrencyTotals(netByCurrency)}
+              {formatCurrencyAmount(netTotal.total, displayCurrency)}
+              <p className="text-xs text-muted-foreground">{netTotal.unavailableCount} record(s) without a saved rate</p>
             </div>
           </CardContent>
         </Card>
@@ -400,7 +393,7 @@ export default function TransactionHistoryPage() {
                   <TableHead>Type</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead>Amount</TableHead>
+                  <TableHead>Amount ({displayCurrency})</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -428,7 +421,7 @@ export default function TransactionHistoryPage() {
                     <TableCell>
                       <span className={`font-semibold ${transaction.amount > 0 ? "text-green-600" : "text-red-600"}`}>
                         {transaction.amount > 0 ? "+" : ""}
-                        {formatCurrencyAmount(transaction.amount, transaction.currency)}
+                        {formatFinancialAmount(transaction, displayCurrency)}
                       </span>
                     </TableCell>
                     <TableCell>
