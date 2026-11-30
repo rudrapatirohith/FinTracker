@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
 import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -74,6 +75,8 @@ export default function ScheduledPaymentsPage() {
   const { displayCurrency } = useDisplayCurrency()
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<ScheduledPayment | null>(null)
@@ -247,6 +250,9 @@ export default function ScheduledPaymentsPage() {
   const upcomingPayments = payments.filter((p) => p.status === "pending")
   const totalUpcoming = aggregateFinancialAmounts(upcomingPayments, displayCurrency)
   const overduePayments = payments.filter((p) => p.status === "pending" && new Date(p.dueDate) < new Date()).length
+  const pageCount = Math.max(1, Math.ceil(payments.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visiblePayments = payments.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   if (loading) {
     return (
@@ -554,7 +560,7 @@ export default function ScheduledPaymentsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payments.map((payment) => {
+                {visiblePayments.map((payment) => {
                   const isOverdue = new Date(payment.dueDate) < new Date() && payment.status === "pending"
                   const isDueSoon =
                     new Date(payment.dueDate) <= new Date(Date.now() + payment.reminderDays * 24 * 60 * 60 * 1000) &&
@@ -620,6 +626,13 @@ export default function ScheduledPaymentsPage() {
                 })}
               </TableBody>
             </Table>
+            <TablePagination
+              page={safePage}
+              pageSize={pageSize}
+              totalItems={payments.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
           )}
         </CardContent>
       </Card>
