@@ -2168,3 +2168,136 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 @media (prefers-reduced-motion: reduce) {
   .ft-snapshot-card, .ft-activity-row, .ft-action-link, .ft-action-icon { transition: none !important; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Customer-facing finish — one coherent financial-product visual language.
+   These are presentation-only refinements; data, navigation and workflows
+   remain unchanged.
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    --chart-1: 145 27% 34%;
+    --chart-2: 91 25% 52%;
+    --chart-3: 34 48% 62%;
+    --chart-4: 169 19% 47%;
+    --chart-5: 25 22% 48%;
+    --sidebar-ring: 145 27% 34%;
+  }
+  .dark {
+    --chart-1: 82 62% 62%;
+    --chart-2: 105 34% 52%;
+    --chart-3: 38 54% 67%;
+    --chart-4: 165 30% 58%;
+    --chart-5: 25 30% 62%;
+    --sidebar-ring: 82 72% 68%;
+  }
+}
+
+.ft-workspace-frame {
+  background:
+    radial-gradient(ellipse at 78% 0%, hsl(var(--primary) / .035), transparent 34%),
+    hsl(var(--background));
+}
+.ft-page-stage {
+  min-height: 100%;
+  background: transparent;
+}
+.ft-page-stage-inner {
+  width: 100%;
+  padding-bottom: clamp(28px, 4vw, 56px);
+}
+.ft-sidebar {
+  box-shadow: 12px 0 36px hsl(var(--ft-shadow) / .035);
+}
+.ft-sidebar-header {
+  box-shadow: 0 1px 0 hsl(var(--border) / .45);
+}
+.ft-nav-item[data-active="true"] {
+  position: relative;
+  font-weight: 650;
+}
+.ft-nav-item[data-active="true"] svg {
+  filter: drop-shadow(0 2px 5px hsl(var(--primary) / .16));
+}
+.ft-account-trigger:focus-visible,
+.ft-nav-item:focus-visible,
+.ft-shell-toggle:focus-visible,
+.ft-utility-bar button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+.ft-overview-hero,
+.ft-snapshot-card,
+.ft-activity-list,
+.ft-action-link,
+.ft-page-stage-inner [data-slot="card"] {
+  border-color: hsl(var(--border) / .82);
+}
+.ft-snapshot-card:focus-visible,
+.ft-action-link:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 4px;
+}
+.ft-page-stage-inner input,
+.ft-page-stage-inner textarea,
+.ft-page-stage-inner select,
+.ft-page-stage-inner [role="combobox"] {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+.ft-page-stage-inner input:focus-visible,
+.ft-page-stage-inner textarea:focus-visible,
+.ft-page-stage-inner select:focus-visible,
+.ft-page-stage-inner [role="combobox"]:focus-visible {
+  outline: none;
+  border-color: hsl(var(--ring) / .75);
+  box-shadow: 0 0 0 3px hsl(var(--ring) / .13);
+}
+.ft-page-stage-inner table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+.ft-page-stage-inner table tbody tr:hover td {
+  color: hsl(var(--foreground));
+}
+.ft-overview-hero {
+  position: relative;
+  isolation: isolate;
+}
+.ft-overview-hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, hsl(var(--primary) / .035) 52%, transparent 70%);
+}
+.ft-snapshot-card:hover {
+  border-color: hsl(var(--primary) / .3);
+  box-shadow: 0 16px 38px hsl(var(--ft-shadow) / .075);
+  transform: translateY(-3px);
+}
+.ft-action-link:hover {
+  border-color: hsl(var(--primary) / .28);
+  box-shadow: 0 10px 26px hsl(var(--ft-shadow) / .045);
+}
+.ft-activity-row:hover {
+  padding-inline: 12px;
+}
+.ft-utility-bar {
+  box-shadow: 0 8px 26px hsl(var(--ft-shadow) / .025);
+}
+@media (max-width: 767px) {
+  .ft-page-stage-inner { padding-bottom: 28px; }
+  .ft-sidebar { box-shadow: none; }
+  .ft-snapshot-card:hover,
+  .ft-action-link:hover { transform: none; }
+  .ft-activity-row:hover { padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-page-stage-inner input,
+  .ft-page-stage-inner textarea,
+  .ft-page-stage-inner select,
+  .ft-page-stage-inner [role="combobox"],
+  .ft-overview-hero::after { transition: none !important; }
+}
