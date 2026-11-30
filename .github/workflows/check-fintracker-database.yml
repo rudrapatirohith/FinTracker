@@ -1,0 +1,37 @@
+name: FinTracker Database Readiness
+
+on:
+  schedule:
+    # Daily at 12:00 UTC. This checks DB connectivity without polling Neon all day.
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fintracker-database-readiness
+  cancel-in-progress: false
+
+jobs:
+  database-check:
+    name: Check PostgreSQL readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check API and PostgreSQL readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://fintracker-core-api.onrender.com/api/v1/health/ready"
+
+          echo "Checking PostgreSQL readiness through FinTracker..."
+          curl --fail --silent --show-error --location \
+            --retry 3 \
+            --retry-delay 10 \
+            --retry-all-errors \
+            --max-time 120 \
+            "$URL"
+
+          echo
+          echo "Database readiness check passed."
