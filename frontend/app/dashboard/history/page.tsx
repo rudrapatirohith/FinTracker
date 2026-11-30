@@ -430,7 +430,9 @@ export default function TransactionHistoryPage() {
               <p className="mt-1 text-sm text-muted-foreground">Try adjusting your filters or search terms.</p>
             </div>
           ) : (
-            <Table>
+            <>
+              <div className="ft-mobile-table-hint" aria-hidden="true">Swipe horizontally to view all transaction details <span>→</span></div>
+              <Table className="ft-mobile-ledger-table ft-history-ledger-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -491,7 +493,8 @@ export default function TransactionHistoryPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+            </>
           )}
           {filteredTransactions.length > 0 && (
             <TablePagination
