@@ -547,7 +547,8 @@ export default function ScheduledPaymentsPage() {
               <p className="mt-1 text-sm text-muted-foreground">Get started by scheduling your first payment.</p>
             </div>
           ) : (
-            <Table>
+            <div className="space-y-3">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Payment</TableHead>
@@ -625,14 +626,15 @@ export default function ScheduledPaymentsPage() {
                   )
                 })}
               </TableBody>
-            </Table>
-            <TablePagination
-              page={safePage}
-              pageSize={pageSize}
-              totalItems={payments.length}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setPageSize}
-            />
+              </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={payments.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
           )}
         </CardContent>
       </Card>
