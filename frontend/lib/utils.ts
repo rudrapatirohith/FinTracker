@@ -142,6 +142,59 @@ export function formatFinancialAmount(
     : formatCurrencyAmount(converted, targetCurrency)
 }
 
+/**
+ * Retrieves the USD-to-INR reference rate applicable to a historical calendar date.
+ *
+ * Frankfurter v2 may return the latest available observation on or before the
+ * requested date when no rate was published that day (for example, weekends).
+ * The returned date is kept so the UI can disclose the observation actually used.
+ */
+export interface HistoricalExchangeRate {
+  requestedDate: string
+  rateDate: string
+  rate: number
+}
+
+const historicalExchangeRateRequests = new Map<string, Promise<HistoricalExchangeRate>>()
+
+export function getHistoricalExchangeRate(date: string): Promise<HistoricalExchangeRate> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    return Promise.reject(new Error("A valid payment date is required to look up its historical exchange rate."))
+  }
+
+  const cachedRequest = historicalExchangeRateRequests.get(date)
+  if (cachedRequest) return cachedRequest
+
+  const request = (async () => {
+    const response = await fetch(
+      `https://api.frankfurter.dev/v2/rate/USD/INR?date=${encodeURIComponent(date)}`,
+      { cache: "force-cache" },
+    )
+    if (!response.ok) {
+      throw new Error(`Frankfurter could not provide a historical USD/INR rate for ${date} (HTTP ${response.status}).`)
+    }
+
+    const data = await response.json() as { date?: string; rate?: number; base?: string; quote?: string }
+    const rate = Number(data.rate)
+    if (
+      data.base?.toUpperCase() !== "USD" ||
+      data.quote?.toUpperCase() !== "INR" ||
+      !Number.isFinite(rate) ||
+      !isValidExchangeRate(rate) ||
+      typeof data.date !== "string" ||
+      data.date > date
+    ) {
+      throw new Error(`Frankfurter returned an invalid historical USD/INR rate for ${date}.`)
+    }
+
+    return { requestedDate: date, rateDate: data.date, rate }
+  })()
+
+  historicalExchangeRateRequests.set(date, request)
+  void request.catch(() => historicalExchangeRateRequests.delete(date))
+  return request
+}
+
 export function formatDate(date: string | Date): string {
   return format(new Date(date), "MMM d, yyyy")
 }
