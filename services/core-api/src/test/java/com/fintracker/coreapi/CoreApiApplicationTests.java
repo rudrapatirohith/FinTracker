@@ -32,4 +32,13 @@ class CoreApiApplicationTests {
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.service").value("fintracker-core-api"));
     }
+
+    @Test
+    void livenessEndpointShouldBePublicAndReturnUpWithoutDatabaseCheck() throws Exception {
+        mockMvc.perform(get("/api/v1/health/live"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("fintracker-core-api"));
+    }
 }
