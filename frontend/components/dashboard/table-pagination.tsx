@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -23,6 +24,14 @@ export function TablePagination({
   onPageChange,
   onPageSizeChange,
 }: TablePaginationProps) {
+  // Keep the preferred page size consistent across financial tables and routes.
+  useEffect(() => {
+    const savedPageSize = Number(window.localStorage.getItem("fintracker-table-page-size"))
+    if ([10, 25, 50, 100].includes(savedPageSize) && savedPageSize !== pageSize) {
+      onPageSizeChange(savedPageSize)
+    }
+  }, [onPageSizeChange, pageSize])
+
   const pageCount = Math.max(1, Math.ceil(totalItems / pageSize))
   const safePage = Math.min(page, pageCount)
   const firstItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1
@@ -39,7 +48,9 @@ export function TablePagination({
           <Select
             value={String(pageSize)}
             onValueChange={(value) => {
-              onPageSizeChange(Number(value))
+              const nextPageSize = Number(value)
+              window.localStorage.setItem("fintracker-table-page-size", String(nextPageSize))
+              onPageSizeChange(nextPageSize)
               onPageChange(1)
             }}
           >
