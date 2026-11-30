@@ -266,6 +266,11 @@ export default function LoanTracker() {
         setFormError(`Principal payment cannot exceed the remaining loan balance of ${loan.currency} ${loan.currentBalance.toLocaleString()}.`)
         return
       }
+      const paymentRate = currentExchangeRate
+      if (!isValidExchangeRate(paymentRate)) {
+        setFormError("A valid USD/INR reference rate is required to save this payment's historical conversion.")
+        return
+      }
       const payload = {
         amount: totalAmount,
         principalAmount,
@@ -274,8 +279,8 @@ export default function LoanTracker() {
         paymentMethod: null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: currentExchangeRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, currentExchangeRate),
+        exchangeRate: paymentRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, paymentRate),
       }
       await apiRequest<Payment>(`${API.loans}/${loan.id}/payments`, accessToken, {
         method: "POST", body: JSON.stringify(payload),
@@ -321,6 +326,11 @@ export default function LoanTracker() {
         setFormError(`Principal payment cannot exceed the available balance of ${loan.currency} ${availablePrincipal.toLocaleString()}.`)
         return
       }
+      const paymentRate = editingPayment.exchangeRate ?? currentExchangeRate
+      if (!isValidExchangeRate(paymentRate)) {
+        setFormError("A valid USD/INR reference rate is required to save this payment's historical conversion.")
+        return
+      }
       const payload = {
         amount: totalAmount,
         principalAmount,
@@ -329,8 +339,8 @@ export default function LoanTracker() {
         paymentMethod: editingPayment.paymentMethod ?? null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: editingPayment.exchangeRate ?? currentExchangeRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, editingPayment.exchangeRate ?? currentExchangeRate),
+        exchangeRate: paymentRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, paymentRate),
       }
       await apiRequest<Payment>(
         `${API.loans}/${loan.id}/payments/${editingPayment.id}`,
@@ -552,6 +562,7 @@ export default function LoanTracker() {
                     </SelectContent>
                   </Select>
                 </div>
+                <p className="text-xs text-muted-foreground">Payment conversion rate captured now: {isValidExchangeRate(currentExchangeRate) ? `$1 = ₹${currentExchangeRate.toFixed(4)}` : "Unavailable — refresh the page or try again before recording a payment."}</p>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">

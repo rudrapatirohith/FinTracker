@@ -92,7 +92,7 @@ export default function IncomeManagement() {
       setCurrentExchangeRate(rate)
       setFormData((prev) => ({ ...prev, exchange_rate: rate.toString() }))
     } catch (error) {
-      console.error("Failed to fetch exchange rate:", error)
+      setError(error instanceof Error ? error.message : "Unable to load a current USD/INR reference rate. Enter one manually.")
     } finally {
       setFetchingRate(false)
     }

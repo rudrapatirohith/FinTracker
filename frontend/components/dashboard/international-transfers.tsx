@@ -127,7 +127,7 @@ export default function InternationalTransfers() {
         usdToInrRate: rate.toString(),
       }))
     } catch (error) {
-      console.error("Failed to fetch exchange rate:", error)
+      setError(error instanceof Error ? error.message : "Unable to load a current USD/INR reference rate. Enter one manually.")
     } finally {
       setFetchingRate(false)
     }
