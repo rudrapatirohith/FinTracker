@@ -401,7 +401,8 @@ export default function ExpenseTrackerPage() {
               </p>
             </div>
           ) : (
-            <Table>
+            <div className="space-y-3">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -435,14 +436,15 @@ export default function ExpenseTrackerPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
-            <TablePagination
-              page={safePage}
-              pageSize={pageSize}
-              totalItems={expenses.length}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setPageSize}
-            />
+              </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={expenses.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
           )}
         </CardContent>
       </Card>
