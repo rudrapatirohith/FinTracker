@@ -27,7 +27,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrency, formatDate, toUSD, formatUSDDisplay } from "@/lib/utils"
+import { formatCurrencyAmount, formatCurrencyTotals, formatDate } from "@/lib/utils"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -215,7 +215,11 @@ export default function ScheduledPaymentsPage() {
   }
 
   const upcomingPayments = payments.filter((p) => p.status === "pending")
-  const totalUpcoming = upcomingPayments.reduce((sum, payment) => sum + payment.amount, 0)
+  const totalUpcomingByCurrency = upcomingPayments.reduce<Record<string, number>>((totals, payment) => {
+    const currency = (payment.currency || "USD").toUpperCase()
+    totals[currency] = (totals[currency] ?? 0) + payment.amount
+    return totals
+  }, {})
   const overduePayments = payments.filter((p) => p.status === "pending" && new Date(p.dueDate) < new Date()).length
 
   if (loading) {
@@ -252,11 +256,11 @@ export default function ScheduledPaymentsPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming Total</CardTitle>
+            <CardTitle className="text-sm font-medium">Upcoming Total by Currency</CardTitle>
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatUSDDisplay(toUSD(totalUpcoming, "USD"))}</div>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyTotals(totalUpcomingByCurrency)}</div>
           </CardContent>
         </Card>
 
@@ -532,7 +536,7 @@ export default function ScheduledPaymentsPage() {
                       </TableCell>
                       <TableCell>{payment.recipient || "—"}</TableCell>
                       <TableCell className="font-semibold">
-                        {formatUSDDisplay(toUSD(payment.amount, payment.currency))}
+                        {formatCurrencyAmount(payment.amount, payment.currency)}
                       </TableCell>
                       <TableCell>
                         <div>

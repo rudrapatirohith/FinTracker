@@ -298,7 +298,7 @@ export default function ExpenseTrackerPage() {
                 </div>
               </div>
 
-              {/* Exchange Rate (if INR) */}
+              {/* USD reference rate is only needed to calculate the INR equivalent for USD entries. */}
               {newExpense.currency === "USD" && (
                 <div className="space-y-2">
                   <Label>USD to INR reference rate</Label>
