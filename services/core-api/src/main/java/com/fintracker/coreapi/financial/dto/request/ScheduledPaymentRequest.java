@@ -19,6 +19,8 @@ public record ScheduledPaymentRequest(
         BigDecimal amount,
 
         @Pattern(regexp = "[A-Za-z]{3}") String currency,
+        @DecimalMin("0.000001") @Digits(integer = 4, fraction = 6) BigDecimal exchangeRate,
+        @DecimalMin("0.00") @Digits(integer = 13, fraction = 2) BigDecimal inrEquivalent,
         @Size(max = 100) String category,
         @Size(max = 255) String recipient,
         @NotNull LocalDate dueDate,

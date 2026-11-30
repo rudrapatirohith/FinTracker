@@ -20,7 +20,8 @@ public record LoanView(
         String lender,
         String loanType,
         String status,
-        String currency) {
+        String currency,
+        BigDecimal exchangeRate) {
     /**
      * Maps the persisted entity to the public response contract, explicitly selecting fields and excluding internal owner metadata.
      */
@@ -38,6 +39,7 @@ public record LoanView(
                 e.getLender(),
                 e.getLoanType(),
                 e.getStatus(),
-                e.getCurrency());
+                e.getCurrency(),
+                e.getExchangeRate());
     }
 }

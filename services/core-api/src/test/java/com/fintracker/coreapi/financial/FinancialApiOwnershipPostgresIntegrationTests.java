@@ -23,6 +23,7 @@ import com.fintracker.coreapi.financial.service.TransactionService;
 import com.fintracker.coreapi.financial.service.TransferApiService;
 import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -77,6 +78,9 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     AppUserRepository users;
 
     @Autowired
+    Validator validator;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -111,6 +115,35 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     @AfterEach
     void clearAuth() {
         SecurityContextHolder.clearContext();
+    }
+
+    /**
+     * Confirms that the API accepts the raw precision of a calculated conversion,
+     * derives the USD-to-INR equivalent server-side, and rounds it for persistence.
+     */
+    @Test
+    void transferServiceRoundsCalculatedInrEquivalentBeforePersistence() {
+        TransferRequest rounded = new TransferRequest(
+                "Recipient", "India", new BigDecimal("1.23"), "USD",
+                new BigDecimal("102.40"), "INR", new BigDecimal("83.250000"),
+                BigDecimal.ZERO, "bank", "family support", "pending",
+                LocalDate.of(2026, 1, 10), null, "REF-ROUND",
+                new BigDecimal("83.250000"), new BigDecimal("102.40"));
+
+        TransferRequest unrounded = new TransferRequest(
+                "Recipient", "India", new BigDecimal("1.23"), "USD",
+                new BigDecimal("102.40"), "INR", new BigDecimal("83.250000"),
+                BigDecimal.ZERO, "bank", "family support", "pending",
+                LocalDate.of(2026, 1, 10), null, "REF-UNROUNDED",
+                new BigDecimal("83.250000"), new BigDecimal("102.3975"));
+
+        assertThat(validator.validate(rounded)).isEmpty();
+        assertThat(validator.validate(unrounded)).isEmpty();
+
+        AppUser owner = user("transfer.precision@example.com");
+        authenticate(owner);
+        TransferView created = transfers.create(unrounded);
+        assertThat(created.inrEquivalent()).isEqualByComparingTo("102.40");
     }
 
     /**
@@ -167,7 +200,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                         "Bank",
                         "personal",
                         "active",
-                        "INR"));
+                        "INR",
+                        new BigDecimal("83.25")));
         assertThat(updated.loanName()).isEqualTo("Updated personal loan");
 
         authenticate(other);
@@ -197,7 +231,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Bank",
                 "personal",
                 "active",
-                "INR");
+                "INR",
+                new BigDecimal("83.25"));
 
         assertThatThrownBy(() -> loans.update(loan.id(), inconsistentUpdate))
                 .isInstanceOf(ResponseStatusException.class)
@@ -388,6 +423,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Electric bill",
                 new BigDecimal("75.00"),
                 "USD",
+                new BigDecimal("83.25"),
+                new BigDecimal("75.00"),
                 "utilities",
                 "Power Co",
                 LocalDate.of(2026, 12, 1),
@@ -418,6 +455,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                         "Electric bill",
                         new BigDecimal("80.00"),
                         "USD",
+                        new BigDecimal("83.25"),
+                        new BigDecimal("80.00"),
                         "utilities",
                         "Power Co",
                         LocalDate.of(2026, 12, 2),
@@ -621,7 +660,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Bank",
                 "personal",
                 "active",
-                "INR");
+                "INR",
+                new BigDecimal("83.25"));
     }
     /**
      * Builds a representative payment request for the nested loan-payment endpoint.

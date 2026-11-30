@@ -137,6 +137,7 @@ public class LoanApiService {
                 r.lender(),
                 r.loanType(),
                 r.status(),
-                r.currency().toUpperCase(Locale.ROOT));
+                r.currency().toUpperCase(Locale.ROOT),
+                r.exchangeRate());
     }
 }

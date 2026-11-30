@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -34,7 +34,9 @@ import {
   IndianRupee,
   Info,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 
 interface Transfer {
   id: string
@@ -88,11 +90,14 @@ const transferPurposes = [
 
 export default function InternationalTransfers() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null)
-  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(0)
   const [fetchingRate, setFetchingRate] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
@@ -114,12 +119,7 @@ export default function InternationalTransfers() {
     usdToInrRate: "",
   })
 
-  useEffect(() => {
-    fetchTransfers()
-    fetchCurrentExchangeRate()
-  }, [])
-
-  const fetchCurrentExchangeRate = async () => {
+  const fetchCurrentExchangeRate = useCallback(async () => {
     setFetchingRate(true)
     try {
       const rate = await getCurrentExchangeRate()
@@ -130,13 +130,13 @@ export default function InternationalTransfers() {
         usdToInrRate: rate.toString(),
       }))
     } catch (error) {
-      console.error("Failed to fetch exchange rate:", error)
+      setError(error instanceof Error ? error.message : "Unable to load a current USD/INR reference rate. Enter one manually.")
     } finally {
       setFetchingRate(false)
     }
-  }
+  }, [])
 
-  const fetchTransfers = async () => {
+  const fetchTransfers = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view transfers.")
       setLoading(false)
@@ -152,7 +152,12 @@ export default function InternationalTransfers() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchTransfers()
+    void fetchCurrentExchangeRate()
+  }, [fetchTransfers, fetchCurrentExchangeRate])
 
   const calculateReceived = (sent: string, rate: string) => {
     const sentAmount = Number.parseFloat(sent)
@@ -177,16 +182,25 @@ export default function InternationalTransfers() {
         setError("Please enter a valid exchange rate")
         return
       }
-      let usdToInrRate: number | null = null
-      let inrEquivalent: number | null = null
-      if (formData.currencySent === "USD") {
-        const rate = Number.parseFloat(formData.usdToInrRate)
-        if (!isValidExchangeRate(rate)) {
-          setError("Please enter a valid USD to INR rate")
-          return
-        }
-        usdToInrRate = rate
-        inrEquivalent = calculateINREquivalent(Number.parseFloat(formData.amountSent), rate)
+      const usdToInrRate = Number.parseFloat(formData.usdToInrRate)
+      if (!isValidExchangeRate(usdToInrRate)) {
+        setError("Please enter a valid USD/INR reference rate")
+        return
+      }
+      const sentAmount = Number.parseFloat(formData.amountSent)
+      const receivedAmount = Number.parseFloat(formData.amountReceived)
+      const inrEquivalent = formData.currencySent === "USD"
+        ? calculateINREquivalent(sentAmount, usdToInrRate)
+        : formData.currencySent === "INR"
+          ? sentAmount
+          : formData.currencyReceived === "INR"
+            ? calculateINREquivalent(sentAmount, exchangeRate)
+            : formData.currencyReceived === "USD"
+              ? calculateINREquivalent(receivedAmount, usdToInrRate)
+              : null
+      if (inrEquivalent != null && (!Number.isFinite(inrEquivalent) || inrEquivalent < 0 || inrEquivalent > 9_999_999_999_999.99)) {
+        setError("The INR equivalent exceeds the supported amount. Please reduce the transfer amount.")
+        return
       }
       const transferData = {
         recipientName: formData.recipientName,
@@ -285,22 +299,31 @@ export default function InternationalTransfers() {
     setError("")
   }
 
-  // Calculate totals using INR equivalents
-  const totalSentINR = transfers.reduce((sum, transfer) => {
-    return sum + (transfer.inrEquivalent || 0)
-  }, 0)
-
-  const totalFeesINR = transfers.reduce((sum, transfer) => {
-    if (transfer.currencySent === "USD" && transfer.usdToInrRate) {
-      return sum + calculateINREquivalent(transfer.transferFee, transfer.usdToInrRate)
-    }
-    return sum + transfer.transferFee
-  }, 0)
-
+  // Each transfer uses its own saved USD/INR rate; cross-currency pairs without
+  // an INR anchor remain in their original currency instead of being guessed.
+  const totalSent = aggregateFinancialAmounts(transfers.map((transfer) => ({
+    amount: transfer.amountSent,
+    currency: transfer.currencySent,
+    exchangeRate: transfer.usdToInrRate,
+    inrEquivalent: transfer.inrEquivalent,
+  })), displayCurrency)
+  const totalFees = aggregateFinancialAmounts(transfers.map((transfer) => ({
+    amount: transfer.transferFee,
+    currency: transfer.currencySent,
+    exchangeRate: transfer.usdToInrRate,
+  })), displayCurrency)
   const pendingTransfers = transfers.filter((t) => t.status === "pending").length
-  const totalToIndia = transfers
+  const pageCount = Math.max(1, Math.ceil(transfers.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleTransfers = transfers.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const totalToIndia = aggregateFinancialAmounts(transfers
     .filter((t) => t.recipientCountry === "India")
-    .reduce((sum, t) => sum + t.amountReceived, 0)
+    .map((transfer) => ({
+      amount: transfer.amountReceived,
+      currency: transfer.currencyReceived,
+      exchangeRate: transfer.usdToInrRate,
+      inrEquivalent: transfer.currencyReceived === "INR" ? transfer.amountReceived : null,
+    })), displayCurrency)
 
   if (loading) {
     return (
@@ -341,7 +364,7 @@ export default function InternationalTransfers() {
         <Info className="h-4 w-4" />
         <AlertDescription>
           <strong>Exchange Rate Policy:</strong> Enter the actual exchange rate used for each transfer to maintain
-          historical accuracy. Current live USD to INR rate: ₹{currentExchangeRate} per $1.
+          historical accuracy. Current reference USD/INR rate: ₹{currentExchangeRate} per $1. New transfers save this rate for later display conversion.
         </AlertDescription>
       </Alert>
 
@@ -349,12 +372,12 @@ export default function InternationalTransfers() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Sent (INR)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Sent ({displayCurrency})</CardTitle>
             <IndianRupee className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatINR(totalSentINR)}</div>
-            <div className="text-sm text-muted-foreground">All transfers in INR equivalent</div>
+            <div className="text-2xl font-bold text-blue-600">{formatCurrencyAmount(totalSent.total, displayCurrency)}</div>
+            <div className="text-sm text-muted-foreground">{totalSent.unavailableCount > 0 ? `${totalSent.unavailableCount} transfer(s) lack a convertible INR/USD rate` : "Converted with each transfer’s saved rate"}</div>
           </CardContent>
         </Card>
 
@@ -365,7 +388,7 @@ export default function InternationalTransfers() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              ₹{totalToIndia.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              {formatCurrencyAmount(totalToIndia.total, displayCurrency)}
             </div>
             <div className="text-sm text-muted-foreground">Indian Rupees received</div>
           </CardContent>
@@ -373,12 +396,12 @@ export default function InternationalTransfers() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Transfer Fees (INR)</CardTitle>
+            <CardTitle className="text-sm font-medium">Transfer Fees ({displayCurrency})</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatINR(totalFeesINR)}</div>
-            <div className="text-sm text-muted-foreground">Total fees paid</div>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalFees.total, displayCurrency)}</div>
+            <div className="text-sm text-muted-foreground">{totalFees.unavailableCount > 0 ? `${totalFees.unavailableCount} fee(s) lack a saved rate` : "Total fees paid"}</div>
           </CardContent>
         </Card>
 
@@ -424,6 +447,12 @@ export default function InternationalTransfers() {
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {error && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="recipientName">Recipient Name *</Label>
@@ -476,6 +505,8 @@ export default function InternationalTransfers() {
                           id="amountSent"
                           type="number"
                           step="0.01"
+                          min="0.01"
+                          max="9999999999.99"
                           placeholder="0.00"
                           className="pl-10"
                           value={formData.amountSent}
@@ -492,7 +523,7 @@ export default function InternationalTransfers() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="exchangeRate">Exchange Rate (USD to {formData.currencyReceived}) *</Label>
+                      <Label htmlFor="exchangeRate">Exchange Rate ({formData.currencySent} to {formData.currencyReceived}) *</Label>
                       <div className="flex gap-2">
                         <Input
                           id="exchangeRate"
@@ -517,19 +548,21 @@ export default function InternationalTransfers() {
                           disabled={fetchingRate}
                         >
                           <RefreshCw className={`mr-2 h-4 w-4 ${fetchingRate ? "animate-spin" : ""}`} />
-                          Live
+                          Refresh rate
                         </Button>
                       </div>
                     </div>
                   </div>
 
-                  {formData.currencySent === "USD" && (
+                  {true && (
                     <div className="space-y-2">
-                      <Label htmlFor="usdToInrRate">USD to INR Rate (for tracking) *</Label>
+                      <Label htmlFor="usdToInrRate">USD/INR reference rate saved with this transfer *</Label>
                       <Input
                         id="usdToInrRate"
                         type="number"
                         step="0.000001"
+                        min="0.000001"
+                        max="199.999999"
                         placeholder="83.25"
                         value={formData.usdToInrRate}
                         onChange={(e) => setFormData({ ...formData, usdToInrRate: e.target.value })}
@@ -712,7 +745,7 @@ export default function InternationalTransfers() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {transfers.map((transfer) => {
+                  {visibleTransfers.map((transfer) => {
                     const country = countries.find((c) => c.name === transfer.recipientCountry)
                     return (
                       <TableRow key={transfer.id}>
@@ -725,7 +758,7 @@ export default function InternationalTransfers() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-red-600 font-semibold">{formatUSD(transfer.amountSent)}</TableCell>
+                        <TableCell className="text-red-600 font-semibold">{formatFinancialAmount({ amount: transfer.amountSent, currency: transfer.currencySent, exchangeRate: transfer.usdToInrRate, inrEquivalent: transfer.inrEquivalent }, displayCurrency)}</TableCell>
                         <TableCell className="text-green-600 font-semibold">
                           {transfer.currencyReceived === "INR"
                             ? `₹${transfer.amountReceived.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
@@ -737,7 +770,7 @@ export default function InternationalTransfers() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-blue-600 font-semibold">
-                          {transfer.inrEquivalent ? formatINR(transfer.inrEquivalent) : "—"}
+                          {transfer.inrEquivalent != null ? formatINR(transfer.inrEquivalent) : "—"}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -768,6 +801,13 @@ export default function InternationalTransfers() {
                   })}
                 </TableBody>
               </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={transfers.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           )}
         </CardContent>

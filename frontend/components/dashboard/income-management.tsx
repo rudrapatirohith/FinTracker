@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -35,7 +35,9 @@ import {
   Info,
   RefreshCw,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, toUSD, formatUSDDisplay } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 
 interface Income {
   id: string
@@ -62,13 +64,16 @@ const frequencies = [
 
 export default function IncomeManagement() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
   const [incomes, setIncomes] = useState<Income[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingIncome, setEditingIncome] = useState<Income | null>(null)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(0)
   const [fetchingRate, setFetchingRate] = useState(false)
 
   const [formData, setFormData] = useState({
@@ -83,25 +88,20 @@ export default function IncomeManagement() {
     exchange_rate: "",
   })
 
-  useEffect(() => {
-    fetchIncomes()
-    fetchCurrentExchangeRate()
-  }, [])
-
-  const fetchCurrentExchangeRate = async () => {
+  const fetchCurrentExchangeRate = useCallback(async () => {
     setFetchingRate(true)
     try {
       const rate = await getCurrentExchangeRate()
       setCurrentExchangeRate(rate)
       setFormData((prev) => ({ ...prev, exchange_rate: rate.toString() }))
     } catch (error) {
-      console.error("Failed to fetch exchange rate:", error)
+      setError(error instanceof Error ? error.message : "Unable to load a current USD/INR reference rate. Enter one manually.")
     } finally {
       setFetchingRate(false)
     }
-  }
+  }, [])
 
-  const fetchIncomes = async () => {
+  const fetchIncomes = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view income.")
       setLoading(false)
@@ -118,7 +118,16 @@ export default function IncomeManagement() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchIncomes()
+    void fetchCurrentExchangeRate()
+  }, [fetchIncomes, fetchCurrentExchangeRate])
+
+  const pageCount = Math.max(1, Math.ceil(incomes.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleIncomes = incomes.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -132,20 +141,13 @@ export default function IncomeManagement() {
 
     try {
       const amount = Number.parseFloat(formData.amount)
-      let exchangeRate: number | null = null
-      let inrEquivalent: number | null = null
-
-      if (formData.currency === "USD") {
-        const rate = Number.parseFloat(formData.exchange_rate)
-        if (!isValidExchangeRate(rate)) {
-          setError("Please enter a valid exchange rate between 1 and 200")
-          return
-        }
-        exchangeRate = rate
-        inrEquivalent = calculateINREquivalent(amount, rate)
-      } else {
-        inrEquivalent = amount
+      const rate = Number.parseFloat(formData.exchange_rate)
+      if (!isValidExchangeRate(rate)) {
+        setError("Please enter a valid USD/INR reference rate between 1 and 200")
+        return
       }
+      const exchangeRate = rate
+      const inrEquivalent = formData.currency === "INR" ? amount : calculateINREquivalent(amount, rate)
 
       const incomeData = {
         source: formData.source,
@@ -233,11 +235,12 @@ export default function IncomeManagement() {
     setError("")
   }
 
-  // Calculate totals in INR using stored INR equivalents
-  const totalIncomeINR = incomes.reduce((sum, income) => sum + (income.inrEquivalent || 0), 0)
-  const monthlyRecurringINR = incomes
-    .filter((income) => income.recurring && income.recurringFrequency === "monthly")
-    .reduce((sum, income) => sum + (income.inrEquivalent || 0), 0)
+  // Convert each source record with its own saved historical rate before summing.
+  const totalIncome = aggregateFinancialAmounts(incomes, displayCurrency)
+  const monthlyRecurringIncome = aggregateFinancialAmounts(
+    incomes.filter((income) => income.recurring && income.recurringFrequency === "monthly"),
+    displayCurrency,
+  )
 
   if (loading) {
     return (
@@ -277,7 +280,7 @@ export default function IncomeManagement() {
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          <strong>Exchange Rate Policy:</strong> For USD income, enter the exchange rate at time of earning for historical accuracy. All totals are displayed in USD. Current live rate: ₹{currentExchangeRate} per $1.
+          <strong>Historical conversion:</strong> Every new income record saves its USD/INR reference rate, including INR entries. Switching display currency uses that record&apos;s saved rate, never today&apos;s rate. {currentExchangeRate > 0 ? `Current reference: ₹${currentExchangeRate} per $1.` : "Current reference rate unavailable; enter a verified rate before saving."}
         </AlertDescription>
       </Alert>
 
@@ -285,23 +288,23 @@ export default function IncomeManagement() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income (USD)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Income ({displayCurrency})</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatUSDDisplay(toUSD(totalIncomeINR, "INR"))}</div>
-            <div className="text-sm text-muted-foreground">All income converted to USD</div>
+            <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(totalIncome.total, displayCurrency)}</div>
+            <div className="text-sm text-muted-foreground">{totalIncome.unavailableCount > 0 ? `${totalIncome.unavailableCount} older record(s) have no saved rate` : "Converted using each record’s saved rate"}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Recurring (USD)</CardTitle>
+            <CardTitle className="text-sm font-medium">Monthly Recurring ({displayCurrency})</CardTitle>
             <Repeat className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatUSDDisplay(toUSD(monthlyRecurringINR, "INR"))}</div>
-            <div className="text-sm text-muted-foreground">Monthly recurring income</div>
+            <div className="text-2xl font-bold text-blue-600">{formatCurrencyAmount(monthlyRecurringIncome.total, displayCurrency)}</div>
+            <div className="text-sm text-muted-foreground">{monthlyRecurringIncome.unavailableCount > 0 ? `${monthlyRecurringIncome.unavailableCount} record(s) need a saved rate` : "Monthly recurring income"}</div>
           </CardContent>
         </Card>
 
@@ -386,10 +389,10 @@ export default function IncomeManagement() {
                     </div>
                   </div>
 
-                  {formData.currency === "USD" && (
+                  {true && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="exchange_rate">USD to INR Exchange Rate *</Label>
+                        <Label htmlFor="exchange_rate">USD/INR reference rate *</Label>
                         <Button
                           type="button"
                           variant="outline"
@@ -398,7 +401,7 @@ export default function IncomeManagement() {
                           disabled={fetchingRate}
                         >
                           <RefreshCw className={`mr-2 h-4 w-4 ${fetchingRate ? "animate-spin" : ""}`} />
-                          Get Live Rate
+                          Refresh rate
                         </Button>
                       </div>
                       <Input
@@ -428,7 +431,7 @@ export default function IncomeManagement() {
                               </span>
                             </div>
                             <div className="text-xs mt-1">
-                              Rate: ₹{formData.exchange_rate} per $1 (Live: ₹{currentExchangeRate})
+                              Saved with this record: $1 = ₹{formData.exchange_rate}
                             </div>
                           </div>
                         )}
@@ -534,8 +537,8 @@ export default function IncomeManagement() {
                   <TableRow>
                     <TableHead>Source</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Amount ({displayCurrency})</TableHead>
                     <TableHead>Original Amount</TableHead>
-                    <TableHead>INR Equivalent</TableHead>
                     <TableHead>Exchange Rate</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Type</TableHead>
@@ -543,18 +546,18 @@ export default function IncomeManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {incomes.map((income) => (
+                  {visibleIncomes.map((income) => (
                     <TableRow key={income.id}>
                       <TableCell className="font-medium">{income.source}</TableCell>
                       <TableCell>{income.category && <Badge variant="secondary">{income.category}</Badge>}</TableCell>
                       <TableCell className="font-semibold">
-                        {income.currency === "USD" ? formatUSD(income.amount) : formatINR(income.amount)}
+                        {formatFinancialAmount(income, displayCurrency)}
                       </TableCell>
                       <TableCell className="text-green-600 font-semibold">
-                        {formatINR(income.inrEquivalent || 0)}
+                        {formatCurrencyAmount(income.amount, income.currency)}
                       </TableCell>
                       <TableCell>
-                        {income.currency === "USD" && income.exchangeRate ? (
+                        {income.exchangeRate ? (
                           <Badge variant="outline">₹{income.exchangeRate}</Badge>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -585,6 +588,13 @@ export default function IncomeManagement() {
                   ))}
                 </TableBody>
               </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={incomes.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           )}
         </CardContent>

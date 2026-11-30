@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, AUTH_API, apiRequest, fetchWithCsrf } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -12,9 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { User, Bell, Shield, Palette } from "lucide-react"
+import { User, Shield } from "lucide-react"
 
 
 interface Profile {
@@ -62,16 +61,9 @@ export default function SettingsPage() {
     full_name: "",
     currency_preference: "USD",
     timezone: "UTC",
-    email_notifications: true,
-    push_notifications: false,
-    dark_mode: false,
   })
 
-  useEffect(() => {
-    fetchUserData()
-  }, [])
-
-  const fetchUserData = async () => {
+  const fetchUserData = useCallback(async () => {
     if (!accessToken) {
       setLoading(false)
       return
@@ -91,7 +83,11 @@ export default function SettingsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchUserData()
+  }, [fetchUserData])
 
   const handleSave = async () => {
     if (!accessToken || !profile) return
@@ -302,65 +298,6 @@ export default function SettingsPage() {
               <Button variant="outline" disabled>
                 Coming Soon
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Notification Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bell className="h-5 w-5" />
-              Notifications
-            </CardTitle>
-            <CardDescription>Configure how you receive notifications</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-medium">Email Notifications</h4>
-                <p className="text-sm text-muted-foreground">Receive updates via email</p>
-              </div>
-              <Switch
-                checked={formData.email_notifications}
-                onCheckedChange={(checked) => setFormData({ ...formData, email_notifications: checked })}
-              />
-            </div>
-
-            <Separator />
-
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-medium">Push Notifications</h4>
-                <p className="text-sm text-muted-foreground">Receive push notifications</p>
-              </div>
-              <Switch
-                checked={formData.push_notifications}
-                onCheckedChange={(checked) => setFormData({ ...formData, push_notifications: checked })}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Appearance Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Palette className="h-5 w-5" />
-              Appearance
-            </CardTitle>
-            <CardDescription>Customize the look and feel</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-medium">Dark Mode</h4>
-                <p className="text-sm text-muted-foreground">Toggle dark mode theme</p>
-              </div>
-              <Switch
-                checked={formData.dark_mode}
-                onCheckedChange={(checked) => setFormData({ ...formData, dark_mode: checked })}
-              />
             </div>
           </CardContent>
         </Card>

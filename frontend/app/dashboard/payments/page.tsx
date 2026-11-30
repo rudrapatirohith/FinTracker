@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic"
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrency, formatDate, toUSD, formatUSDDisplay } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -43,6 +45,8 @@ interface ScheduledPayment {
   recurring: boolean
   autoPay: boolean
   status: string
+  exchangeRate: number | null
+  inrEquivalent: number | null
   reminderDays: number
   notes: string | null
 }
@@ -68,16 +72,22 @@ const frequencies = [
 
 export default function ScheduledPaymentsPage() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
+  const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<ScheduledPayment | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date>()
+  const [formError, setFormError] = useState("")
 
   const [formData, setFormData] = useState({
     paymentName: "",
     amount: "",
     currency: "USD",
+    exchangeRate: "",
     category: "",
     recipient: "",
     dueDate: new Date().toISOString().split("T")[0],
@@ -88,11 +98,7 @@ export default function ScheduledPaymentsPage() {
     notes: "",
   })
 
-  useEffect(() => {
-    fetchPayments()
-  }, [])
-
-  const fetchPayments = async () => {
+  const fetchPayments = useCallback(async () => {
     if (!accessToken) { setLoading(false); return }
     try {
       const page = await apiGetAllPages<ScheduledPayment>(
@@ -102,16 +108,37 @@ export default function ScheduledPaymentsPage() {
     } catch (error) {
       console.error("Error fetching scheduled payments:", error)
     } finally { setLoading(false) }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchPayments()
+    let cancelled = false
+    void getCurrentExchangeRate().then((rate) => {
+      if (cancelled) return
+      setCurrentExchangeRate(rate)
+      setFormData((previous) => ({ ...previous, exchangeRate: rate.toString() }))
+    }).catch((error) => {
+      console.error("Unable to load the USD/INR reference rate:", error)
+    })
+    return () => { cancelled = true }
+  }, [fetchPayments])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormError("")
     if (!accessToken) return
     try {
+      const amount = Number.parseFloat(formData.amount)
+      const parsedRate = Number.parseFloat(formData.exchangeRate)
+      const needsUsdInrRate = formData.currency === "USD" || formData.currency === "INR"
+      if (needsUsdInrRate && !isValidExchangeRate(parsedRate)) throw new Error("Enter a valid USD/INR reference rate between 1 and 200.")
+      const exchangeRate = isValidExchangeRate(parsedRate) ? parsedRate : null
       const paymentData = {
         paymentName: formData.paymentName,
-        amount: Number.parseFloat(formData.amount),
+        amount,
         currency: formData.currency,
+        exchangeRate,
+        inrEquivalent: formData.currency === "INR" ? amount : formData.currency === "USD" && exchangeRate != null ? calculateINREquivalent(amount, exchangeRate) : null,
         category: formData.category || null,
         recipient: formData.recipient || null,
         dueDate: formData.dueDate,
@@ -136,6 +163,7 @@ export default function ScheduledPaymentsPage() {
       resetForm()
     } catch (error) {
       console.error("Error saving scheduled payment:", error)
+      setFormError(error instanceof Error ? error.message : "Unable to save this scheduled payment.")
     }
   }
 
@@ -145,6 +173,7 @@ export default function ScheduledPaymentsPage() {
       paymentName: payment.paymentName,
       amount: payment.amount.toString(),
       currency: payment.currency,
+      exchangeRate: payment.exchangeRate?.toString() || "",
       category: payment.category || "",
       recipient: payment.recipient || "",
       dueDate: payment.dueDate,
@@ -178,6 +207,8 @@ export default function ScheduledPaymentsPage() {
         paymentName: payment.paymentName,
         amount: payment.amount,
         currency: payment.currency,
+        exchangeRate: payment.exchangeRate,
+        inrEquivalent: payment.inrEquivalent,
         category: payment.category,
         recipient: payment.recipient,
         dueDate: payment.dueDate,
@@ -202,6 +233,7 @@ export default function ScheduledPaymentsPage() {
       paymentName: "",
       amount: "",
       currency: "USD",
+      exchangeRate: currentExchangeRate.toString(),
       category: "",
       recipient: "",
       dueDate: new Date().toISOString().split("T")[0],
@@ -212,11 +244,15 @@ export default function ScheduledPaymentsPage() {
       notes: "",
     })
     setEditingPayment(null)
+    setFormError("")
   }
 
   const upcomingPayments = payments.filter((p) => p.status === "pending")
-  const totalUpcoming = upcomingPayments.reduce((sum, payment) => sum + payment.amount, 0)
+  const totalUpcoming = aggregateFinancialAmounts(upcomingPayments, displayCurrency)
   const overduePayments = payments.filter((p) => p.status === "pending" && new Date(p.dueDate) < new Date()).length
+  const pageCount = Math.max(1, Math.ceil(payments.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visiblePayments = payments.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   if (loading) {
     return (
@@ -252,11 +288,12 @@ export default function ScheduledPaymentsPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming Total</CardTitle>
+            <CardTitle className="text-sm font-medium">Upcoming Total ({displayCurrency})</CardTitle>
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatUSDDisplay(toUSD(totalUpcoming, "USD"))}</div>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalUpcoming.total, displayCurrency)}
+            <p className="text-xs text-muted-foreground">{totalUpcoming.unavailableCount} record(s) without a saved rate</p></div>
           </CardContent>
         </Card>
 
@@ -314,6 +351,7 @@ export default function ScheduledPaymentsPage() {
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {formError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{formError}</p>}
                   <div className="space-y-2">
                     <Label htmlFor="paymentName">Payment Name</Label>
                     <Input
@@ -358,6 +396,12 @@ export default function ScheduledPaymentsPage() {
                       </Select>
                     </div>
                   </div>
+
+                  {(formData.currency === "USD" || formData.currency === "INR") && <div className="space-y-2">
+                    <Label htmlFor="payment_exchange_rate">USD/INR reference rate saved with this payment</Label>
+                    <Input id="payment_exchange_rate" type="number" step="0.000001" min="0.000001" max="199.999999" value={formData.exchangeRate} onChange={(e) => setFormData({ ...formData, exchangeRate: e.target.value })} required />
+                    <p className="text-xs text-muted-foreground">$1 = ₹{Number.parseFloat(formData.exchangeRate || "0").toFixed(4)}. Non-USD/INR currencies remain in their original currency.</p>
+                  </div>}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -503,7 +547,8 @@ export default function ScheduledPaymentsPage() {
               <p className="mt-1 text-sm text-muted-foreground">Get started by scheduling your first payment.</p>
             </div>
           ) : (
-            <Table>
+            <div className="space-y-3">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Payment</TableHead>
@@ -516,7 +561,7 @@ export default function ScheduledPaymentsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payments.map((payment) => {
+                {visiblePayments.map((payment) => {
                   const isOverdue = new Date(payment.dueDate) < new Date() && payment.status === "pending"
                   const isDueSoon =
                     new Date(payment.dueDate) <= new Date(Date.now() + payment.reminderDays * 24 * 60 * 60 * 1000) &&
@@ -532,7 +577,7 @@ export default function ScheduledPaymentsPage() {
                       </TableCell>
                       <TableCell>{payment.recipient || "—"}</TableCell>
                       <TableCell className="font-semibold">
-                        {formatUSDDisplay(toUSD(payment.amount, payment.currency))}
+                        {formatFinancialAmount(payment, displayCurrency)}
                       </TableCell>
                       <TableCell>
                         <div>
@@ -581,7 +626,15 @@ export default function ScheduledPaymentsPage() {
                   )
                 })}
               </TableBody>
-            </Table>
+              </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={payments.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

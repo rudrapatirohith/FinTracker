@@ -8,7 +8,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
-import AIAssistant from "@/components/dashboard/ai-assistant";
+import AIAssistant from "@/components/dashboard/ai-assistant"
+import { CurrencyDisplayProvider, CurrencyDisplayToggle } from "@/components/dashboard/currency-display-provider";
 
 import { Loader2 } from "lucide-react";
 
@@ -65,6 +66,7 @@ export default function DashboardLayout({
   }
 
   return (
+    <CurrencyDisplayProvider userId={user.id}>
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar user={user} />
@@ -81,6 +83,7 @@ export default function DashboardLayout({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="ft-live-indicator hidden sm:inline-flex"><span />Account connected</span>
+                <CurrencyDisplayToggle />
                 <ThemeToggle />
               </div>
             </header>
@@ -95,5 +98,6 @@ export default function DashboardLayout({
 
       <AIAssistant />
     </SidebarProvider>
+    </CurrencyDisplayProvider>
   );
 }

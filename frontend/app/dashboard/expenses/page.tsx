@@ -15,7 +15,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
-import { toUSD, formatUSDDisplay, formatDate, getCurrentExchangeRate } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 
 interface Expense {
@@ -26,10 +28,13 @@ interface Expense {
   date: string
   description: string
   createdAt: string
+  exchangeRate: number | null
+  inrEquivalent: number | null
 }
 
 interface MonthlyStats {
-  spent: number
+  spentByCurrency: Record<string, number>
+  averageByCurrency: Record<string, number>
 }
 
 const EXPENSE_CATEGORIES = [
@@ -46,36 +51,45 @@ const EXPENSE_CATEGORIES = [
 
 export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [monthlyStats, setMonthlyStats] = useState<MonthlyStats>({ spent: 0 })
   const [actionError, setActionError] = useState("")
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [currentExchangeRate, setCurrentExchangeRate] = useState("83")
+  const [currentExchangeRate, setCurrentExchangeRate] = useState("")
   const [newExpense, setNewExpense] = useState({
     category: "Food & Dining",
     amount: "",
     currency: "USD",
-    exchangeRate: "83",
+    exchangeRate: "",
     date: format(new Date(), "yyyy-MM-dd"),
     description: "",
   })
 
   // Load current exchange rate on mount
   useEffect(() => {
-    const rate = getCurrentExchangeRate()
-    setCurrentExchangeRate(rate.toString())
-    setNewExpense((prev) => ({ ...prev, exchangeRate: rate.toString() }))
+    let cancelled = false
+    void getCurrentExchangeRate().then((rate) => {
+      if (cancelled) return
+      setCurrentExchangeRate(rate.toString())
+      setNewExpense((prev) => ({ ...prev, exchangeRate: rate.toString() }))
+    }).catch((error) => {
+      if (!cancelled) setActionError(error instanceof Error ? error.message : "Unable to load the USD/INR rate. Enter it manually.")
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const fetchExpensesForMonth = useCallback(async () => {
     setLoading(true)
     if (!accessToken) {
       setExpenses([])
-      calculateMonthlyStats([])
       setLoading(false)
       return
     }
@@ -85,6 +99,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
+        exchangeRate: number | null; inrEquivalent: number | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -94,13 +109,12 @@ export default function ExpenseTrackerPage() {
           id: item.id, category: item.category || "Other", amount: Number(item.amount),
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
+          exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
         }))
       setExpenses(monthExpenses)
-      calculateMonthlyStats(monthExpenses)
     } catch (error) {
       console.error("Error fetching expenses:", error)
       setExpenses([])
-      calculateMonthlyStats([])
     } finally {
       setLoading(false)
     }
@@ -109,15 +123,13 @@ export default function ExpenseTrackerPage() {
   // Fetch expenses for current month
   useEffect(() => {
     void fetchExpensesForMonth()
+    setCurrentPage(1)
   }, [fetchExpensesForMonth])
 
-  const calculateMonthlyStats = (expenseList: Expense[]) => {
-    const totalSpent = expenseList.reduce(
-      (sum, expense) => sum + toUSD(expense.amount, expense.currency),
-      0,
-    )
-    setMonthlyStats({ spent: totalSpent })
-  }
+  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleExpenses = expenses.slice((safePage - 1) * pageSize, safePage * pageSize)
+
 
   const handleAddExpense = async () => {
     setActionError("")
@@ -126,8 +138,9 @@ export default function ExpenseTrackerPage() {
       setActionError("Enter an expense amount greater than zero.")
       return
     }
-    if (newExpense.currency === "INR" && (!Number.isFinite(Number.parseFloat(newExpense.exchangeRate)) || Number.parseFloat(newExpense.exchangeRate) <= 0)) {
-      setActionError("Enter a valid INR-to-USD exchange rate greater than zero.")
+    const exchangeRate = Number.parseFloat(newExpense.exchangeRate)
+    if (!isValidExchangeRate(exchangeRate)) {
+      setActionError("Enter a valid USD-to-INR reference rate between 1 and 200.")
       return
     }
     if (!accessToken) {
@@ -135,18 +148,19 @@ export default function ExpenseTrackerPage() {
       return
     }
     try {
-      const exchangeRate = Number.parseFloat(newExpense.exchangeRate)
-      const amountInUSD = newExpense.currency === "INR"
-        ? Number.parseFloat(newExpense.amount) / exchangeRate
-        : Number.parseFloat(newExpense.amount)
+      // Save the reference rate for both currencies so this record can be
+      // displayed in either currency later without using a future market rate.
+      const inrEquivalent = newExpense.currency === "INR"
+        ? roundCurrencyAmount(enteredAmount)
+        : calculateINREquivalent(enteredAmount, exchangeRate)
       await apiRequest(API.monthlyExpenses, accessToken, {
         method: "POST",
         body: JSON.stringify({
           expenseName: newExpense.description.trim() || newExpense.category,
-          amount: amountInUSD,
-          currency: "USD",
-          exchangeRate: Number.isFinite(exchangeRate) ? exchangeRate : null,
-          inrEquivalent: Number.isFinite(exchangeRate) ? amountInUSD * exchangeRate : null,
+          amount: roundCurrencyAmount(enteredAmount),
+          currency: newExpense.currency,
+          exchangeRate,
+          inrEquivalent,
           category: newExpense.category,
           expenseDate: newExpense.date,
           paymentMethod: null,
@@ -181,6 +195,9 @@ export default function ExpenseTrackerPage() {
       setActionError(error instanceof Error ? error.message : "Failed to delete expense.")
     }
   }
+
+  const monthlyOutflow = aggregateFinancialAmounts(expenses, displayCurrency)
+  const averageEntry = monthlyOutflow.convertedCount > 0 ? monthlyOutflow.total / monthlyOutflow.convertedCount : 0
 
   const goToPreviousMonth = () => {
     setCurrentDate(subMonths(currentDate, 1))
@@ -280,22 +297,22 @@ export default function ExpenseTrackerPage() {
                 </div>
               </div>
 
-              {/* Exchange Rate (if INR) */}
-              {newExpense.currency === "INR" && (
-                <div className="space-y-2">
-                  <Label>Exchange Rate (INR to USD)</Label>
+              {/* Store the rate on every record so either display currency can be selected later. */}
+              <div className="space-y-2">
+                  <Label>USD/INR reference rate *</Label>
                   <Input
                     type="number"
-                    step="0.01"
-                    placeholder="83"
+                    step="0.000001"
+                    min="0.000001"
+                    max="199.999999"
+                    placeholder="83.25"
                     value={newExpense.exchangeRate}
                     onChange={(e) => setNewExpense({ ...newExpense, exchangeRate: e.target.value })}
                   />
                   <p className="text-xs text-muted-foreground">
-                    1 INR = {(1 / parseFloat(newExpense.exchangeRate || "83")).toFixed(4)} USD
+                    {Number.isFinite(Number.parseFloat(newExpense.exchangeRate)) ? `$1 = ₹${Number.parseFloat(newExpense.exchangeRate).toFixed(4)}` : "Enter the USD/INR reference rate for this record."}
                   </p>
-                </div>
-              )}
+              </div>
 
               {/* Date */}
               <div className="space-y-2">
@@ -330,16 +347,16 @@ export default function ExpenseTrackerPage() {
 
       {!isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
 
-      {/* Actual month totals — no assumed budget or fabricated remaining balance. */}
+      {/* Monthly totals are converted record-by-record using saved historical rates. */}
       <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="ft-expense-total">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly outflow</CardTitle>
+            <CardTitle className="text-sm font-medium">Monthly outflow ({displayCurrency})</CardTitle>
             <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatUSDDisplay(monthlyStats.spent)}</div>
-            <p className="mt-1 text-xs text-muted-foreground">Recorded in {format(currentDate, "MMMM yyyy")}</p>
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(monthlyOutflow.total, displayCurrency)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} older record(s) lack a saved rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
         <Card>
@@ -354,11 +371,11 @@ export default function ExpenseTrackerPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Average entry</CardTitle>
+            <CardTitle className="text-sm font-medium">Average entry ({displayCurrency})</CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatUSDDisplay(expenses.length ? monthlyStats.spent / expenses.length : 0)}</div>
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(averageEntry, displayCurrency)}</div>
             <p className="mt-1 text-xs text-muted-foreground">Average recorded expense</p>
           </CardContent>
         </Card>
@@ -382,18 +399,19 @@ export default function ExpenseTrackerPage() {
               </p>
             </div>
           ) : (
-            <Table>
+            <div className="space-y-3">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount (USD)</TableHead>
+                  <TableHead className="text-right">Amount ({displayCurrency})</TableHead>
                   <TableHead className="w-10"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((expense) => (
+                {visibleExpenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{formatDate(new Date(expense.date))}</TableCell>
                     <TableCell>
@@ -401,7 +419,7 @@ export default function ExpenseTrackerPage() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
                     <TableCell className="text-right font-semibold text-red-600">
-                      {formatUSDDisplay(toUSD(expense.amount, expense.currency))}
+                      {formatFinancialAmount(expense, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <Button
@@ -416,7 +434,15 @@ export default function ExpenseTrackerPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={expenses.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

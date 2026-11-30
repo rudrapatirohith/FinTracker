@@ -13,10 +13,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart, BarChart3 } from "lucide-react"
-import { cn, formatCurrency, toUSD, formatUSDDisplay } from "@/lib/utils"
+import { cn, formatCurrencyAmount } from "@/lib/utils"
 import { format } from "date-fns"
 
 interface ReportData {
+  currency: string
   totalIncome: number
   totalExpenses: number
   netIncome: number
@@ -42,8 +43,8 @@ const reportTypes = [
 ]
 
 const exportFormats = [
-  { value: "pdf", label: "PDF Report", icon: FileText },
-  { value: "excel", label: "Excel Spreadsheet", icon: BarChart3 },
+  { value: "pdf", label: "PDF Report — coming soon", icon: FileText },
+  { value: "excel", label: "Excel Spreadsheet — coming soon", icon: BarChart3 },
   { value: "csv", label: "CSV Data", icon: TrendingUp },
 ]
 
@@ -82,7 +83,9 @@ export default function ExportReportsPage() {
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [selectedReportType, setSelectedReportType] = useState("monthly")
-  const [selectedFormat, setSelectedFormat] = useState("pdf")
+  const [selectedFormat, setSelectedFormat] = useState("csv")
+  const [selectedCurrency, setSelectedCurrency] = useState("USD")
+  const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD"])
   const [dateFrom, setDateFrom] = useState<Date>()
   const [dateTo, setDateTo] = useState<Date>()
 
@@ -130,16 +133,30 @@ export default function ExportReportsPage() {
         apiGetAllPages<TransferReportRow>(`${API.transfers}?sort=transferDate,desc`, accessToken),
       ])
 
-      const incomeRows = summaryRows.filter((row) => row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME")
-      const expenseRows = summaryRows.filter((row) => !["INCOME", "TRANSACTION_INCOME", "LOAN_OUTSTANDING"].includes(row.metric))
-      const totalIncome = incomeRows.reduce((sum, row) => sum + toUSD(Number(row.totalAmount), row.currency), 0)
-      const totalExpenses = expenseRows.reduce((sum, row) => sum + toUSD(Number(row.totalAmount), row.currency), 0)
+      const currencies = Array.from(new Set([
+        ...summaryRows.map((row) => row.currency),
+        ...trendRows.map((row) => row.currency),
+        ...loanPage.map((loan) => loan.currency),
+        ...transferPage.map((transfer) => transfer.currencySent),
+      ].filter(Boolean))).sort()
+      setAvailableCurrencies(currencies)
+      const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0] || "USD"
+      if (currency !== selectedCurrency) setSelectedCurrency(currency)
+
+      const incomeRows = summaryRows.filter((row) =>
+        row.currency === currency && (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME")
+      )
+      const expenseRows = summaryRows.filter((row) =>
+        row.currency === currency && !["INCOME", "TRANSACTION_INCOME", "LOAN_OUTSTANDING"].includes(row.metric)
+      )
+      const totalIncome = incomeRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
+      const totalExpenses = expenseRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
       const netIncome = totalIncome - totalExpenses
 
       const categoryMap = new Map<string, number>()
-      summaryRows.filter((row) => row.metric !== "LOAN_OUTSTANDING").forEach((row) => {
+      expenseRows.forEach((row) => {
         const category = row.category || "Other"
-        categoryMap.set(category, (categoryMap.get(category) || 0) + toUSD(Number(row.totalAmount), row.currency))
+        categoryMap.set(category, (categoryMap.get(category) || 0) + Number(row.totalAmount))
       })
       const topCategories = Array.from(categoryMap.entries())
         .map(([category, amount]) => ({
@@ -150,24 +167,27 @@ export default function ExportReportsPage() {
         .sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount))
         .slice(0, 5)
 
-      const totalDebt = loanPage.reduce((sum, loan) => sum + toUSD(Number(loan.currentBalance), loan.currency), 0)
-      const totalPrincipal = loanPage.reduce((sum, loan) => sum + toUSD(Number(loan.principalAmount), loan.currency), 0)
+      const loansInCurrency = loanPage.filter((loan) => loan.currency === currency)
+      const totalDebt = loansInCurrency.reduce((sum, loan) => sum + Number(loan.currentBalance), 0)
+      const totalPrincipal = loansInCurrency.reduce((sum, loan) => sum + Number(loan.principalAmount), 0)
       const totalPaid = Math.max(0, totalPrincipal - totalDebt)
       const averageProgress = totalPrincipal > 0 ? (totalPaid / totalPrincipal) * 100 : 0
 
       const transfersInRange = transferPage.filter((transfer) =>
+        transfer.currencySent === currency &&
         transfer.transferDate >= asLocalDate(startDate) && transfer.transferDate <= asLocalDate(endDate)
       )
-      const totalSent = transfersInRange.reduce((sum, item) => sum + toUSD(Number(item.amountSent), item.currencySent), 0)
-      const totalFees = transfersInRange.reduce((sum, item) => sum + toUSD(Number(item.transferFee ?? 0), item.currencySent), 0)
+      const totalSent = transfersInRange.reduce((sum, item) => sum + Number(item.amountSent), 0)
+      const totalFees = transfersInRange.reduce((sum, item) => sum + Number(item.transferFee ?? 0), 0)
       const averageRate = transfersInRange.length > 0
         ? transfersInRange.reduce((sum, item) => sum + Number(item.exchangeRate), 0) / transfersInRange.length
         : 0
 
       const monthlyMap = new Map<string, { income: number; expenses: number }>()
       trendRows.forEach((row) => {
+        if (row.currency !== currency) return
         const current = monthlyMap.get(row.period) ?? { income: 0, expenses: 0 }
-        const amount = toUSD(Number(row.totalAmount), row.currency)
+        const amount = Number(row.totalAmount)
         if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME") current.income += amount
         else current.expenses += amount
         monthlyMap.set(row.period, current)
@@ -179,7 +199,7 @@ export default function ExportReportsPage() {
       }))
 
       setReportData({
-        totalIncome, totalExpenses, netIncome, topCategories, monthlyTrends,
+        currency, totalIncome, totalExpenses, netIncome, topCategories, monthlyTrends,
         loanSummary: { totalDebt, totalPaid, averageProgress },
         transferSummary: { totalSent, totalFees, averageRate },
       })
@@ -189,45 +209,54 @@ export default function ExportReportsPage() {
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, selectedReportType, dateFrom, dateTo])
+  }, [accessToken, authLoading, selectedReportType, dateFrom, dateTo, selectedCurrency])
 
   useEffect(() => {
     void generateReport()
   }, [generateReport])
 
+  /**
+   * Downloads the complete report currently shown on screen.
+   *
+   * CSV is the only enabled export format today. Keep the export honest:
+   * include every report section rather than exporting only categories.
+   */
   const handleExport = async () => {
+    if (!reportData) return
     setGenerating(true)
     try {
-      // Simulate export generation
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-
-      // In a real app, you would generate the actual file here
-      const filename = `financial-report-${format(new Date(), "yyyy-MM-dd")}.${selectedFormat}`
-
-      // Create a simple CSV for demonstration
-      if (selectedFormat === "csv") {
-        const csvContent = [
-          ["Category", "Amount", "Percentage"],
-          ...reportData!.topCategories.map((cat) => [
-            cat.category,
-            cat.amount.toString(),
-            cat.percentage.toFixed(2) + "%",
-          ]),
-        ]
-          .map((row) => row.join(","))
-          .join("\n")
-
-        const blob = new Blob([csvContent], { type: "text/csv" })
-        const url = window.URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = filename
-        a.click()
-        window.URL.revokeObjectURL(url)
-      } else {
-        // For PDF and Excel, show a message (in real app, implement actual generation)
-        alert(`${selectedFormat.toUpperCase()} export would be generated here. Feature coming soon!`)
+      const escapeCsvCell = (value: string | number) => {
+        const text = String(value)
+        return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
       }
+      const rows: Array<Array<string | number>> = [
+        ["Section", "Metric", "Value", "Currency", "Details"],
+        ["Summary", "Total income", reportData.totalIncome, reportData.currency, ""],
+        ["Summary", "Total expenses", reportData.totalExpenses, reportData.currency, ""],
+        ["Summary", "Net income", reportData.netIncome, reportData.currency, ""],
+        ...reportData.topCategories.map((item) => [
+          "Category breakdown", item.category, item.amount, reportData.currency, `${item.percentage.toFixed(2)}% of expenses`,
+        ]),
+        ...reportData.monthlyTrends.map((item) => [
+          "Monthly trend", item.month, `Income: ${item.income}; Expenses: ${item.expenses}`, reportData.currency, "",
+        ]),
+        ["Loans", "Remaining debt", reportData.loanSummary.totalDebt, reportData.currency, ""],
+        ["Loans", "Total paid off", reportData.loanSummary.totalPaid, reportData.currency, ""],
+        ["Loans", "Average progress", `${reportData.loanSummary.averageProgress.toFixed(2)}%`, "", ""],
+        ["Transfers", "Total sent", reportData.transferSummary.totalSent, reportData.currency, ""],
+        ["Transfers", "Total fees", reportData.transferSummary.totalFees, reportData.currency, ""],
+        ["Transfers", "Average exchange rate", reportData.transferSummary.averageRate.toFixed(4), "", ""],
+      ]
+      const csvContent = "\uFEFF" + rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n")
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+      const url = window.URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `fintracker-report-${format(new Date(), "yyyy-MM-dd")}.csv`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000)
     } catch (error) {
       console.error("Error exporting report:", error)
     } finally {
@@ -294,6 +323,17 @@ export default function ExportReportsPage() {
             </div>
 
             <div className="space-y-2">
+              <label className="text-sm font-medium">Currency</label>
+              <Select value={selectedCurrency} onValueChange={setSelectedCurrency}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {availableCurrencies.map((currency) => (
+                    <SelectItem key={currency} value={currency}>{currency}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
               <label className="text-sm font-medium">Export Format</label>
               <Select value={selectedFormat} onValueChange={setSelectedFormat}>
                 <SelectTrigger>
@@ -301,7 +341,7 @@ export default function ExportReportsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {exportFormats.map((format) => (
-                    <SelectItem key={format.value} value={format.value}>
+                    <SelectItem key={format.value} value={format.value} disabled={format.value !== "csv"}>
                       <div className="flex items-center gap-2">
                         <format.icon className="h-4 w-4" />
                         {format.label}
@@ -357,7 +397,7 @@ export default function ExportReportsPage() {
           </div>
 
           <div className="flex justify-end mt-6">
-            <Button onClick={handleExport} disabled={generating}>
+            <Button onClick={handleExport} disabled={generating || !reportData}>
               {generating ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
@@ -384,7 +424,7 @@ export default function ExportReportsPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-600">{formatUSDDisplay(toUSD(reportData.totalIncome, "USD"))}</div>
+                <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(reportData.totalIncome, reportData.currency)}</div>
               </CardContent>
             </Card>
 
@@ -394,7 +434,7 @@ export default function ExportReportsPage() {
                 <TrendingDown className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-red-600">{formatUSDDisplay(toUSD(reportData.totalExpenses, "USD"))}</div>
+                <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(reportData.totalExpenses, reportData.currency)}</div>
               </CardContent>
             </Card>
 
@@ -405,7 +445,7 @@ export default function ExportReportsPage() {
               </CardHeader>
               <CardContent>
             <div className={`text-2xl font-bold ${reportData.netIncome >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {formatUSDDisplay(toUSD(reportData.netIncome, "USD"))}
+              {formatCurrencyAmount(reportData.netIncome, reportData.currency)}
             </div>
               </CardContent>
             </Card>
@@ -418,7 +458,7 @@ export default function ExportReportsPage() {
                 <PieChart className="h-5 w-5" />
                 Category Breakdown
               </CardTitle>
-              <CardDescription>Top spending and earning categories</CardDescription>
+              <CardDescription>Top spending categories in {reportData.currency}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -428,7 +468,7 @@ export default function ExportReportsPage() {
                       <span className="font-medium">{category.category}</span>
                       <div className="text-right">
                         <span className={`font-semibold ${category.amount >= 0 ? "text-green-600" : "text-red-600"}`}>
-                          {formatUSDDisplay(toUSD(category.amount, "USD"))}
+                          {formatCurrencyAmount(category.amount, reportData.currency)}
                         </span>
                         <Badge variant="outline" className="ml-2">
                           {category.percentage.toFixed(1)}%
@@ -452,12 +492,12 @@ export default function ExportReportsPage() {
               <CardContent className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span>Total Debt Remaining</span>
-                  <span className="font-semibold text-red-600">{formatUSDDisplay(toUSD(reportData.loanSummary.totalDebt, "USD"))}</span>
+                  <span className="font-semibold text-red-600">{formatCurrencyAmount(reportData.loanSummary.totalDebt, reportData.currency)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Total Paid Off</span>
                   <span className="font-semibold text-green-600">
-                    {formatUSDDisplay(toUSD(reportData.transferSummary.totalSent, "USD"))}
+                    {formatCurrencyAmount(reportData.loanSummary.totalPaid, reportData.currency)}
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -479,13 +519,13 @@ export default function ExportReportsPage() {
                 <div className="flex justify-between items-center">
                   <span>Total Sent</span>
                   <span className="font-semibold text-blue-600">
-                    {formatCurrency(reportData.transferSummary.totalSent)}
+                    {formatCurrencyAmount(reportData.transferSummary.totalSent, reportData.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Total Fees</span>
                   <span className="font-semibold text-orange-600">
-                    {formatUSDDisplay(toUSD(reportData.transferSummary.totalFees, "USD"))}
+                    {formatCurrencyAmount(reportData.transferSummary.totalFees, reportData.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">

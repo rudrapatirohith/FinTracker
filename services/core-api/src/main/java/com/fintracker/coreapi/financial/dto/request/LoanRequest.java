@@ -35,4 +35,6 @@ public record LoanRequest(
         @NotBlank @Pattern(regexp = "active|paid|paid_off|closed|defaulted")
         String status,
 
-        @NotBlank @Pattern(regexp = "INR|USD") String currency) {}
+        @NotBlank @Pattern(regexp = "INR|USD") String currency,
+
+        @DecimalMin("0.000001") @Digits(integer = 4, fraction = 6) BigDecimal exchangeRate) {}
