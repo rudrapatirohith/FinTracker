@@ -158,7 +158,7 @@ export interface HistoricalExchangeRate {
 const historicalExchangeRateRequests = new Map<string, Promise<HistoricalExchangeRate>>()
 
 export function getHistoricalExchangeRate(date: string): Promise<HistoricalExchangeRate> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return Promise.reject(new Error("A valid payment date is required to look up its historical exchange rate."))
   }
 
