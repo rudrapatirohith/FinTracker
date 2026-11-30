@@ -2859,3 +2859,121 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 @media (prefers-reduced-motion: reduce) {
   .ft-ai-launcher-aura { animation: none !important; }
 }
+
+
+/* Analytics at phone widths: controls become a deliberate grid and the
+   retained-income insight gets its own breathing room below the headline. */
+@media (max-width: 680px) {
+  .ft-analytics-heading {
+    align-items: flex-start !important;
+    flex-direction: column !important;
+    gap: 15px !important;
+  }
+  .ft-analytics-heading h1 {
+    font-size: clamp(31px, 9vw, 42px) !important;
+    line-height: 1.02 !important;
+  }
+  .ft-analytics-controls {
+    display: grid !important;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    align-items: end;
+    gap: 8px !important;
+  }
+  .ft-analytics-controls label {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .ft-analytics-controls [role="combobox"] {
+    min-width: 0;
+    width: 100%;
+    font-size: 11px;
+  }
+  .ft-analytics-lead {
+    grid-template-columns: minmax(0, 1fr) !important;
+    border-radius: 18px !important;
+  }
+  .ft-analytics-lead-copy {
+    padding: 26px 22px 22px !important;
+  }
+  .ft-analytics-lead-copy > strong {
+    max-width: 100%;
+    font-size: clamp(37px, 10.5vw, 52px) !important;
+    overflow-wrap: anywhere;
+  }
+  .ft-analytics-lead-meta {
+    gap: 9px 15px !important;
+    margin-top: 18px !important;
+    font-size: 10px !important;
+  }
+  .ft-analytics-lead-side {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 16px !important;
+    padding: 18px 22px !important;
+    border-top: 1px solid hsl(var(--border) / .75);
+    border-left: 0 !important;
+  }
+  .ft-analytics-rate-ring {
+    width: 94px !important;
+    flex: 0 0 94px;
+  }
+  .ft-analytics-rate-ring > div { width: 78px !important; }
+  .ft-analytics-rate-ring strong { font-size: 22px !important; }
+  .ft-analytics-rate-ring span { font-size: 6px !important; }
+  .ft-analytics-lead-side > p {
+    max-width: none !important;
+    font-size: 10px !important;
+    text-align: left !important;
+  }
+  .ft-analytics-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .ft-analytics-metric {
+    min-height: 126px !important;
+    padding: 14px !important;
+  }
+  .ft-analytics-metric > span {
+    align-items: flex-start !important;
+    gap: 6px !important;
+    font-size: 8px !important;
+    line-height: 1.45 !important;
+  }
+  .ft-analytics-metric > strong {
+    font-size: clamp(18px, 5.2vw, 24px) !important;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+  }
+  .ft-analytics-metric > small { font-size: 9px !important; }
+  .ft-analytics-section-heading {
+    align-items: flex-start !important;
+    flex-direction: column !important;
+    gap: 9px !important;
+  }
+  .ft-analytics-section-heading h2,
+  .ft-analytics-balance-band h2 {
+    font-size: 23px !important;
+  }
+  .ft-analytics-section-heading p,
+  .ft-analytics-balance-band p {
+    font-size: 11px !important;
+  }
+  .ft-analytics-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .ft-analytics-legend { gap: 10px 15px !important; }
+  .ft-analytics-legend > span { font-size: 10px !important; }
+  .ft-analytics-card-heading { padding: 18px 17px 8px !important; }
+  .ft-analytics-card-heading h3 { font-size: 16px !important; line-height: 1.35; }
+  .ft-analytics-card-heading p { font-size: 10px !important; }
+  .ft-analytics-balance-band {
+    align-items: flex-start !important;
+    flex-direction: column !important;
+    gap: 18px !important;
+  }
+  .ft-analytics-balance-value { width: 100%; }
+  .ft-analytics-footnote {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+}
