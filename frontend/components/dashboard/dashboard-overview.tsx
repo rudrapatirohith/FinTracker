@@ -202,6 +202,10 @@ export default function DashboardOverview() {
       };
       const firstDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
       const lastDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0));
+      const monthlyIncomeRecords = incomeData.filter((item) => item.date >= firstDay && item.date <= lastDay);
+      const monthlyTransferRecords = transfersData.filter(
+        (item) => item.status?.toLowerCase() === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
+      );
       const allExpensesData = expensePage;
       const expensesData = allExpensesData.filter(
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay

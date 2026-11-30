@@ -200,7 +200,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                         "Bank",
                         "personal",
                         "active",
-                        "INR"));
+                        "INR",
+                        new BigDecimal("83.25")));
         assertThat(updated.loanName()).isEqualTo("Updated personal loan");
 
         authenticate(other);
@@ -230,7 +231,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Bank",
                 "personal",
                 "active",
-                "INR");
+                "INR",
+                new BigDecimal("83.25"));
 
         assertThatThrownBy(() -> loans.update(loan.id(), inconsistentUpdate))
                 .isInstanceOf(ResponseStatusException.class)
@@ -421,6 +423,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "Electric bill",
                 new BigDecimal("75.00"),
                 "USD",
+                new BigDecimal("83.25"),
+                new BigDecimal("75.00"),
                 "utilities",
                 "Power Co",
                 LocalDate.of(2026, 12, 1),
@@ -451,6 +455,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                         "Electric bill",
                         new BigDecimal("80.00"),
                         "USD",
+                        new BigDecimal("83.25"),
+                        new BigDecimal("80.00"),
                         "utilities",
                         "Power Co",
                         LocalDate.of(2026, 12, 2),
