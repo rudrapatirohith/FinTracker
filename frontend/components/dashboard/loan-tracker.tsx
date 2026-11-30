@@ -34,7 +34,8 @@ import {
   Info,
   IndianRupee,
 } from "lucide-react"
-import { formatCurrencyTotals, roundCurrencyAmount } from "@/lib/utils"
+import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, isValidExchangeRate, calculateINREquivalent } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 
 interface Loan {
   id: string
@@ -48,6 +49,7 @@ interface Loan {
   lender: string | null
   loanType: string | null
   currency: "INR" | "USD"
+  exchangeRate: number | null
   status: string
 }
 
@@ -60,6 +62,8 @@ interface Payment {
   paymentDate: string
   paymentMethod?: string | null
   currency: string
+  exchangeRate: number | null
+  inrEquivalent: number | null
   notes?: string
   loan?: Loan
 }
@@ -68,6 +72,8 @@ type LoanPaymentWithLoan = { interestAmount: number; currency: string }
 
 export default function LoanTracker() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
+  const [currentExchangeRate, setCurrentExchangeRate] = useState(83.25)
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [totalInterestPaidByCurrency, setTotalInterestPaidByCurrency] = useState<Record<string, number>>({})
@@ -85,6 +91,7 @@ export default function LoanTracker() {
     principal_amount: "",
     interest_rate: "",
     currency: "INR" as "INR" | "USD",
+    exchange_rate: "83.25",
   })
   const [paymentForm, setPaymentForm] = useState({
     loan_id: "",
@@ -94,6 +101,16 @@ export default function LoanTracker() {
     payment_date: new Date().toISOString().split("T")[0],
     notes: "",
   })
+
+  useEffect(() => {
+    let cancelled = false
+    void getCurrentExchangeRate().then((rate) => {
+      if (cancelled) return
+      setCurrentExchangeRate(rate)
+      setLoanForm((previous) => ({ ...previous, exchange_rate: rate.toString() }))
+    })
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     // Auto-calculate total amount when principal or interest changes
@@ -162,6 +179,12 @@ export default function LoanTracker() {
     }
     try {
       const principalAmount = roundCurrencyAmount(Number.parseFloat(loanForm.principal_amount))
+      const exchangeRate = Number.parseFloat(loanForm.exchange_rate)
+      if (!isValidExchangeRate(exchangeRate)) {
+        setFormError("Enter a valid USD/INR reference rate between 1 and 200.")
+        setLoading(false)
+        return
+      }
       const payload = {
         loanName: loanForm.loan_name,
         principalAmount,
@@ -173,6 +196,7 @@ export default function LoanTracker() {
         lender: null,
         loanType: "personal",
         currency: loanForm.currency,
+        exchangeRate,
         status: "active",
       }
       await apiRequest<Loan>(API.loans, accessToken, {
@@ -180,7 +204,7 @@ export default function LoanTracker() {
       })
       setSuccess("Loan added successfully!")
       setIsAddingLoan(false)
-      setLoanForm({ loan_name: "", principal_amount: "", interest_rate: "", currency: "INR" })
+      setLoanForm({ loan_name: "", principal_amount: "", interest_rate: "", currency: "INR", exchange_rate: currentExchangeRate.toString() })
       await fetchData()
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Failed to add loan")
@@ -255,8 +279,8 @@ export default function LoanTracker() {
         paymentMethod: null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: null,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : null,
+        exchangeRate: loan.exchangeRate ?? currentExchangeRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, loan.exchangeRate ?? currentExchangeRate),
       }
       await apiRequest<Payment>(`${API.loans}/${loan.id}/payments`, accessToken, {
         method: "POST", body: JSON.stringify(payload),
@@ -310,8 +334,8 @@ export default function LoanTracker() {
         paymentMethod: editingPayment.paymentMethod ?? null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: null,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : null,
+        exchangeRate: editingPayment.exchangeRate ?? loan.exchangeRate ?? currentExchangeRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, editingPayment.exchangeRate ?? loan.exchangeRate ?? currentExchangeRate),
       }
       await apiRequest<Payment>(
         `${API.loans}/${loan.id}/payments/${editingPayment.id}`,
@@ -368,11 +392,18 @@ export default function LoanTracker() {
     })
   }
 
-  const totalDebtByCurrency = loans.reduce<Record<string, number>>((totals, loan) => {
-    const currency = (loan.currency || "INR").toUpperCase()
-    totals[currency] = roundCurrencyAmount((totals[currency] ?? 0) + loan.currentBalance)
-    return totals
-  }, {})
+  const totalDebt = aggregateFinancialAmounts(
+    loans.filter((loan) => loan.status === "active").map((loan) => ({
+      amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate,
+    })),
+    displayCurrency,
+  )
+  const totalInterestPaid = aggregateFinancialAmounts(
+    payments.map((payment) => ({
+      amount: payment.interestAmount, currency: payment.currency, exchangeRate: payment.exchangeRate,
+    })),
+    displayCurrency,
+  )
 
   if (loading && loans.length === 0) {
     return (
@@ -451,6 +482,11 @@ export default function LoanTracker() {
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="loan_exchange_rate">USD/INR reference rate saved with this loan</Label>
+                  <Input id="loan_exchange_rate" type="number" step="0.000001" min="0.000001" max="199.999999" value={loanForm.exchange_rate} onChange={(e) => setLoanForm({ ...loanForm, exchange_rate: e.target.value })} required />
+                  <p className="text-xs text-muted-foreground">$1 = ₹{Number.parseFloat(loanForm.exchange_rate || "0").toFixed(4)}. Used only when displaying this loan in the other currency.</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="interest_rate">Interest Rate (%)</Label>
@@ -624,25 +660,25 @@ export default function LoanTracker() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Debt by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Debt ({displayCurrency})</CardTitle>
             <CreditCard className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatCurrencyTotals(totalDebtByCurrency)}</div>
+            <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(totalDebt.total, displayCurrency)}</div>
             <p className="text-xs text-muted-foreground">
-              {loans.filter((loan) => loan.status === "active").length} active loans
+              {loans.filter((loan) => loan.status === "active").length} active loans · {totalDebt.unavailableCount} without saved rate
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Interest Paid by Currency</CardTitle>
+            <CardTitle className="text-sm font-medium">Interest Paid ({displayCurrency})</CardTitle>
             <TrendingDown className="h-4 w-4 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatCurrencyTotals(totalInterestPaidByCurrency)}</div>
-            <p className="text-xs text-muted-foreground">From {payments.length} payments</p>
+            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalInterestPaid.total, displayCurrency)}</div>
+            <p className="text-xs text-muted-foreground">From {payments.length} payments · {totalInterestPaid.unavailableCount} without saved rate</p>
           </CardContent>
         </Card>
 
@@ -689,8 +725,7 @@ export default function LoanTracker() {
                       <h3 className="font-medium">{loan.loanName}</h3>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span>
-                          {loan.currency === "INR" ? "₹" : "$"}
-                          {loan.currentBalance.toLocaleString()} remaining
+                          {formatFinancialAmount({ amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate }, displayCurrency)} remaining
                         </span>
                         <Badge variant={loan.status === "active" ? "default" : "secondary"}>{loan.status}</Badge>
                       </div>
@@ -700,8 +735,7 @@ export default function LoanTracker() {
                     <div className="text-right">
                       <div className="text-sm font-medium">{loan.interestRate}% interest</div>
                       <div className="text-xs text-muted-foreground">
-                        Principal: {loan.currency === "INR" ? "₹" : "$"}
-                        {loan.principalAmount.toLocaleString()}
+                        Principal: {formatFinancialAmount({ amount: loan.principalAmount, currency: loan.currency, exchangeRate: loan.exchangeRate }, displayCurrency)}
                       </div>
                     </div>
                     <Button
@@ -760,7 +794,7 @@ export default function LoanTracker() {
                         ) : (
                           <DollarSign className="h-3 w-3" />
                         )}
-                        {payment.principalAmount.toLocaleString()}
+                        {formatFinancialAmount({ amount: payment.principalAmount, currency: payment.currency, exchangeRate: payment.exchangeRate }, displayCurrency)}
                         <Badge variant="secondary" className="text-xs">
                           Reduces Balance
                         </Badge>
@@ -773,7 +807,7 @@ export default function LoanTracker() {
                         ) : (
                           <DollarSign className="h-3 w-3" />
                         )}
-                        {payment.interestAmount.toLocaleString()}
+                        {formatFinancialAmount({ amount: payment.interestAmount, currency: payment.currency, exchangeRate: payment.exchangeRate }, displayCurrency)}
                         {payment.interestAmount > 0 && (
                           <Badge variant="outline" className="text-xs text-orange-600 border-orange-200">
                             Interest
@@ -782,8 +816,7 @@ export default function LoanTracker() {
                       </div>
                     </TableCell>
                     <TableCell className="font-medium">
-                      {payment.loan?.currency === "INR" ? "₹" : "$"}
-                      {payment.amount.toLocaleString()}
+                      {formatFinancialAmount({ amount: payment.amount, currency: payment.currency, exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent }, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
