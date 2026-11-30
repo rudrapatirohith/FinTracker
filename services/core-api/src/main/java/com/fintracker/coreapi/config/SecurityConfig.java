@@ -158,7 +158,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         // Public health and CSRF-token endpoints.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/health/ready", "/api/v1/auth/csrf")
+                        // Liveness must be public so external uptime checks can reach the service.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/health",
+                                "/api/v1/health/live",
+                                "/api/v1/health/ready",
+                                "/api/v1/auth/csrf")
                         .permitAll()
 
                         // Public authentication endpoints.
