@@ -298,8 +298,7 @@ export default function ExpenseTrackerPage() {
               </div>
 
               {/* Store the rate on every record so either display currency can be selected later. */}
-              {true && (
-                <div className="space-y-2">
+              <div className="space-y-2">
                   <Label>USD/INR reference rate *</Label>
                   <Input
                     type="number"
@@ -311,10 +310,9 @@ export default function ExpenseTrackerPage() {
                     onChange={(e) => setNewExpense({ ...newExpense, exchangeRate: e.target.value })}
                   />
                   <p className="text-xs text-muted-foreground">
-                    $1 = ₹{Number.parseFloat(newExpense.exchangeRate || "83").toFixed(4)}
+                    {Number.isFinite(Number.parseFloat(newExpense.exchangeRate)) ? `$1 = ₹${Number.parseFloat(newExpense.exchangeRate).toFixed(4)}` : "Enter the USD/INR reference rate for this record."}
                   </p>
-                </div>
-              )}
+              </div>
 
               {/* Date */}
               <div className="space-y-2">
