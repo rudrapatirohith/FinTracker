@@ -109,10 +109,33 @@ public class TransferApiService {
      * eight-decimal product; the database stores the rounded currency amount.
      */
     private BigDecimal resolveInrEquivalent(TransferRequest r) {
-        BigDecimal equivalent = r.inrEquivalent();
-        if ("USD".equalsIgnoreCase(r.currencySent()) && r.usdToInrRate() != null) {
-            equivalent = r.amountSent().multiply(r.usdToInrRate());
+        String sentCurrency = r.currencySent().toUpperCase(Locale.ROOT);
+        String receivedCurrency = r.currencyReceived().toUpperCase(Locale.ROOT);
+        BigDecimal equivalent = null;
+
+        if ("USD".equals(sentCurrency)) {
+            // Prefer the separately saved USD/INR reference rate. If this is a
+            // USD-to-INR transfer with no separate quote, the transfer's own
+            // sent-to-received rate is the only recorded conversion evidence.
+            BigDecimal rate = r.usdToInrRate();
+            if (rate == null && "INR".equals(receivedCurrency)) {
+                rate = r.exchangeRate();
+            }
+            if (rate != null) {
+                equivalent = r.amountSent().multiply(rate);
+            }
+        } else if ("INR".equals(sentCurrency)) {
+            equivalent = r.amountSent();
+        } else if ("INR".equals(receivedCurrency)) {
+            // For a non-USD source currency, the actual transfer quote maps
+            // the sent amount into INR. Use the sent amount, not the received
+            // amount, so transfer fees do not silently change the sent-value
+            // equivalent.
+            equivalent = r.amountSent().multiply(r.exchangeRate());
+        } else if ("USD".equals(receivedCurrency) && r.usdToInrRate() != null) {
+            equivalent = r.amountReceived().multiply(r.usdToInrRate());
         }
+
         return equivalent == null ? null : equivalent.setScale(2, RoundingMode.HALF_UP);
     }
 
