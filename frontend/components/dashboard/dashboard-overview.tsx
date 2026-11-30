@@ -44,7 +44,8 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount } from "@/lib/utils";
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
 // -----------------------------------------------------------------------------
@@ -66,20 +67,22 @@ interface DashboardData {
 
 type DashboardIncomeRow = {
   id: string; source: string; category: string | null; amount: number; currency: string;
-  inrEquivalent: number | null; date: string;
+  exchangeRate: number | null; inrEquivalent: number | null; date: string;
 }
-type DashboardLoanRow = { currentBalance: number; currency: string; status: string }
+type DashboardLoanRow = { currentBalance: number; currency: string; exchangeRate: number | null; status: string }
 type DashboardTransferRow = {
   id: string; recipientName: string; amountSent: number; currencySent: string;
-  inrEquivalent: number | null; transferDate: string; status: string | null;
+  usdToInrRate: number | null; inrEquivalent: number | null; transferDate: string; status: string | null;
 }
 type DashboardExpenseRow = {
   id: string; expenseName: string; category: string | null; amount: number; currency: string;
-  inrEquivalent: number | null; expenseDate: string;
+  exchangeRate: number | null; inrEquivalent: number | null; expenseDate: string;
 }
 interface DashboardActivity {
   id: string; title: string; detail: string; date: string; amount: number; currency: string;
   kind: "income" | "expense" | "transfer";
+  exchangeRate?: number | null;
+  inrEquivalent?: number | null;
 }
 
 export default function DashboardOverview() {
@@ -91,6 +94,7 @@ export default function DashboardOverview() {
    * We no longer ask Supabase to identify the logged-in user.
    */
   const { user, accessToken, isLoading: authLoading } = useAuth();
+  const { displayCurrency } = useDisplayCurrency();
 
   // Dashboard financial data.
   const [data, setData] = useState<DashboardData>({
@@ -104,7 +108,6 @@ export default function DashboardOverview() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedCurrency, setSelectedCurrency] = useState("USD");
 
   /**
    * Use IntersectionObserver for scroll reveals instead of relying exclusively
@@ -204,45 +207,31 @@ export default function DashboardOverview() {
         (expense) => expense.expenseDate >= firstDay && expense.expenseDate <= lastDay
       );
 
-      // Keep every dashboard comparison inside one native currency. Summing
-      // USD and INR after applying a guessed global rate would make the result
-      // look precise while silently changing the historical meaning.
-      const monthlyIncomeRecords = incomeData.filter(
-        (item) => item.date >= firstDay && item.date <= lastDay
-      );
-      const monthlyTransferRecords = transfersData.filter(
-        (item) => item.status?.toLowerCase() === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
-      );
-      const sumByCurrency = <T,>(
+      // Convert source records independently using the rate stored on each row.
+      // A missing historical rate is not replaced with today's market rate.
+      const sumInDisplayCurrencies = <T,>(
         records: T[],
-        getCurrency: (record: T) => string,
-        getAmount: (record: T) => number,
-      ) => records.reduce<Record<string, number>>((totals, record) => {
-        const currency = getCurrency(record) || "USD";
-        totals[currency] = (totals[currency] ?? 0) + getAmount(record);
-        return totals;
-      }, {});
-      const monthlyIncomeByCurrency = sumByCurrency(
-        monthlyIncomeRecords,
-        (item) => item.currency,
-        (item) => Number(item.amount),
-      );
-      const monthlyExpensesByCurrency = sumByCurrency(
-        expensesData,
-        (item) => item.currency || "INR",
-        (item) => Number(item.amount),
-      );
-      const monthlyTransfersByCurrency = sumByCurrency(
-        monthlyTransferRecords,
-        (item) => item.currencySent || "USD",
-        (item) => Number(item.amountSent),
-      );
-      const activeLoanRecords = loansData.filter((loan) => loan.status === "active");
-      const loanBalancesByCurrency = sumByCurrency(
-        activeLoanRecords,
-        (loan) => loan.currency || "INR",
-        (loan) => Number(loan.currentBalance),
-      );
+        toRecord: (record: T) => { amount: number; currency: string; exchangeRate?: number | null; inrEquivalent?: number | null },
+      ) => (["USD", "INR"] as const).reduce<Record<string, number>>((totals, targetCurrency) => {
+        totals[targetCurrency] = roundCurrencyAmount(records.reduce((sum, record) => {
+          const converted = convertFinancialAmount(toRecord(record), targetCurrency)
+          return converted == null ? sum : sum + converted
+        }, 0))
+        return totals
+      }, {})
+      const monthlyIncomeByCurrency = sumInDisplayCurrencies(monthlyIncomeRecords, (item) => ({
+        amount: Number(item.amount), currency: item.currency, exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
+      }))
+      const monthlyExpensesByCurrency = sumInDisplayCurrencies(expensesData, (item) => ({
+        amount: Number(item.amount), currency: item.currency || "INR", exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
+      }))
+      const monthlyTransfersByCurrency = sumInDisplayCurrencies(monthlyTransferRecords, (item) => ({
+        amount: Number(item.amountSent), currency: item.currencySent || "USD", exchangeRate: item.usdToInrRate, inrEquivalent: item.inrEquivalent,
+      }))
+      const activeLoanRecords = loansData.filter((loan) => loan.status === "active")
+      const loanBalancesByCurrency = sumInDisplayCurrencies(activeLoanRecords, (loan) => ({
+        amount: Number(loan.currentBalance), currency: loan.currency || "INR", exchangeRate: loan.exchangeRate,
+      }))
       const activeLoans = activeLoanRecords.length;
 
       setData({
@@ -255,6 +244,8 @@ export default function DashboardOverview() {
             date: item.date,
             amount: Number(item.amount),
             currency: item.currency || "USD",
+            exchangeRate: item.exchangeRate,
+            inrEquivalent: item.inrEquivalent,
             kind: "income" as const,
           })),
           ...allExpensesData.map((item) => ({
@@ -264,6 +255,8 @@ export default function DashboardOverview() {
             date: item.expenseDate,
             amount: Number(item.amount),
             currency: item.currency || "INR",
+            exchangeRate: item.exchangeRate,
+            inrEquivalent: item.inrEquivalent,
             kind: "expense" as const,
           })),
           ...transfersData.map((item) => ({
@@ -273,6 +266,8 @@ export default function DashboardOverview() {
             date: item.transferDate,
             amount: Number(item.amountSent),
             currency: item.currencySent || "USD",
+            exchangeRate: item.usdToInrRate,
+            inrEquivalent: item.inrEquivalent,
             kind: "transfer" as const,
           })),
         ].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 6),
@@ -327,15 +322,6 @@ export default function DashboardOverview() {
   // 8. Dashboard UI
   // -----------------------------------------------------------------------------
 
-  const availableCurrencies = Array.from(new Set([
-    ...Object.keys(data.monthlyIncomeByCurrency),
-    ...Object.keys(data.monthlyExpensesByCurrency),
-    ...Object.keys(data.monthlyTransfersByCurrency),
-    ...Object.keys(data.loanBalancesByCurrency),
-  ])).sort();
-  const displayCurrency = availableCurrencies.includes(selectedCurrency)
-    ? selectedCurrency
-    : availableCurrencies[0] || "USD";
   const monthlyIncome = data.monthlyIncomeByCurrency[displayCurrency] ?? 0;
   const monthlyExpenses = data.monthlyExpensesByCurrency[displayCurrency] ?? 0;
   const monthlyTransfers = data.monthlyTransfersByCurrency[displayCurrency] ?? 0;
@@ -384,12 +370,7 @@ export default function DashboardOverview() {
       <section className="ft-overview-section ft-scroll-scene">
         <div className="ft-section-heading">
           <div><span className="ft-section-index">01 / AT A GLANCE</span><h2>Your financial snapshot</h2></div>
-          <div className="ft-overview-currency-control">
-            <label htmlFor="dashboard-currency">DISPLAY CURRENCY</label>
-            <select id="dashboard-currency" value={displayCurrency} onChange={(event) => setSelectedCurrency(event.target.value)}>
-              {(availableCurrencies.length ? availableCurrencies : [displayCurrency]).map((currency) => <option key={currency} value={currency}>{currency}</option>)}
-            </select>
-          </div>
+          <div className="ft-overview-currency-control"><span>DISPLAY CURRENCY</span><strong>{displayCurrency}</strong></div>
         </div>
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
@@ -425,7 +406,7 @@ export default function DashboardOverview() {
                 {item.kind === "income" ? <TrendingUp /> : item.kind === "expense" ? <ShoppingCart /> : <Send />}
               </span>
               <span className="ft-activity-copy"><strong>{item.title}</strong><small>{item.detail} · {new Date(`${item.date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</small></span>
-              <strong className={`ft-activity-amount is-${item.kind}`}>{item.kind === "income" ? "+" : "−"}{formatCurrency(item.amount, item.currency)}</strong>
+              <strong className={`ft-activity-amount is-${item.kind}`}>{item.kind === "income" ? "+" : "−"}{formatFinancialAmount(item, displayCurrency)}</strong>
             </div>
           ))}
         </div>
