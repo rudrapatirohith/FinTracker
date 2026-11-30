@@ -192,7 +192,6 @@ export default function TransactionHistoryPage() {
           console.warn(`Historical USD/INR rate unavailable for ${date}:`, rateError)
           return null
         }
-      }))
       })).then((rateResults) => {
         setHistoricalRates((previous) => {
           const next = { ...previous }
