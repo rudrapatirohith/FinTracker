@@ -45,8 +45,18 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md">
+    <main className="ft-auth-page ft-auth-recovery">
+      <aside className="ft-auth-story">
+        <div className="ft-auth-brand"><span className="ft-brand-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE</small></span></div>
+        <div className="ft-auth-story-content">
+          <span className="ft-auth-story-kicker">RECOVER ACCESS</span>
+          <h1>Your account,<br/>within reach.</h1>
+          <p>We’ll send a one-time reset link if an account exists for that email address.</p>
+        </div>
+        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+      </aside>
+      <section className="ft-auth-form-stage">
+      <Card className="ft-auth-card w-full max-w-[470px]">
         <CardHeader>
           <CardTitle>Reset your password</CardTitle>
           <CardDescription>Enter the email address associated with your FinTracker account.</CardDescription>
@@ -69,6 +79,7 @@ export default function ForgotPasswordPage() {
           </div>
         </CardContent>
       </Card>
+      </section>
     </main>
   )
 }

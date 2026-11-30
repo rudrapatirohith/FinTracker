@@ -138,6 +138,23 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
                         DATE '2026-01-23', 'completed')
                 """, owner.getId());
 
+        // Pending and failed transfers are records, but they are not realized
+        // cash outflows. Analytics must exclude both from completed transfer totals.
+        jdbc.update("""
+                INSERT INTO international_transfers
+                    (user_id, recipient_name, recipient_country, amount_sent, currency_sent,
+                     amount_received, currency_received, exchange_rate, transfer_date, status)
+                VALUES (?, 'Pending recipient', 'India', 200.00, 'USD', 16600.00, 'INR', 83.00,
+                        DATE '2026-01-24', 'pending')
+                """, owner.getId());
+        jdbc.update("""
+                INSERT INTO international_transfers
+                    (user_id, recipient_name, recipient_country, amount_sent, currency_sent,
+                     amount_received, currency_received, exchange_rate, transfer_date, status)
+                VALUES (?, 'Failed recipient', 'India', 300.00, 'USD', 24900.00, 'INR', 83.00,
+                        DATE '2026-01-25', 'failed')
+                """, owner.getId());
+
         // A paid scheduled payment should count; a pending one must not be included.
         // Its created_at defaults to the test execution date, but reporting deliberately uses due_date.
         jdbc.update("""
@@ -182,6 +199,7 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
                 .isEqualByComparingTo("100.00");
         assertThat(byMetricAndCurrency.get("TRANSFER:USD:Transfers").totalAmount())
                 .isEqualByComparingTo("100.00");
+        assertThat(byMetricAndCurrency.get("TRANSFER:USD:Transfers").recordCount()).isEqualTo(1);
         assertThat(byMetricAndCurrency.get("SCHEDULED_PAYMENT:USD:Utilities").totalAmount())
                 .isEqualByComparingTo("75.00");
         assertThat(byMetricAndCurrency.get("SCHEDULED_PAYMENT:USD:Utilities").recordCount())

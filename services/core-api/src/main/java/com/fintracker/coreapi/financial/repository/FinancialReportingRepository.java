@@ -72,15 +72,16 @@ public class FinancialReportingRepository {
 
                 UNION ALL
 
-                -- Source 4: international transfers. Report sent money only, not the converted
-                -- received amount or the transfer fee. All statuses are included to match the
-                -- existing frontend's all-transfer total, including pending transfers.
+                -- Source 4: completed international transfers. A pending transfer has not
+                -- left the account yet, and a failed transfer did not complete; neither belongs
+                -- in realized cash flow. Count only the sent amount, never the converted received
+                -- amount or the fee, so one transfer is represented exactly once.
                 SELECT transfer_date AS event_date, 'TRANSFER' AS metric,
                        'Transfers' AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency_sent), ''), 'USD')) AS currency,
                        amount_sent AS amount
                 FROM international_transfers
-                WHERE user_id = ?
+                WHERE user_id = ? AND LOWER(COALESCE(status, '')) = 'completed'
 
                 UNION ALL
 

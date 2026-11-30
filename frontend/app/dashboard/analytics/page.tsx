@@ -2,67 +2,39 @@
 
 export const dynamic = "force-dynamic"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import {
-  LineChart,
-  Line,
-  BarChart,
+  Area,
+  AreaChart,
   Bar,
-  PieChart,
-  Pie,
+  BarChart,
+  CartesianGrid,
   Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from "recharts"
 import {
+  Activity,
+  Banknote,
+  ArrowDownRight,
+  ArrowUpDown,
+  CalendarDays,
+  CreditCard,
+  Landmark,
+  Receipt,
+  RefreshCw,
   TrendingUp,
-  TrendingDown,
-  DollarSign,
-  PiggyBank,
-  Target,
-  ArrowUpRight,
 } from "lucide-react"
-import { toUSD, formatUSDDisplay } from "@/lib/utils"
-
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"]
-
-interface MonthlyTrend {
-  month: string
-  income: number
-  expenses: number
-  net: number
-}
-
-interface WeeklySpend {
-  week: string
-  amount: number
-}
-
-interface CategoryData {
-  category: string
-  amount: number
-  percentage: number
-}
-
-interface AnalyticsState {
-  totalIncome: number
-  totalExpenses: number
-  netSavings: number
-  savingsRate: number
-  monthlyTrends: MonthlyTrend[]
-  weeklySpend: WeeklySpend[]
-  categoryBreakdown: CategoryData[]
-}
+import { formatCurrency } from "@/lib/utils"
 
 interface FinancialTrendRow {
   period: string
@@ -81,393 +53,422 @@ interface FinancialReportRow {
   snapshotDate: string | null
 }
 
+interface AnalyticsRows {
+  monthly: FinancialTrendRow[]
+  weekly: FinancialTrendRow[]
+  categories: FinancialReportRow[]
+}
+
+interface MonthPoint {
+  key: string
+  month: string
+  income: number
+  spending: number
+  debtService: number
+  transfers: number
+  net: number
+}
+
+interface WeekPoint {
+  week: string
+  spending: number
+  debtService: number
+  transfers: number
+}
+
+interface CategoryPoint {
+  category: string
+  amount: number
+  count: number
+  percentage: number
+}
+
+interface PeriodTotals {
+  income: number
+  spending: number
+  debtService: number
+  transfers: number
+  outflow: number
+  net: number
+  records: number
+}
+
+const CHART_COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
+]
+
+const INCOME_METRICS = new Set(["INCOME", "TRANSACTION_INCOME"])
+const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE"])
+const DEBT_METRICS = new Set(["LOAN_PAYMENT", "SCHEDULED_PAYMENT"])
+const NON_ACTIVITY_METRICS = new Set(["LOAN_OUTSTANDING"])
+
+function addMetric(totals: PeriodTotals, metric: string, amount: number, count: number) {
+  if (INCOME_METRICS.has(metric)) totals.income += amount
+  else if (SPENDING_METRICS.has(metric)) totals.spending += amount
+  else if (DEBT_METRICS.has(metric)) totals.debtService += amount
+  else if (metric === "TRANSFER") totals.transfers += amount
+  totals.records += count
+}
+
+function finishTotals(totals: PeriodTotals): PeriodTotals {
+  totals.outflow = totals.spending + totals.debtService + totals.transfers
+  totals.net = totals.income - totals.outflow
+  return totals
+}
+
+function emptyTotals(): PeriodTotals {
+  return { income: 0, spending: 0, debtService: 0, transfers: 0, outflow: 0, net: 0, records: 0 }
+}
+
+function localDate(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+function currencyFormat(amount: number, currency: string) {
+  try {
+    return formatCurrency(amount, currency)
+  } catch {
+    return `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`
+  }
+}
+
+function deltaLabel(current: number, previous: number) {
+  if (previous === 0) return current === 0 ? "No change" : "New activity"
+  const delta = ((current - previous) / Math.abs(previous)) * 100
+  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`
+}
+
+function metricForRow(row: FinancialTrendRow) {
+  return row.metric
+}
+
 export default function AnalyticsPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
-  const [data, setData] = useState<AnalyticsState | null>(null)
+  const [rows, setRows] = useState<AnalyticsRows | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
   const [selectedPeriod, setSelectedPeriod] = useState("6months")
+  const [selectedCurrency, setSelectedCurrency] = useState("USD")
+
+  const monthsBack = selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
 
   const fetchAnalyticsData = useCallback(async () => {
     if (authLoading) return
     if (!accessToken) {
-      setData(null)
+      setRows(null)
       setLoading(false)
       return
     }
 
     setLoading(true)
+    setError("")
     try {
-      const endDate = new Date()
-      const startDate = new Date()
-      const monthsBack = selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
-      // Include the current month plus the preceding months so the selected period
-      // matches the legacy UI's 3/6/12 calendar-month buckets.
-      startDate.setMonth(endDate.getMonth() - monthsBack + 1)
-      startDate.setDate(1)
+      const today = new Date()
+      const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
+      const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
+      const from = localDate(previousStart)
+      const to = localDate(today)
+      const currentFrom = localDate(currentStart)
+      const currentTo = localDate(today)
 
-      // Use local calendar dates rather than UTC conversion so users west/east
-      // of UTC do not accidentally shift the reporting window by one day.
-      const asLocalDate = (date: Date) => {
-        const year = date.getFullYear()
-        const month = String(date.getMonth() + 1).padStart(2, "0")
-        const day = String(date.getDate()).padStart(2, "0")
-        return `${year}-${month}-${day}`
-      }
-      const query = `?from=${asLocalDate(startDate)}&to=${asLocalDate(endDate)}`
-      const [monthlyRows, weeklyRows, categoryRows] = await Promise.all([
-        apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}${query}`, accessToken),
-        apiRequest<FinancialTrendRow[]>(`${API.analyticsWeeklyTrends}${query}`, accessToken),
-        apiRequest<FinancialReportRow[]>(`${API.analyticsCategories}${query}`, accessToken),
+      // Trend endpoints return source-specific, currency-separated rows.
+      // Fetch two equal windows so comparisons use real prior-period activity.
+      // Category totals are fetched for the current window only.
+      const [monthly, weekly, categories] = await Promise.all([
+        apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}?from=${from}&to=${to}`, accessToken),
+        apiRequest<FinancialTrendRow[]>(`${API.analyticsWeeklyTrends}?from=${currentFrom}&to=${currentTo}`, accessToken),
+        apiRequest<FinancialReportRow[]>(`${API.analyticsCategories}?from=${currentFrom}&to=${currentTo}`, accessToken),
       ])
 
-      const monthBuckets: Record<string, { income: number; expenses: number }> = {}
-      for (let index = 0; index < monthsBack; index++) {
-        const month = new Date(startDate.getFullYear(), startDate.getMonth() + index, 1)
-        const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`
-        monthBuckets[key] = { income: 0, expenses: 0 }
-      }
-
-      monthlyRows.forEach((row) => {
-        const bucket = monthBuckets[row.period]
-        if (!bucket) return
-        const amount = toUSD(Number(row.totalAmount), row.currency || "USD")
-        if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME") {
-          bucket.income += amount
-        } else {
-          bucket.expenses += amount
-        }
-      })
-
-      const monthlyTrends: MonthlyTrend[] = Object.entries(monthBuckets).map(([period, values]) => {
-        const date = new Date(`${period}-01T00:00:00`)
-        return {
-          month: date.toLocaleDateString("en-US", { month: "short", year: "2-digit" }),
-          income: Math.round(values.income * 100) / 100,
-          expenses: Math.round(values.expenses * 100) / 100,
-          net: Math.round((values.income - values.expenses) * 100) / 100,
-        }
-      })
-
-      const weeklyMap = new Map<string, number>()
-      weeklyRows.forEach((row) => {
-        if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME") return
-        const weekStart = row.period
-        weeklyMap.set(weekStart, (weeklyMap.get(weekStart) ?? 0) + toUSD(Number(row.totalAmount), row.currency || "USD"))
-      })
-      const weeklySpend: WeeklySpend[] = Array.from(weeklyMap.entries())
-        .sort(([left], [right]) => left.localeCompare(right))
-        .slice(-8)
-        .map(([weekStart, amount]) => ({
-          week: new Date(`${weekStart}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-          amount: Math.round(amount * 100) / 100,
-        }))
-
-      const categoryTotals = new Map<string, number>()
-      categoryRows.forEach((row) => {
-        if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME" || row.metric === "LOAN_OUTSTANDING") return
-        const category = row.category || "Other"
-        categoryTotals.set(category, (categoryTotals.get(category) ?? 0) + toUSD(Number(row.totalAmount), row.currency || "USD"))
-      })
-      const totalCategorySpend = Array.from(categoryTotals.values()).reduce((sum, value) => sum + value, 0)
-      const categoryBreakdown: CategoryData[] = Array.from(categoryTotals.entries())
-        .map(([category, amount]) => ({
-          category,
-          amount: Math.round(amount * 100) / 100,
-          percentage: totalCategorySpend > 0 ? (amount / totalCategorySpend) * 100 : 0,
-        }))
-        .sort((left, right) => right.amount - left.amount)
-        .slice(0, 6)
-
-      const totalIncome = monthlyTrends.reduce((sum, month) => sum + month.income, 0)
-      const totalExpenses = monthlyTrends.reduce((sum, month) => sum + month.expenses, 0)
-      const netSavings = totalIncome - totalExpenses
-      const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0
-
-      setData({ totalIncome, totalExpenses, netSavings, savingsRate, monthlyTrends, weeklySpend, categoryBreakdown })
-    } catch (error) {
-      console.error("Error fetching analytics data:", error)
-      setData(null)
+      setRows({ monthly, weekly, categories })
+    } catch (requestError) {
+      console.error("Analytics request failed:", requestError)
+      setRows(null)
+      setError(requestError instanceof Error ? requestError.message : "We couldn't load your analytics.")
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, selectedPeriod])
+  }, [accessToken, authLoading, monthsBack])
 
   useEffect(() => {
     void fetchAnalyticsData()
   }, [fetchAnalyticsData])
 
-  const formatDollar = (value: number) => `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+  const availableCurrencies = useMemo(() => {
+    if (!rows) return ["USD"]
+    return Array.from(new Set([
+      ...rows.monthly.map((row) => row.currency),
+      ...rows.categories.map((row) => row.currency),
+    ].filter(Boolean))).sort()
+  }, [rows])
 
-  if (loading) {
+  const currency = availableCurrencies.includes(selectedCurrency)
+    ? selectedCurrency
+    : availableCurrencies[0] || "USD"
+
+  const analytics = useMemo(() => {
+    if (!rows) return null
+
+    const today = new Date()
+    const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
+    const currentStartKey = `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
+
+    const monthMap = new Map<string, MonthPoint>()
+    for (let index = 0; index < monthsBack; index++) {
+      const date = new Date(currentStart.getFullYear(), currentStart.getMonth() + index, 1)
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+      monthMap.set(key, {
+        key,
+        month: date.toLocaleDateString("en-US", { month: "short" }),
+        income: 0,
+        spending: 0,
+        debtService: 0,
+        transfers: 0,
+        net: 0,
+      })
+    }
+
+    const current = emptyTotals()
+    const previous = emptyTotals()
+    const monthValues = Array.from(monthMap.values())
+
+    rows.monthly
+      .filter((row) => row.currency === currency && !NON_ACTIVITY_METRICS.has(metricForRow(row)))
+      .forEach((row) => {
+        const point = monthMap.get(row.period)
+        if (point) {
+          if (INCOME_METRICS.has(row.metric)) point.income += Number(row.totalAmount)
+          else if (SPENDING_METRICS.has(row.metric)) point.spending += Number(row.totalAmount)
+          else if (DEBT_METRICS.has(row.metric)) point.debtService += Number(row.totalAmount)
+          else if (row.metric === "TRANSFER") point.transfers += Number(row.totalAmount)
+        }
+
+        if (row.period >= currentStartKey) {
+          addMetric(current, row.metric, Number(row.totalAmount), row.recordCount)
+        } else {
+          addMetric(previous, row.metric, Number(row.totalAmount), row.recordCount)
+        }
+      })
+
+    monthValues.forEach((point) => {
+      point.net = point.income - point.spending - point.debtService - point.transfers
+    })
+
+    finishTotals(current)
+    finishTotals(previous)
+
+    const weeklyMap = new Map<string, WeekPoint>()
+    rows.weekly
+      .filter((row) => row.currency === currency && !NON_ACTIVITY_METRICS.has(row.metric))
+      .forEach((row) => {
+        const point = weeklyMap.get(row.period) || {
+          week: new Date(`${row.period}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          spending: 0,
+          debtService: 0,
+          transfers: 0,
+        }
+        if (SPENDING_METRICS.has(row.metric)) point.spending += Number(row.totalAmount)
+        else if (DEBT_METRICS.has(row.metric)) point.debtService += Number(row.totalAmount)
+        else if (row.metric === "TRANSFER") point.transfers += Number(row.totalAmount)
+        weeklyMap.set(row.period, point)
+      })
+
+    const categoryMap = new Map<string, CategoryPoint>()
+    rows.categories
+      .filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric))
+      .forEach((row) => {
+        const category = row.category || "Uncategorized"
+        const point = categoryMap.get(category) || { category, amount: 0, count: 0, percentage: 0 }
+        point.amount += Number(row.totalAmount)
+        point.count += row.recordCount
+        categoryMap.set(category, point)
+      })
+
+    const categoryTotal = Array.from(categoryMap.values()).reduce((sum, item) => sum + item.amount, 0)
+    const categories = Array.from(categoryMap.values())
+      .map((item) => ({ ...item, percentage: categoryTotal > 0 ? (item.amount / categoryTotal) * 100 : 0 }))
+      .sort((left, right) => right.amount - left.amount)
+
+    const incomeSourceMap = new Map<string, CategoryPoint>()
+    rows.categories
+      .filter((row) => row.currency === currency && INCOME_METRICS.has(row.metric))
+      .forEach((row) => {
+        const source = row.category || "Uncategorized"
+        const point = incomeSourceMap.get(source) || { category: source, amount: 0, count: 0, percentage: 0 }
+        point.amount += Number(row.totalAmount)
+        point.count += row.recordCount
+        incomeSourceMap.set(source, point)
+      })
+    const incomeSourceTotal = Array.from(incomeSourceMap.values()).reduce((sum, item) => sum + item.amount, 0)
+    const incomeSources = Array.from(incomeSourceMap.values())
+      .map((item) => ({ ...item, percentage: incomeSourceTotal > 0 ? (item.amount / incomeSourceTotal) * 100 : 0 }))
+      .sort((left, right) => right.amount - left.amount)
+
+    const debtRows = rows.categories.filter((row) => row.currency === currency && row.metric === "LOAN_OUTSTANDING")
+    const currentDebt = debtRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
+    const debtSnapshotDate = debtRows.find((row) => row.snapshotDate)?.snapshotDate ?? null
+
+    return {
+      current,
+      previous,
+      monthly: monthValues,
+      weekly: Array.from(weeklyMap.entries()).sort(([left], [right]) => left.localeCompare(right)).slice(-10).map(([, value]) => value),
+      categories,
+      incomeSources,
+      currentDebt,
+      debtSnapshotDate,
+      savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
+      comparisonLabel: `vs preceding ${monthsBack}-month window`,
+    }
+  }, [rows, currency, monthsBack])
+
+  const format = (value: number) => currencyFormat(value, currency)
+
+  if (loading || authLoading) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-          <p className="text-muted-foreground">Detailed insights into your financial patterns</p>
+      <div className="ft-page-workspace ft-analytics-page space-y-6">
+        <div className="ft-analytics-heading"><div><span className="ft-analytics-kicker">FINANCIAL INTELLIGENCE / 01</span><h1>Analytics</h1><p>Understand the movement behind your money.</p></div></div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((item) => <Card key={item} className="ft-analytics-metric"><CardContent className="space-y-3 p-5"><div className="h-3 w-24 animate-pulse rounded bg-muted" /><div className="h-8 w-36 animate-pulse rounded bg-muted" /><div className="h-3 w-28 animate-pulse rounded bg-muted" /></CardContent></Card>)}
         </div>
-        <div className="grid gap-4 md:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <div className="h-4 bg-muted rounded w-24 animate-pulse" />
-              </CardHeader>
-              <CardContent>
-                <div className="h-8 bg-muted rounded w-32 animate-pulse" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <Card>
-          <CardContent className="h-64 bg-muted rounded animate-pulse mt-6" />
-        </Card>
+        <Card className="ft-analytics-panel"><CardContent className="h-[360px] animate-pulse bg-muted/50" /></Card>
       </div>
     )
   }
 
-  if (!data) return null
+  if (!analytics) {
+    return (
+      <div className="ft-page-workspace ft-analytics-page space-y-5">
+        <div className="ft-analytics-heading"><div><span className="ft-analytics-kicker">FINANCIAL INTELLIGENCE / 01</span><h1>Analytics</h1><p>Understand the movement behind your money.</p></div><button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()}><RefreshCw size={15} /> Retry</button></div>
+        <Card className="ft-analytics-empty"><CardContent className="py-14 text-center"><Activity className="mx-auto mb-4 h-8 w-8 text-muted-foreground" /><h2 className="text-lg font-semibold">Your analysis is taking a pause</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{error || "Sign in again to load your financial activity."}</p></CardContent></Card>
+      </div>
+    )
+  }
 
-  const donutData = data.categoryBreakdown.map((c) => ({ name: c.category, value: c.amount }))
+  const netPositive = analytics.current.net >= 0
+  const currencyCount = availableCurrencies.length
+  const chartCategories = analytics.categories.length > 7
+    ? [
+        ...analytics.categories.slice(0, 6),
+        analytics.categories.slice(6).reduce((other, item) => ({
+          category: "Other",
+          amount: other.amount + item.amount,
+          count: other.count + item.count,
+          percentage: other.percentage + item.percentage,
+        }), { category: "Other", amount: 0, count: 0, percentage: 0 }),
+      ]
+    : analytics.categories
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="ft-page-workspace ft-analytics-page space-y-7">
+      <header className="ft-analytics-heading ft-scroll-scene">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-          <p className="text-muted-foreground">Detailed insights into your financial patterns</p>
+          <span className="ft-analytics-kicker">FINANCIAL INTELLIGENCE / 01</span>
+          <h1>See the shape of your money.</h1>
+          <p>One clear view of what came in, what went out, and what stayed with you.</p>
         </div>
-        <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-          <SelectTrigger className="w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="3months">Last 3 Months</SelectItem>
-            <SelectItem value="6months">Last 6 Months</SelectItem>
-            <SelectItem value="1year">Last Year</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+        <div className="ft-analytics-controls">
+          <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem></SelectContent></Select></label>
+          <label><span>CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
+          <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
+        </div>
+      </header>
 
-      {/* Stat Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-            <DollarSign className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatUSDDisplay(data.totalIncome)}</div>
-            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-              <ArrowUpRight className="h-3 w-3" /> Period total
-            </p>
-          </CardContent>
-        </Card>
+      {error && <div className="ft-analytics-error" role="alert">{error}</div>}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatUSDDisplay(data.totalExpenses)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Period total</p>
-          </CardContent>
-        </Card>
+      <section className="ft-analytics-lead ft-scroll-scene">
+        <div className="ft-analytics-lead-copy">
+          <span className="ft-analytics-kicker">NET CASH FLOW / SELECTED PERIOD</span>
+          <strong className={netPositive ? "is-positive" : "is-negative"}>{format(analytics.current.net)}</strong>
+          <p>{netPositive ? "More money entered than left" : "More money left than entered"} during this period.</p>
+          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
+        </div>
+        <div className="ft-analytics-lead-side">
+          <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as CSSProperties}>
+            <div><strong>{analytics.savingsRate.toFixed(1)}%</strong><span>NET RETAINED</span></div>
+          </div>
+          <p>Net cash flow as a share of recorded income. This is not an investment or savings-account balance.</p>
+        </div>
+      </section>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Savings</CardTitle>
-            <PiggyBank className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${data.netSavings >= 0 ? "text-blue-600" : "text-red-600"}`}>
-              {formatUSDDisplay(data.netSavings)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">Income minus expenses</p>
-          </CardContent>
-        </Card>
+      <section className="ft-analytics-metrics ft-scroll-scene">
+        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{deltaLabel(analytics.current.income, analytics.previous.income)} {analytics.comparisonLabel}</small></article>
+        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{deltaLabel(analytics.current.spending, analytics.previous.spending)} {analytics.comparisonLabel}</small></article>
+        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> DEBT &amp; BILLS PAID</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments and paid scheduled bills</small></article>
+        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
+      </section>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
-            <Target className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${data.savingsRate >= 20 ? "text-green-600" : data.savingsRate >= 10 ? "text-yellow-600" : "text-red-600"}`}>
-              {data.savingsRate.toFixed(1)}%
-            </div>
-            <Progress value={Math.min(Math.max(data.savingsRate, 0), 100)} className="mt-2 h-1.5" />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Line Chart — Monthly Income vs Expenses */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" />
-            Monthly Income vs Expenses
-          </CardTitle>
-          <CardDescription>Income and expense trends over the selected period (USD)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={data.monthlyTrends} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis dataKey="month" tick={{ fontSize: 12 }} className="text-muted-foreground" />
-              <YAxis tickFormatter={formatDollar} tick={{ fontSize: 12 }} className="text-muted-foreground" />
-              <Tooltip
-                formatter={(value: number) => formatUSDDisplay(value)}
-                contentStyle={{
-                  backgroundColor: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
-                  borderRadius: "8px",
-                  color: "hsl(var(--foreground))",
-                }}
-              />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey="income"
-                stroke="#10b981"
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                name="Income"
-              />
-              <Line
-                type="monotone"
-                dataKey="expenses"
-                stroke="#ef4444"
-                strokeWidth={2}
-                dot={{ r: 4 }}
-                name="Expenses"
-              />
-              <Line
-                type="monotone"
-                dataKey="net"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-                dot={{ r: 3 }}
-                name="Net"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      {/* Donut + Bar Charts row */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Donut — Spending by Category */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Spending by Category</CardTitle>
-            <CardDescription>Breakdown of expenses across categories (USD)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {donutData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={260}>
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={110}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {donutData.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value: number) => formatUSDDisplay(value)}
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "8px",
-                      color: "hsl(var(--foreground))",
-                    }}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
-                No expense data for this period
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Bar Chart — Weekly Spending */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Weekly Spending Pattern</CardTitle>
-            <CardDescription>Spending distribution over the last 8 weeks (USD)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data.weeklySpend} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="week" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-                <YAxis tickFormatter={formatDollar} tick={{ fontSize: 11 }} className="text-muted-foreground" />
-                <Tooltip
-                  formatter={(value: number) => formatUSDDisplay(value)}
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px",
-                    color: "hsl(var(--foreground))",
-                  }}
-                />
-                <Bar dataKey="amount" name="Spending" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
+      <section className="ft-analytics-section ft-scroll-scene">
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Pending and failed transfers are excluded from realized cash flow.</p></div><Badge variant="outline">{currency} · {monthsBack} months</Badge></div>
+        <Card className="ft-analytics-panel">
+          <CardContent className="p-5 pt-6">
+            <div className="ft-analytics-legend"><span><i className="income" />Income</span><span><i className="spending" />Spending</span><span><i className="debt" />Debt &amp; bills</span><span><i className="transfer" />Transfers</span></div>
+            <ResponsiveContainer width="100%" height={330}>
+              <AreaChart data={analytics.monthly} margin={{ top: 12, right: 10, left: 2, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="ftIncomeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--chart-2))" stopOpacity={0.25} /><stop offset="100%" stopColor="hsl(var(--chart-2))" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="ftSpendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--chart-3))" stopOpacity={0.2} /><stop offset="100%" stopColor="hsl(var(--chart-3))" stopOpacity={0} /></linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={12} />
+                <YAxis axisLine={false} tickLine={false} tickMargin={10} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value)} />
+                <Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12, boxShadow: "0 16px 40px hsl(var(--ft-shadow) / .16)" }} />
+                <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-2))" strokeWidth={2.5} fill="url(#ftIncomeFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
+                <Area type="monotone" dataKey="spending" name="Everyday spending" stroke="hsl(var(--chart-3))" strokeWidth={2} fill="url(#ftSpendFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area type="monotone" dataKey="debtService" name="Debt & bills" stroke="hsl(var(--chart-4))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area type="monotone" dataKey="transfers" name="Transfers" stroke="hsl(var(--chart-5))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
+              </AreaChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
-      {/* Top Spending Categories */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Top Spending Categories</CardTitle>
-          <CardDescription>Ranked by total spend with progress indicators</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {data.categoryBreakdown.length === 0 ? (
-            <p className="text-muted-foreground text-sm text-center py-8">No spending data available</p>
-          ) : (
-            <div className="space-y-5">
-              {data.categoryBreakdown.map((cat, index) => (
-                <div key={cat.category} className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="inline-block w-3 h-3 rounded-full"
-                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                      />
-                      <span className="font-medium text-sm">{cat.category}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm">{formatUSDDisplay(cat.amount)}</span>
-                      <Badge variant="outline" className="text-xs">
-                        {cat.percentage.toFixed(1)}%
-                      </Badge>
-                    </div>
-                  </div>
-                  <Progress
-                    value={cat.percentage}
-                    className="h-2"
-                    style={{ "--progress-color": COLORS[index % COLORS.length] } as React.CSSProperties}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <section className="ft-analytics-grid ft-scroll-scene">
+        <Card className="ft-analytics-panel">
+          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">02 / SPENDING MIX</span><CardTitle>What everyday spending is made of</CardTitle><CardDescription>Only expense records are included here. Loan payments and transfers stay separate.</CardDescription></div></CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-[minmax(170px,.85fr)_1fr] md:items-center">
+            {analytics.categories.length > 0 ? <>
+              <div className="relative h-[230px]">
+                <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartCategories} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{chartCategories.map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
+                <div className="ft-analytics-donut-center"><strong>{format(analytics.current.spending)}</strong><span>EVERYDAY SPEND</span></div>
+              </div>
+              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div>
+            </> : <div className="ft-analytics-no-data"><Receipt size={22} /><strong>No everyday spending recorded</strong><span>Once expense records are available, category analysis will appear here.</span></div>}
+          </CardContent>
+        </Card>
+
+        <Card className="ft-analytics-panel">
+          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">03 / WEEKLY RHYTHM</span><CardTitle>Outflow through the weeks</CardTitle><CardDescription>Spending, debt and bills, and completed transfers — separated by type.</CardDescription></div></CardHeader>
+          <CardContent className="pt-2">
+            {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value: number) => format(value)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar dataKey="debtService" name="Debt & bills" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
+            <div className="ft-analytics-weekly-note"><span><ArrowDownRight size={14} /> Cash leaving your tracked records</span><strong>{format(analytics.current.outflow)}</strong></div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="ft-analytics-section ft-scroll-scene">
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">04 / INCOME COMPOSITION</span><h2>Where your income comes from</h2><p>Recorded income sources in the selected currency, ranked by contribution.</p></div></div>
+        <Card className="ft-analytics-panel">
+          <CardContent className="grid gap-5 p-5 md:grid-cols-[minmax(180px,.55fr)_1fr] md:items-center">
+            <div className="ft-income-source-summary"><span>RECORDED INCOME</span><strong>{format(analytics.current.income)}</strong><small>{analytics.incomeSources.reduce((sum, item) => sum + item.count, 0)} income records in this period</small></div>
+            {analytics.incomeSources.length > 0 ? <div className="ft-income-source-list">{analytics.incomeSources.map((item, index) => <div className="ft-income-source-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div> : <div className="ft-analytics-no-data"><Banknote size={22} /><strong>No income sources recorded</strong><span>Income source analysis will appear when records are available.</span></div>}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="ft-analytics-balance-band ft-scroll-scene">
+        <div><span className="ft-analytics-kicker">05 / CURRENT OBLIGATIONS</span><h2>Debt is a balance, not a monthly expense.</h2><p>Outstanding principal is shown separately from payments made during the selected period.</p></div>
+        <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong>{format(analytics.currentDebt)}</strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
+      </section>
+
+      <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>
     </div>
   )
 }

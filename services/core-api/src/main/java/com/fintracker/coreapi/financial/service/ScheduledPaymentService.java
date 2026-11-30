@@ -100,6 +100,8 @@ public class ScheduledPaymentService {
                 request.paymentName().trim(),
                 request.amount(),
                 currency,
+                request.exchangeRate(),
+                request.inrEquivalent(),
                 request.category(),
                 request.recipient(),
                 request.dueDate(),

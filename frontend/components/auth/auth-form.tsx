@@ -29,6 +29,7 @@ import {
 } from "@/lib/api";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +51,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 
 import {
-  DollarSign,
   Mail,
   Lock,
   User,
@@ -103,7 +103,7 @@ async function getBackendErrorMessage(
 // 2. Authentication form component
 // -----------------------------------------------------------------------------
 
-export default function AuthForm() {
+export default function AuthForm({ initialTab = "signin" }: { initialTab?: "signin" | "signup" }) {
   // ---------------------------------------------------------------------------
   // Form state
   // ---------------------------------------------------------------------------
@@ -137,7 +137,7 @@ export default function AuthForm() {
   const [message, setMessage] = useState("");
 
   // Controls which authentication tab is currently visible.
-  const [activeTab, setActiveTab] = useState("signin");
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Next.js navigation.
   const router = useRouter();
@@ -382,6 +382,13 @@ export default function AuthForm() {
    * Clears old messages when the user switches between Sign In and Sign Up.
    */
   const handleTabChange = (value: string) => {
+    // Radix Tabs exposes a string callback, while this form supports only
+    // the two known authentication modes. Narrow the value before updating
+    // the strongly typed state so an unexpected tab value cannot enter it.
+    if (value !== "signin" && value !== "signup") {
+      return;
+    }
+
     setActiveTab(value);
     setError("");
     setMessage("");
@@ -392,29 +399,40 @@ export default function AuthForm() {
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="space-y-4 text-center">
-          <div className="flex items-center justify-center gap-2">
-            <div className="bg-primary rounded-lg p-2">
-              <DollarSign className="h-6 w-6 text-primary-foreground" />
-            </div>
-
-            <div className="flex items-center gap-1">
-              <DollarSign className="h-5 w-5 text-primary" />
-              <span className="text-2xl font-bold">
-                FinanceTracker
-              </span>
-            </div>
+    <div className="ft-auth-page">
+      <aside className="ft-auth-story">
+        <div className="ft-auth-brand"><span className="ft-brand-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE</small></span></div>
+        <div className="ft-auth-story-content">
+          <span className="ft-auth-story-kicker">A CLEARER FINANCIAL PICTURE</span>
+          <h1>See your money<br /><em>with new clarity.</em></h1>
+          <p>Bring income, spending, transfers and repayments into one considered view. Make the next decision with confidence.</p>
+        </div>
+        <div className="ft-auth-constellation ft-auth-financial-scene" aria-label="Illustrative financial dashboard preview">
+          <div className="ft-auth-scene-heading"><span>FINTRACKER / LIVE PREVIEW</span><i><b/> SAMPLE DATA</i></div>
+          <div className="ft-auth-scene-balance"><small>YOUR FINANCIAL PICTURE</small><strong>Everything, <em>in context.</em></strong><span>Three currencies. One considered workspace.</span></div>
+          <div className="ft-auth-scene-currencies">
+            <div><small>USD</small><strong>$12,840</strong><i>+4.8% <b>THIS MONTH</b></i></div>
+            <div><small>EUR</small><strong>€3,240</strong><i>8 <b>RECORDS</b></i></div>
+            <div><small>INR</small><strong>₹84,500</strong><i>5 <b>RECORDS</b></i></div>
           </div>
+          <div className="ft-auth-scene-chart"><div><span>MONTHLY MOVEMENT</span><b>USD · SAMPLE</b></div><section><i style={{ "--bar": "34%" } as React.CSSProperties}></i><i style={{ "--bar": "49%" } as React.CSSProperties}></i><i style={{ "--bar": "42%" } as React.CSSProperties}></i><i style={{ "--bar": "61%" } as React.CSSProperties}></i><i style={{ "--bar": "52%" } as React.CSSProperties}></i><i style={{ "--bar": "73%" } as React.CSSProperties}></i><i style={{ "--bar": "58%" } as React.CSSProperties}></i><i style={{ "--bar": "84%" } as React.CSSProperties}></i><i style={{ "--bar": "69%" } as React.CSSProperties}></i><i style={{ "--bar": "92%" } as React.CSSProperties}></i><i style={{ "--bar": "76%" } as React.CSSProperties}></i><i style={{ "--bar": "64%" } as React.CSSProperties}></i><i style={{ "--bar": "88%" } as React.CSSProperties}></i><i style={{ "--bar": "72%" } as React.CSSProperties}></i></section><footer><span>INCOME <b>$5,420</b></span><span>EXPENSES <b>$2,184</b></span></footer></div>
+          <div className="ft-auth-scene-foot"><span><i/> RECORDS, CONNECTED</span><span>PRIVATE WORKSPACE</span></div>
+        </div>
+        <div className="ft-auth-story-footer"><span>YOUR FINANCIAL WORKSPACE</span><span>FINTRACKER / 01</span></div>
+      </aside>
+      <section className="ft-auth-form-stage">
+      <div className="ft-auth-topbar"><Link href="/" className="ft-auth-home-link">← Back to FinTracker</Link><ThemeToggle /></div>
+      <Card className="ft-auth-card w-full max-w-[470px] shadow-xl">
+        <CardHeader className="space-y-4 text-center">
+          <div className="ft-auth-form-eyebrow">YOUR PERSONAL FINANCIAL WORKSPACE</div>
 
           <div>
             <CardTitle className="text-2xl">
-              Welcome
+              {activeTab === "signin" ? "Welcome back." : "Start with a clearer picture."}
             </CardTitle>
 
             <CardDescription>
-              Sign in to your account or create a new one
+              {activeTab === "signin" ? "Sign in to pick up where you left off." : "Create your private workspace in a few simple steps."}
             </CardDescription>
           </div>
         </CardHeader>
@@ -492,12 +510,12 @@ export default function AuthForm() {
             onValueChange={handleTabChange}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="signin">
+            <TabsList className="ft-auth-tabs-list grid w-full grid-cols-2">
+              <TabsTrigger className="ft-auth-tab-trigger" value="signin">
                 Sign In
               </TabsTrigger>
 
-              <TabsTrigger value="signup">
+              <TabsTrigger className="ft-auth-tab-trigger" value="signup">
                 Sign Up
               </TabsTrigger>
             </TabsList>
@@ -753,6 +771,7 @@ export default function AuthForm() {
           </Tabs>
         </CardContent>
       </Card>
+      </section>
     </div>
   );
 }

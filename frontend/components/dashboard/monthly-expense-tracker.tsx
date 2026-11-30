@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -92,12 +92,7 @@ export default function MonthlyExpenseTracker() {
     exchange_rate: "",
   })
 
-  useEffect(() => {
-    fetchExpenses()
-    fetchCurrentExchangeRate()
-  }, [])
-
-  const fetchCurrentExchangeRate = async () => {
+  const fetchCurrentExchangeRate = useCallback(async () => {
     setFetchingRate(true)
     try {
       const rate = await getCurrentExchangeRate()
@@ -108,9 +103,9 @@ export default function MonthlyExpenseTracker() {
     } finally {
       setFetchingRate(false)
     }
-  }
+  }, [])
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view expenses.")
       setLoading(false)
@@ -134,7 +129,12 @@ export default function MonthlyExpenseTracker() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchExpenses()
+    void fetchCurrentExchangeRate()
+  }, [fetchExpenses, fetchCurrentExchangeRate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -507,7 +507,7 @@ export default function MonthlyExpenseTracker() {
                           disabled={fetchingRate}
                         >
                           <RefreshCw className={`mr-2 h-4 w-4 ${fetchingRate ? "animate-spin" : ""}`} />
-                          Get Live Rate
+                          Refresh rate
                         </Button>
                       </div>
                       <Input
@@ -537,7 +537,7 @@ export default function MonthlyExpenseTracker() {
                               </span>
                             </div>
                             <div className="text-xs mt-1">
-                              Rate: ₹{formData.exchange_rate} per $1 (Live: ₹{currentExchangeRate})
+                              Rate: ₹{formData.exchange_rate} per $1 (reference: ₹{currentExchangeRate})
                             </div>
                           </div>
                         )}

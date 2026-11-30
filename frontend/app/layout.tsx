@@ -1,35 +1,17 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
 
 import "./globals.css";
+import "./experience-overrides.css";
 
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth/auth-provider";
 
-const inter = Inter({ subsets: ["latin"] });
-
 export const metadata: Metadata = {
-  title: "FinanceTracker - Personal Finance Management",
+  title: "FinTracker — See the Whole Picture",
   description:
-    "Track your income, loans, and international transfers with ease",
-  icons: {
-    icon: [
-      {
-        url: "/placeholder.svg?height=32&width=32",
-        sizes: "32x32",
-        type: "image/svg+xml",
-      },
-    ],
-    apple: [
-      {
-        url: "/placeholder.svg?height=180&width=180",
-        sizes: "180x180",
-        type: "image/svg+xml",
-      },
-    ],
-  },
-  generator: "v0.dev",
+    "Bring income, expenses, loans, payments and transfers into one clear personal finance workspace.",
 };
 
 /**
@@ -48,10 +30,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
+      <body className={GeistSans.className}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

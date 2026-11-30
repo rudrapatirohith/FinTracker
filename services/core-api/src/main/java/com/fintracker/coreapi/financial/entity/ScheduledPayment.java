@@ -38,6 +38,12 @@ public class ScheduledPayment {
     @Column(columnDefinition = "text")
     private String currency = "USD";
 
+    @Column(name = "exchange_rate", precision = 10, scale = 6)
+    private BigDecimal exchangeRate;
+
+    @Column(name = "inr_equivalent", precision = 15, scale = 2)
+    private BigDecimal inrEquivalent;
+
     @Column(columnDefinition = "text")
     private String category;
 
@@ -122,6 +128,14 @@ public class ScheduledPayment {
         return currency;
     }
 
+    public BigDecimal getExchangeRate() {
+        return exchangeRate;
+    }
+
+    public BigDecimal getInrEquivalent() {
+        return inrEquivalent;
+    }
+
     public String getCategory() {
         return category;
     }
@@ -171,6 +185,8 @@ public class ScheduledPayment {
             String paymentName,
             BigDecimal amount,
             String currency,
+            BigDecimal exchangeRate,
+            BigDecimal inrEquivalent,
             String category,
             String recipient,
             LocalDate dueDate,
@@ -183,6 +199,8 @@ public class ScheduledPayment {
         this.paymentName = paymentName;
         this.amount = amount;
         this.currency = currency;
+        this.exchangeRate = exchangeRate;
+        this.inrEquivalent = inrEquivalent;
         this.category = category;
         this.recipient = recipient;
         this.dueDate = dueDate;

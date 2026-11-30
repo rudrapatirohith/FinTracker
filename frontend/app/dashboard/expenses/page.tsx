@@ -14,8 +14,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ArrowLeft, ArrowRight, Plus, Trash2, TrendingDown } from "lucide-react"
-import { toUSD, formatUSDDisplay, formatDate, getCurrentExchangeRate } from "@/lib/utils"
+import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
+import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 
 interface Expense {
@@ -26,13 +28,13 @@ interface Expense {
   date: string
   description: string
   createdAt: string
+  exchangeRate: number | null
+  inrEquivalent: number | null
 }
 
 interface MonthlyStats {
-  totalSpent: number
-  budgetLimit: number
-  spent: number
-  remaining: number
+  spentByCurrency: Record<string, number>
+  averageByCurrency: Record<string, number>
 }
 
 const EXPENSE_CATEGORIES = [
@@ -49,40 +51,45 @@ const EXPENSE_CATEGORIES = [
 
 export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
+  const { displayCurrency } = useDisplayCurrency()
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [monthlyStats, setMonthlyStats] = useState<MonthlyStats>({
-    totalSpent: 0,
-    budgetLimit: 5000, // Default monthly budget in USD
-    spent: 0,
-    remaining: 5000,
-  })
+  const [actionError, setActionError] = useState("")
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [currentExchangeRate, setCurrentExchangeRate] = useState("83")
+  const [currentExchangeRate, setCurrentExchangeRate] = useState("")
   const [newExpense, setNewExpense] = useState({
     category: "Food & Dining",
     amount: "",
     currency: "USD",
-    exchangeRate: "83",
+    exchangeRate: "",
     date: format(new Date(), "yyyy-MM-dd"),
     description: "",
   })
 
   // Load current exchange rate on mount
   useEffect(() => {
-    const rate = getCurrentExchangeRate()
-    setCurrentExchangeRate(rate.toString())
-    setNewExpense((prev) => ({ ...prev, exchangeRate: rate.toString() }))
+    let cancelled = false
+    void getCurrentExchangeRate().then((rate) => {
+      if (cancelled) return
+      setCurrentExchangeRate(rate.toString())
+      setNewExpense((prev) => ({ ...prev, exchangeRate: rate.toString() }))
+    }).catch((error) => {
+      if (!cancelled) setActionError(error instanceof Error ? error.message : "Unable to load the USD/INR rate. Enter it manually.")
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const fetchExpensesForMonth = useCallback(async () => {
     setLoading(true)
     if (!accessToken) {
       setExpenses([])
-      calculateMonthlyStats([])
       setLoading(false)
       return
     }
@@ -92,6 +99,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
+        exchangeRate: number | null; inrEquivalent: number | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -101,13 +109,12 @@ export default function ExpenseTrackerPage() {
           id: item.id, category: item.category || "Other", amount: Number(item.amount),
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
+          exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
         }))
       setExpenses(monthExpenses)
-      calculateMonthlyStats(monthExpenses)
     } catch (error) {
       console.error("Error fetching expenses:", error)
       setExpenses([])
-      calculateMonthlyStats([])
     } finally {
       setLoading(false)
     }
@@ -116,45 +123,44 @@ export default function ExpenseTrackerPage() {
   // Fetch expenses for current month
   useEffect(() => {
     void fetchExpensesForMonth()
+    setCurrentPage(1)
   }, [fetchExpensesForMonth])
 
-  const calculateMonthlyStats = (expenseList: Expense[]) => {
-    let totalSpent = 0
-    expenseList.forEach((expense) => {
-      totalSpent += toUSD(expense.amount, expense.currency)
-    })
+  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleExpenses = expenses.slice((safePage - 1) * pageSize, safePage * pageSize)
 
-    const budgetLimit = 5000 // Can be made dynamic per user
-    setMonthlyStats({
-      totalSpent,
-      budgetLimit,
-      spent: totalSpent,
-      remaining: Math.max(0, budgetLimit - totalSpent),
-    })
-  }
 
   const handleAddExpense = async () => {
-    if (!newExpense.amount || isNaN(parseFloat(newExpense.amount))) {
-      alert("Please enter a valid amount")
+    setActionError("")
+    const enteredAmount = Number.parseFloat(newExpense.amount)
+    if (!Number.isFinite(enteredAmount) || enteredAmount <= 0) {
+      setActionError("Enter an expense amount greater than zero.")
+      return
+    }
+    const exchangeRate = Number.parseFloat(newExpense.exchangeRate)
+    if (!isValidExchangeRate(exchangeRate)) {
+      setActionError("Enter a valid USD-to-INR reference rate between 1 and 200.")
       return
     }
     if (!accessToken) {
-      alert("Your session has expired. Please sign in again.")
+      setActionError("Your session has expired. Please sign in again.")
       return
     }
     try {
-      const exchangeRate = Number.parseFloat(newExpense.exchangeRate)
-      const amountInUSD = newExpense.currency === "INR"
-        ? Number.parseFloat(newExpense.amount) / exchangeRate
-        : Number.parseFloat(newExpense.amount)
+      // Save the reference rate for both currencies so this record can be
+      // displayed in either currency later without using a future market rate.
+      const inrEquivalent = newExpense.currency === "INR"
+        ? roundCurrencyAmount(enteredAmount)
+        : calculateINREquivalent(enteredAmount, exchangeRate)
       await apiRequest(API.monthlyExpenses, accessToken, {
         method: "POST",
         body: JSON.stringify({
           expenseName: newExpense.description.trim() || newExpense.category,
-          amount: amountInUSD,
-          currency: "USD",
-          exchangeRate: Number.isFinite(exchangeRate) ? exchangeRate : null,
-          inrEquivalent: Number.isFinite(exchangeRate) ? amountInUSD * exchangeRate : null,
+          amount: roundCurrencyAmount(enteredAmount),
+          currency: newExpense.currency,
+          exchangeRate,
+          inrEquivalent,
           category: newExpense.category,
           expenseDate: newExpense.date,
           paymentMethod: null,
@@ -169,22 +175,29 @@ export default function ExpenseTrackerPage() {
       await fetchExpensesForMonth()
     } catch (error) {
       console.error("Error adding expense:", error)
-      alert(error instanceof Error ? error.message : "Failed to add expense")
+      setActionError(error instanceof Error ? error.message : "Failed to add expense.")
     }
   }
 
   const handleDeleteExpense = async (id: string) => {
     if (!confirm("Are you sure you want to delete this expense?")) return
-    if (!accessToken) return
+    if (!accessToken) {
+      setActionError("Your session has expired. Please sign in again.")
+      return
+    }
     try {
+      setActionError("")
       await apiRequest<void>(`${API.monthlyExpenses}/${id}`, accessToken, { method: "DELETE" })
       setExpenses((current) => current.filter((expense) => expense.id !== id))
       await fetchExpensesForMonth()
     } catch (error) {
       console.error("Error deleting expense:", error)
-      alert(error instanceof Error ? error.message : "Failed to delete expense")
+      setActionError(error instanceof Error ? error.message : "Failed to delete expense.")
     }
   }
+
+  const monthlyOutflow = aggregateFinancialAmounts(expenses, displayCurrency)
+  const averageEntry = monthlyOutflow.convertedCount > 0 ? monthlyOutflow.total / monthlyOutflow.convertedCount : 0
 
   const goToPreviousMonth = () => {
     setCurrentDate(subMonths(currentDate, 1))
@@ -198,11 +211,8 @@ export default function ExpenseTrackerPage() {
     setCurrentDate(new Date())
   }
 
-  const isOverBudget = monthlyStats.spent > monthlyStats.budgetLimit
-  const budgetPercentage = (monthlyStats.spent / monthlyStats.budgetLimit) * 100
-
   return (
-    <div className="space-y-6">
+    <div className="ft-page-workspace ft-expenses-page space-y-6">
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Expense Management</h1>
@@ -236,6 +246,7 @@ export default function ExpenseTrackerPage() {
             <DialogHeader>
               <DialogTitle>Add New Expense</DialogTitle>
             </DialogHeader>
+            {isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
             <div className="space-y-4">
               {/* Category */}
               <div className="space-y-2">
@@ -286,22 +297,22 @@ export default function ExpenseTrackerPage() {
                 </div>
               </div>
 
-              {/* Exchange Rate (if INR) */}
-              {newExpense.currency === "INR" && (
-                <div className="space-y-2">
-                  <Label>Exchange Rate (INR to USD)</Label>
+              {/* Store the rate on every record so either display currency can be selected later. */}
+              <div className="space-y-2">
+                  <Label>USD/INR reference rate *</Label>
                   <Input
                     type="number"
-                    step="0.01"
-                    placeholder="83"
+                    step="0.000001"
+                    min="0.000001"
+                    max="199.999999"
+                    placeholder="83.25"
                     value={newExpense.exchangeRate}
                     onChange={(e) => setNewExpense({ ...newExpense, exchangeRate: e.target.value })}
                   />
                   <p className="text-xs text-muted-foreground">
-                    1 INR = {(1 / parseFloat(newExpense.exchangeRate || "83")).toFixed(4)} USD
+                    {Number.isFinite(Number.parseFloat(newExpense.exchangeRate)) ? `$1 = ₹${Number.parseFloat(newExpense.exchangeRate).toFixed(4)}` : "Enter the USD/INR reference rate for this record."}
                   </p>
-                </div>
-              )}
+              </div>
 
               {/* Date */}
               <div className="space-y-2">
@@ -334,62 +345,41 @@ export default function ExpenseTrackerPage() {
         </Dialog>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
+      {!isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
+
+      {/* Monthly totals are converted record-by-record using saved historical rates. */}
+      <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="ft-expense-total">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <CardTitle className="text-sm font-medium">Monthly outflow ({displayCurrency})</CardTitle>
+            <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatUSDDisplay(monthlyStats.spent)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {expenses.length} transaction{expenses.length !== 1 ? "s" : ""}
-            </p>
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(monthlyOutflow.total, displayCurrency)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} older record(s) lack a saved rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Budget</CardTitle>
-            <div className="h-4 w-4 rounded-full bg-blue-500" />
+            <CardTitle className="text-sm font-medium">Expense entries</CardTitle>
+            <ReceiptText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatUSDDisplay(monthlyStats.budgetLimit)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Monthly budget limit</p>
+            <div className="text-3xl font-bold tracking-tight">{expenses.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Records in the selected month</p>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Budget Remaining</CardTitle>
-            <div className={`h-4 w-4 rounded-full ${isOverBudget ? "bg-red-500" : "bg-green-500"}`} />
+            <CardTitle className="text-sm font-medium">Average entry ({displayCurrency})</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${isOverBudget ? "text-red-600" : "text-green-600"}`}>
-              {isOverBudget ? "-" : ""}
-              {formatUSDDisplay(monthlyStats.remaining)}
-            </div>
-            {isOverBudget && <p className="text-xs text-red-600 mt-1">Over budget</p>}
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(averageEntry, displayCurrency)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Average recorded expense</p>
           </CardContent>
         </Card>
       </div>
-
-      {/* Budget Progress Bar */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Budget Progress</CardTitle>
-          <div className="mt-2 flex items-end gap-2">
-            <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-              <div
-                className={`h-full ${isOverBudget ? "bg-red-500" : "bg-green-500"}`}
-                style={{ width: `${Math.min(budgetPercentage, 100)}%` }}
-              />
-            </div>
-            <span className="text-xs font-semibold text-muted-foreground">{budgetPercentage.toFixed(1)}%</span>
-          </div>
-        </CardHeader>
-      </Card>
 
       {/* Expenses Table */}
       <Card>
@@ -409,18 +399,19 @@ export default function ExpenseTrackerPage() {
               </p>
             </div>
           ) : (
-            <Table>
+            <div className="space-y-3">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount (USD)</TableHead>
+                  <TableHead className="text-right">Amount ({displayCurrency})</TableHead>
                   <TableHead className="w-10"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((expense) => (
+                {visibleExpenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{formatDate(new Date(expense.date))}</TableCell>
                     <TableCell>
@@ -428,7 +419,7 @@ export default function ExpenseTrackerPage() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
                     <TableCell className="text-right font-semibold text-red-600">
-                      {formatUSDDisplay(toUSD(expense.amount, expense.currency))}
+                      {formatFinancialAmount(expense, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <Button
@@ -443,7 +434,15 @@ export default function ExpenseTrackerPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+              <TablePagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={expenses.length}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

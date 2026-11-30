@@ -6,6 +6,7 @@ import com.fintracker.coreapi.financial.entity.InternationalTransfer;
 import com.fintracker.coreapi.financial.repository.InternationalTransferRepository;
 import com.fintracker.coreapi.identity.service.AuthenticatedUserProvider;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -103,6 +104,42 @@ public class TransferApiService {
     }
 
     /**
+     * Calculates the INR equivalent on the server for USD transfers so a client
+     * cannot persist a mismatched conversion. The request may carry the raw
+     * eight-decimal product; the database stores the rounded currency amount.
+     */
+    private BigDecimal resolveInrEquivalent(TransferRequest r) {
+        String sentCurrency = r.currencySent().toUpperCase(Locale.ROOT);
+        String receivedCurrency = r.currencyReceived().toUpperCase(Locale.ROOT);
+        BigDecimal equivalent = null;
+
+        if ("USD".equals(sentCurrency)) {
+            // Prefer the separately saved USD/INR reference rate. If this is a
+            // USD-to-INR transfer with no separate quote, the transfer's own
+            // sent-to-received rate is the only recorded conversion evidence.
+            BigDecimal rate = r.usdToInrRate();
+            if (rate == null && "INR".equals(receivedCurrency)) {
+                rate = r.exchangeRate();
+            }
+            if (rate != null) {
+                equivalent = r.amountSent().multiply(rate);
+            }
+        } else if ("INR".equals(sentCurrency)) {
+            equivalent = r.amountSent();
+        } else if ("INR".equals(receivedCurrency)) {
+            // For a non-USD source currency, the actual transfer quote maps
+            // the sent amount into INR. Use the sent amount, not the received
+            // amount, so transfer fees do not silently change the sent-value
+            // equivalent.
+            equivalent = r.amountSent().multiply(r.exchangeRate());
+        } else if ("USD".equals(receivedCurrency) && r.usdToInrRate() != null) {
+            equivalent = r.amountReceived().multiply(r.usdToInrRate());
+        }
+
+        return equivalent == null ? null : equivalent.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
      * Trims recipient details, uppercases both currency codes, defaults a missing transfer fee to zero, normalizes status to lowercase, and synchronizes the currency fields through the entity update method.
      */
     private void apply(InternationalTransfer e, TransferRequest r) {
@@ -124,6 +161,6 @@ public class TransferApiService {
                 r.completionDate(),
                 r.referenceNumber(),
                 r.usdToInrRate(),
-                r.inrEquivalent());
+                resolveInrEquivalent(r));
     }
 }
