@@ -118,11 +118,11 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     }
 
     /**
-     * Documents the transfer API's currency precision contract: INR equivalents
-     * are persisted as monetary values and may contain at most two decimal places.
+     * Confirms that the API accepts the raw precision of a calculated conversion,
+     * derives the USD-to-INR equivalent server-side, and rounds it for persistence.
      */
     @Test
-    void transferRequestRequiresCurrencyPrecisionForInrEquivalent() {
+    void transferServiceRoundsCalculatedInrEquivalentBeforePersistence() {
         TransferRequest rounded = new TransferRequest(
                 "Recipient", "India", new BigDecimal("1.23"), "USD",
                 new BigDecimal("102.40"), "INR", new BigDecimal("83.250000"),
@@ -138,9 +138,12 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 new BigDecimal("83.250000"), new BigDecimal("102.3975"));
 
         assertThat(validator.validate(rounded)).isEmpty();
-        assertThat(validator.validate(unrounded))
-                .extracting(violation -> violation.getPropertyPath().toString())
-                .contains("inrEquivalent");
+        assertThat(validator.validate(unrounded)).isEmpty();
+
+        AppUser owner = user("transfer.precision@example.com");
+        authenticate(owner);
+        TransferView created = transfers.create(unrounded);
+        assertThat(created.inrEquivalent()).isEqualByComparingTo("102.40");
     }
 
     /**
