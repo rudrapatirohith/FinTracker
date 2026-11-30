@@ -358,11 +358,11 @@ export default function DashboardOverview() {
         </div>
         <div className="ft-overview-art">
           <div className="ft-art-caption">
-            <span>CAPITAL FLOW</span>
-            <span>MONTHLY FLOWS + CURRENT BALANCE</span>
+            <span>MONTHLY MONEY MOVEMENT</span>
+            <span>INCOME · SPENDING · TRANSFERS</span>
           </div>
           <CapitalFlowScene income={monthlyIncome} expenses={monthlyExpenses} transfers={monthlyTransfers} debt={currentDebt} currency={displayCurrency} />
-          <div className="ft-art-footnote">MONTHLY FLOWS + CURRENT DEBT BALANCE · {displayCurrency}</div>
+          <div className="ft-art-footnote">CURRENT DEBT IS SHOWN SEPARATELY · {displayCurrency}</div>
         </div>
       </section>
 
