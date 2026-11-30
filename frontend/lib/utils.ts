@@ -67,7 +67,9 @@ export function generateReferenceNumber(): string {
 
 // Helper function to calculate INR equivalent with manual exchange rate
 export function calculateINREquivalent(usdAmount: number, exchangeRate: number): number {
-  return usdAmount * exchangeRate
+  // Round before sending currency values to the API, not only when formatting them.
+  if (!Number.isFinite(usdAmount) || !Number.isFinite(exchangeRate)) return 0
+  return Number((usdAmount * exchangeRate).toFixed(2))
 }
 
 // Helper function to format dual currency display with custom rate

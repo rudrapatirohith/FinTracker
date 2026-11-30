@@ -44,5 +44,9 @@ public record TransferRequest(
         @DecimalMin("0.000001") @Digits(integer = 4, fraction = 6)
         BigDecimal usdToInrRate,
 
-        @DecimalMin("0.00") @Digits(integer = 13, fraction = 2)
+        @DecimalMin(value = "0.00", message = "INR equivalent cannot be negative.")
+        @Digits(
+                integer = 13,
+                fraction = 2,
+                message = "INR equivalent must have no more than 13 whole-number digits and 2 decimal places.")
         BigDecimal inrEquivalent) {}

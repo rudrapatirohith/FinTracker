@@ -22,6 +22,7 @@ import com.fintracker.coreapi.financial.service.ScheduledPaymentService;
 import com.fintracker.coreapi.financial.service.TransactionService;
 import com.fintracker.coreapi.financial.service.TransferApiService;
 import com.fintracker.coreapi.identity.entity.AppUser;
+import jakarta.validation.Validator;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -77,6 +78,9 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     AppUserRepository users;
 
     @Autowired
+    Validator validator;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -116,6 +120,32 @@ class FinancialApiOwnershipPostgresIntegrationTests {
     /**
      * Confirms that transfer CRUD is available to its owner and that another authenticated user cannot read, update, or delete it.
      */
+    /**
+     * Documents the transfer API's currency precision contract: INR equivalents
+     * are persisted as monetary values and may contain at most two decimal places.
+     */
+    @Test
+    void transferRequestRequiresCurrencyPrecisionForInrEquivalent() {
+        TransferRequest rounded = new TransferRequest(
+                "Recipient", "India", new BigDecimal("1.23"), "USD",
+                new BigDecimal("102.40"), "INR", new BigDecimal("83.250000"),
+                BigDecimal.ZERO, "bank", "family support", "pending",
+                LocalDate.of(2026, 1, 10), null, "REF-ROUND",
+                new BigDecimal("83.250000"), new BigDecimal("102.40"));
+
+        TransferRequest unrounded = new TransferRequest(
+                "Recipient", "India", new BigDecimal("1.23"), "USD",
+                new BigDecimal("102.40"), "INR", new BigDecimal("83.250000"),
+                BigDecimal.ZERO, "bank", "family support", "pending",
+                LocalDate.of(2026, 1, 10), null, "REF-UNROUNDED",
+                new BigDecimal("83.250000"), new BigDecimal("102.3975"));
+
+        assertThat(validator.validate(rounded)).isEmpty();
+        assertThat(validator.validate(unrounded))
+                .extracting(violation -> violation.getPropertyPath().toString())
+                .contains("inrEquivalent");
+    }
+
     @Test
     void transferCrudIsScopedToAuthenticatedOwner() {
         AppUser owner = user("transfer.owner@example.com");

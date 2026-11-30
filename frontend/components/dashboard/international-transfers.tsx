@@ -187,6 +187,10 @@ export default function InternationalTransfers() {
         }
         usdToInrRate = rate
         inrEquivalent = calculateINREquivalent(Number.parseFloat(formData.amountSent), rate)
+        if (!Number.isFinite(inrEquivalent) || inrEquivalent < 0 || inrEquivalent > 9_999_999_999_999.99) {
+          setError("The INR equivalent exceeds the supported amount. Please reduce the transfer amount.")
+          return
+        }
       }
       const transferData = {
         recipientName: formData.recipientName,
@@ -424,6 +428,12 @@ export default function InternationalTransfers() {
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {error && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="recipientName">Recipient Name *</Label>
@@ -476,6 +486,8 @@ export default function InternationalTransfers() {
                           id="amountSent"
                           type="number"
                           step="0.01"
+                          min="0.01"
+                          max="9999999999.99"
                           placeholder="0.00"
                           className="pl-10"
                           value={formData.amountSent}
@@ -530,6 +542,8 @@ export default function InternationalTransfers() {
                         id="usdToInrRate"
                         type="number"
                         step="0.000001"
+                        min="0.000001"
+                        max="199.999999"
                         placeholder="83.25"
                         value={formData.usdToInrRate}
                         onChange={(e) => setFormData({ ...formData, usdToInrRate: e.target.value })}
