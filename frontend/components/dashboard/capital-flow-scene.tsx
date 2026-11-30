@@ -173,7 +173,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           justify-content: space-between;
           gap: 12px;
           color: hsl(var(--muted-foreground));
-          font-size: 8px;
+          font-size: 9px;
           font-weight: 700;
           letter-spacing: .15em;
         }
@@ -188,7 +188,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           grid-template-columns: minmax(0, .92fr) 28px minmax(0, 1.15fr) 28px minmax(0, .98fr);
           align-items: center;
           gap: 7px;
-          min-height: 230px;
+          min-height: 250px;
           padding: 26px 10px 20px;
           transform-style: preserve-3d;
           transition: transform 280ms ease;
@@ -202,10 +202,10 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           box-shadow: 0 14px 28px rgb(0 0 0 / .09), inset 0 1px 0 rgb(255 255 255 / .06);
           transform: translateZ(10px);
         }
-        .ft-flow-income { padding: 17px 15px; border-top: 2px solid var(--flow-green-soft); }
+        .ft-flow-income { padding: 19px 17px; border-top: 2px solid var(--flow-green-soft); }
         .ft-flow-result {
           display: flex;
-          min-height: 174px;
+          min-height: 190px;
           flex-direction: column;
           justify-content: center;
           padding: 19px 17px;
@@ -226,37 +226,37 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
         }
         .ft-flow-card-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .ft-flow-icon {
-          display: grid; width: 27px; height: 27px; flex: 0 0 auto;
+          display: grid; width: 30px; height: 30px; flex: 0 0 auto;
           place-items: center; border: 1px solid hsl(var(--border));
           border-radius: 9px; background: hsl(var(--background));
         }
-        .ft-flow-icon :global(svg) { width: 14px; height: 14px; stroke-width: 1.8; }
+        .ft-flow-icon :global(svg) { width: 15px; height: 15px; stroke-width: 1.8; }
         .ft-flow-icon.income { color: var(--flow-green); border-color: rgb(121 185 155 / .28); }
         .ft-flow-icon.result { color: hsl(var(--primary)); }
         .ft-flow-icon.spending { color: var(--flow-red); }
         .ft-flow-icon.transfers { color: var(--flow-blue); }
         .ft-flow-overline {
           overflow: hidden; color: hsl(var(--muted-foreground));
-          font-size: 7px; font-weight: 750; letter-spacing: .13em;
+          font-size: 9px; font-weight: 750; letter-spacing: .10em;
           text-overflow: ellipsis; white-space: nowrap;
         }
         .ft-flow-card-label {
           display: block; margin-top: 17px;
-          color: hsl(var(--muted-foreground)); font-size: 9px;
+          color: hsl(var(--muted-foreground)); font-size: 11px;
         }
         .ft-flow-income > strong, .ft-flow-outflow-card > strong {
           display: block; margin-top: 5px; overflow-wrap: anywhere;
-          font-size: clamp(17px, 1.65vw, 23px); font-weight: 680;
+          font-size: clamp(19px, 1.9vw, 26px); font-weight: 680;
           letter-spacing: -.055em; font-variant-numeric: tabular-nums;
         }
         .ft-flow-income > strong { color: var(--flow-green); }
         .ft-flow-income > small, .ft-flow-outflow-card > small, .ft-flow-result > small {
           display: block; margin-top: 7px; color: hsl(var(--muted-foreground));
-          font-size: 8px; line-height: 1.5;
+          font-size: 10px; line-height: 1.55;
         }
         .ft-flow-result > strong {
           display: block; margin-top: 7px; overflow-wrap: anywhere;
-          font-size: clamp(24px, 2.6vw, 36px); font-weight: 720;
+          font-size: clamp(28px, 3vw, 42px); font-weight: 720;
           letter-spacing: -.065em; font-variant-numeric: tabular-nums;
         }
         .ft-flow-result > strong.is-positive { color: var(--flow-green); }
@@ -265,7 +265,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
         .ft-flow-formula {
           display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
           margin-top: 12px; color: hsl(var(--muted-foreground));
-          font-size: 7px; font-weight: 650;
+          font-size: 9px; font-weight: 650;
         }
         .ft-flow-formula :global(svg) { width: 9px; height: 9px; }
         .ft-flow-connector { position: relative; height: 2px; background: hsl(var(--border)); }
@@ -284,10 +284,10 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           opacity: .9; animation: ft-flow-travel 2.8s ease-in-out infinite;
         }
         .ft-flow-outflows { display: grid; gap: 10px; }
-        .ft-flow-outflow-card { padding: 13px 12px; }
+        .ft-flow-outflow-card { padding: 15px 14px; }
         .ft-flow-outflow-card.spending { border-left: 2px solid var(--flow-red); }
         .ft-flow-outflow-card.transfers { border-left: 2px solid var(--flow-blue); }
-        .ft-flow-outflow-card > strong { font-size: clamp(15px, 1.45vw, 20px); }
+        .ft-flow-outflow-card > strong { font-size: clamp(17px, 1.7vw, 23px); }
         .ft-flow-outflow-card > small { margin-top: 4px; }
         .ft-flow-debt-position {
           display: flex; align-items: center; gap: 11px;
@@ -304,9 +304,9 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
         }
         .ft-flow-debt-icon :global(svg) { width: 14px; height: 14px; }
         .ft-flow-debt-copy { display: grid; min-width: 0; gap: 3px; }
-        .ft-flow-debt-copy strong { font-size: 9px; font-weight: 680; }
-        .ft-flow-debt-copy small { color: hsl(var(--muted-foreground)); font-size: 7px; line-height: 1.45; }
-        .ft-flow-debt-value { margin-left: auto; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .ft-flow-debt-copy strong { font-size: 11px; font-weight: 680; }
+        .ft-flow-debt-copy small { color: hsl(var(--muted-foreground)); font-size: 9px; line-height: 1.5; }
+        .ft-flow-debt-value { margin-left: auto; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
         .ft-flow-explainer.is-empty .ft-flow-connector { background: hsl(var(--border) / .65); }
         .ft-flow-explainer.is-empty .ft-flow-connector span { display: none; }
         @keyframes ft-flow-travel {
