@@ -215,40 +215,48 @@ export default function ExportReportsPage() {
     void generateReport()
   }, [generateReport])
 
+  /**
+   * Downloads the complete report currently shown on screen.
+   *
+   * CSV is the only enabled export format today. Keep the export honest:
+   * include every report section rather than exporting only categories.
+   */
   const handleExport = async () => {
+    if (!reportData) return
     setGenerating(true)
     try {
-      // Simulate export generation
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-
-      // In a real app, you would generate the actual file here
-      const filename = `financial-report-${format(new Date(), "yyyy-MM-dd")}.${selectedFormat}`
-
-      // Create a simple CSV for demonstration
-      if (selectedFormat === "csv") {
-        const csvContent = [
-          ["Category", "Amount", "Currency", "Percentage"],
-          ...reportData!.topCategories.map((cat) => [
-            cat.category,
-            cat.amount.toString(),
-            reportData!.currency,
-            cat.percentage.toFixed(2) + "%",
-          ]),
-        ]
-          .map((row) => row.join(","))
-          .join("\n")
-
-        const blob = new Blob([csvContent], { type: "text/csv" })
-        const url = window.URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = filename
-        a.click()
-        window.URL.revokeObjectURL(url)
-      } else {
-        // For PDF and Excel, show a message (in real app, implement actual generation)
-        alert(`${selectedFormat.toUpperCase()} export would be generated here. Feature coming soon!`)
+      const escapeCsvCell = (value: string | number) => {
+        const text = String(value)
+        return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
       }
+      const rows: Array<Array<string | number>> = [
+        ["Section", "Metric", "Value", "Currency", "Details"],
+        ["Summary", "Total income", reportData.totalIncome, reportData.currency, ""],
+        ["Summary", "Total expenses", reportData.totalExpenses, reportData.currency, ""],
+        ["Summary", "Net income", reportData.netIncome, reportData.currency, ""],
+        ...reportData.topCategories.map((item) => [
+          "Category breakdown", item.category, item.amount, reportData.currency, `${item.percentage.toFixed(2)}% of expenses`,
+        ]),
+        ...reportData.monthlyTrends.map((item) => [
+          "Monthly trend", item.month, `Income: ${item.income}; Expenses: ${item.expenses}`, reportData.currency, "",
+        ]),
+        ["Loans", "Remaining debt", reportData.loanSummary.totalDebt, reportData.currency, ""],
+        ["Loans", "Total paid off", reportData.loanSummary.totalPaid, reportData.currency, ""],
+        ["Loans", "Average progress", `${reportData.loanSummary.averageProgress.toFixed(2)}%`, "", ""],
+        ["Transfers", "Total sent", reportData.transferSummary.totalSent, reportData.currency, ""],
+        ["Transfers", "Total fees", reportData.transferSummary.totalFees, reportData.currency, ""],
+        ["Transfers", "Average exchange rate", reportData.transferSummary.averageRate.toFixed(4), "", ""],
+      ]
+      const csvContent = "\uFEFF" + rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n")
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+      const url = window.URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `fintracker-report-${format(new Date(), "yyyy-MM-dd")}.csv`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000)
     } catch (error) {
       console.error("Error exporting report:", error)
     } finally {
