@@ -157,6 +157,7 @@ export default function AnalyticsPage() {
   const [selectedPeriod, setSelectedPeriod] = useState("6months")
   const [selectedCurrency, setSelectedCurrency] = useState("USD")
 
+  const isAllTime = selectedPeriod === "alltime"
   const monthsBack = selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
 
   const fetchAnalyticsData = useCallback(async () => {
@@ -173,9 +174,11 @@ export default function AnalyticsPage() {
       const today = new Date()
       const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
       const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
-      const from = localDate(previousStart)
+      // The reporting API requires inclusive date boundaries. Year 0001 is a
+      // supported PostgreSQL date and safely includes the full stored history.
+      const from = isAllTime ? "0001-01-01" : localDate(previousStart)
       const to = localDate(today)
-      const currentFrom = localDate(currentStart)
+      const currentFrom = isAllTime ? "0001-01-01" : localDate(currentStart)
       const currentTo = localDate(today)
 
       // Trend endpoints return source-specific, currency-separated rows.
@@ -195,7 +198,7 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, monthsBack])
+  }, [accessToken, authLoading, isAllTime, monthsBack])
 
   useEffect(() => {
     void fetchAnalyticsData()
@@ -218,15 +221,29 @@ export default function AnalyticsPage() {
 
     const today = new Date()
     const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
-    const currentStartKey = `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
+    const currentStartKey = isAllTime
+      ? "0001-01"
+      : `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
 
     const monthMap = new Map<string, MonthPoint>()
-    for (let index = 0; index < monthsBack; index++) {
-      const date = new Date(currentStart.getFullYear(), currentStart.getMonth() + index, 1)
+    // For All Time, begin at the first month that actually has returned activity
+    // and fill the gaps through the current month so the chart remains continuous.
+    const earliestPeriod = rows.monthly
+      .filter((row) => row.currency === currency && !NON_ACTIVITY_METRICS.has(row.metric))
+      .map((row) => row.period)
+      .sort()[0]
+    const chartStart = isAllTime && earliestPeriod
+      ? new Date(`${earliestPeriod}-01T00:00:00`)
+      : currentStart
+    const chartMonthCount = isAllTime
+      ? Math.max(1, (today.getFullYear() - chartStart.getFullYear()) * 12 + today.getMonth() - chartStart.getMonth() + 1)
+      : monthsBack
+    for (let index = 0; index < chartMonthCount; index++) {
+      const date = new Date(chartStart.getFullYear(), chartStart.getMonth() + index, 1)
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
       monthMap.set(key, {
         key,
-        month: date.toLocaleDateString("en-US", { month: "short" }),
+        month: date.toLocaleDateString("en-US", isAllTime ? { month: "short", year: "2-digit" } : { month: "short" }),
         income: 0,
         spending: 0,
         debtService: 0,
@@ -325,9 +342,9 @@ export default function AnalyticsPage() {
       currentDebt,
       debtSnapshotDate,
       savingsRate: current.income > 0 ? (current.net / current.income) * 100 : 0,
-      comparisonLabel: `vs preceding ${monthsBack}-month window`,
+      comparisonLabel: isAllTime ? "across all recorded history" : `vs preceding ${monthsBack}-month window`,
     }
-  }, [rows, currency, monthsBack])
+  }, [rows, currency, isAllTime, monthsBack])
 
   const format = (value: number) => currencyFormat(value, currency)
 
@@ -375,7 +392,7 @@ export default function AnalyticsPage() {
           <p>One clear view of what came in, what went out, and what stayed with you.</p>
         </div>
         <div className="ft-analytics-controls">
-          <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem></SelectContent></Select></label>
+          <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
           <label><span>CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
           <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
         </div>
@@ -388,7 +405,7 @@ export default function AnalyticsPage() {
           <span className="ft-analytics-kicker">NET CASH FLOW / SELECTED PERIOD</span>
           <strong className={netPositive ? "is-positive" : "is-negative"}>{format(analytics.current.net)}</strong>
           <p>{netPositive ? "More money entered than left" : "More money left than entered"} during this period.</p>
-          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
+          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
         </div>
         <div className="ft-analytics-lead-side">
           <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as CSSProperties}>
@@ -399,14 +416,14 @@ export default function AnalyticsPage() {
       </section>
 
       <section className="ft-analytics-metrics ft-scroll-scene">
-        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{deltaLabel(analytics.current.income, analytics.previous.income)} {analytics.comparisonLabel}</small></article>
-        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{deltaLabel(analytics.current.spending, analytics.previous.spending)} {analytics.comparisonLabel}</small></article>
+        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
+        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
         <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> DEBT &amp; BILLS PAID</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments and paid scheduled bills</small></article>
         <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
       </section>
 
       <section className="ft-analytics-section ft-scroll-scene">
-        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Pending and failed transfers are excluded from realized cash flow.</p></div><Badge variant="outline">{currency} · {monthsBack} months</Badge></div>
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Pending and failed transfers are excluded from realized cash flow.</p></div><Badge variant="outline">{currency} · {isAllTime ? "All Time" : `${monthsBack} months`}</Badge></div>
         <Card className="ft-analytics-panel">
           <CardContent className="p-5 pt-6">
             <div className="ft-analytics-legend"><span><i className="income" />Income</span><span><i className="spending" />Spending</span><span><i className="debt" />Debt &amp; bills</span><span><i className="transfer" />Transfers</span></div>
