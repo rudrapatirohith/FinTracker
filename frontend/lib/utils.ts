@@ -95,9 +95,10 @@ export function generateReferenceNumber(): string {
   return "TXN" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2, 5).toUpperCase()
 }
 
-// Helper function to calculate INR equivalent with manual exchange rate
+// Calculate and round an INR equivalent before it is sent or displayed as currency.
 export function calculateINREquivalent(usdAmount: number, exchangeRate: number): number {
-  return usdAmount * exchangeRate
+  if (!Number.isFinite(usdAmount) || !Number.isFinite(exchangeRate)) return 0
+  return roundCurrencyAmount(usdAmount * exchangeRate)
 }
 
 // Helper function to format dual currency display with custom rate
