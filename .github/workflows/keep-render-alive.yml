@@ -15,17 +15,17 @@ concurrency:
 
 jobs:
   health-check:
-    name: Ping Render API liveness
+    name: Ping Render API health
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check API liveness
+      - name: Check API health
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://fintracker-core-api.onrender.com/api/v1/health/live"
+          URL="https://fintracker-core-api.onrender.com/api/v1/health"
 
-          echo "Checking FinTracker API liveness..."
+          echo "Checking FinTracker API health..."
           curl --fail --silent --show-error --location \
             --retry 3 \
             --retry-delay 10 \
@@ -34,4 +34,4 @@ jobs:
             "$URL"
 
           echo
-          echo "FinTracker API liveness check passed."
+          echo "FinTracker API health check passed."
