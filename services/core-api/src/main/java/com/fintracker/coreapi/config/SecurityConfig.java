@@ -157,11 +157,10 @@ public class SecurityConfig {
                  */
                 .authorizeHttpRequests(auth -> auth
 
-                        // Public health and CSRF-token endpoints. Liveness must be public so infrastructure monitors can check the process without a user JWT.
+                        // Public health and CSRF-token endpoints.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/health",
-                                "/api/v1/health/live",
                                 "/api/v1/health/ready",
                                 "/api/v1/auth/csrf")
                         .permitAll()
