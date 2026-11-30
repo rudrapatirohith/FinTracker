@@ -72,6 +72,76 @@ export function roundCurrencyAmount(amount: number): number {
   return Math.round((amount + Number.EPSILON * Math.max(1, Math.abs(amount))) * 100) / 100
 }
 
+export type ConvertibleFinancialRecord = {
+  amount: number
+  currency: string | null
+  exchangeRate?: number | null
+  inrEquivalent?: number | null
+}
+
+/**
+ * Converts one saved financial record using its own historical USD/INR rate.
+ * Returns null when the record has no usable historical conversion data.
+ * The caller must never replace null with a guessed/current rate.
+ */
+export function convertFinancialAmount(
+  record: ConvertibleFinancialRecord,
+  targetCurrency: "USD" | "INR",
+): number | null {
+  const amount = Number(record.amount)
+  const sourceCurrency = (record.currency || "USD").toUpperCase()
+  const rate = Number(record.exchangeRate)
+  const inrEquivalent = record.inrEquivalent == null ? null : Number(record.inrEquivalent)
+
+  if (!Number.isFinite(amount)) return null
+  if (sourceCurrency === targetCurrency) return roundCurrencyAmount(amount)
+
+  if (targetCurrency === "INR") {
+    if (inrEquivalent != null && Number.isFinite(inrEquivalent)) return roundCurrencyAmount(inrEquivalent)
+    if (sourceCurrency === "USD" && Number.isFinite(rate) && rate > 0) {
+      return roundCurrencyAmount(amount * rate)
+    }
+    return null
+  }
+
+  if (inrEquivalent != null && Number.isFinite(inrEquivalent) && Number.isFinite(rate) && rate > 0) {
+    return roundCurrencyAmount(inrEquivalent / rate)
+  }
+  if (sourceCurrency === "INR" && Number.isFinite(rate) && rate > 0) {
+    return roundCurrencyAmount(amount / rate)
+  }
+  return null
+}
+
+export function aggregateFinancialAmounts<T extends ConvertibleFinancialRecord>(
+  records: T[],
+  targetCurrency: "USD" | "INR",
+): { total: number; convertedCount: number; unavailableCount: number } {
+  return records.reduce(
+    (result, record) => {
+      const converted = convertFinancialAmount(record, targetCurrency)
+      if (converted == null) {
+        result.unavailableCount += 1
+      } else {
+        result.total = roundCurrencyAmount(result.total + converted)
+        result.convertedCount += 1
+      }
+      return result
+    },
+    { total: 0, convertedCount: 0, unavailableCount: 0 },
+  )
+}
+
+export function formatFinancialAmount(
+  record: ConvertibleFinancialRecord,
+  targetCurrency: "USD" | "INR",
+): string {
+  const converted = convertFinancialAmount(record, targetCurrency)
+  return converted == null
+    ? `${formatCurrencyAmount(record.amount, record.currency || "USD")} · rate unavailable`
+    : formatCurrencyAmount(converted, targetCurrency)
+}
+
 export function formatDate(date: string | Date): string {
   return format(new Date(date), "MMM d, yyyy")
 }
