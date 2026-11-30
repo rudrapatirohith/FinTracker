@@ -32,9 +32,10 @@ import {
   Trash2,
   AlertCircle,
   Info,
-  IndianRupee,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
-import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, isValidExchangeRate, calculateINREquivalent } from "@/lib/utils"
+import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 
 interface Loan {
@@ -68,7 +69,13 @@ interface Payment {
   loan?: Loan
 }
 
-type LoanPaymentWithLoan = { interestAmount: number; currency: string }
+const PAYMENTS_PER_PAGE = 10
+
+function formatLoanStatus(status: string): string {
+  return status
+    .replace(/[_-]+/g, " ")
+    .replace(/\\b\\w/g, (character) => character.toUpperCase())
+}
 
 export default function LoanTracker() {
   const { accessToken } = useAuth()
@@ -76,6 +83,8 @@ export default function LoanTracker() {
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
+  const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
+  const [currentPaymentPage, setCurrentPaymentPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [formError, setFormError] = useState("")
@@ -148,9 +157,13 @@ export default function LoanTracker() {
           return page.map((payment) => ({ ...payment, loan }))
         })
       )
-      const paymentsData = paymentPages.flat()
+      // Merge payments from every loan into one globally newest-first history.
+      const paymentsData = paymentPages.flat().sort((left, right) =>
+        right.paymentDate.localeCompare(left.paymentDate)
+      )
       setLoans(loansData)
       setPayments(paymentsData)
+      setCurrentPaymentPage(1)
     } catch (error) {
       console.error("Error fetching loan data:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch loans and payments")
@@ -162,6 +175,45 @@ export default function LoanTracker() {
   useEffect(() => {
     void fetchData()
   }, [fetchData])
+
+  useEffect(() => {
+    let cancelled = false
+
+    // Legacy rows may predate persisted exchange rates. Resolve each distinct
+    // record date once; the helper caches requests and reports the actual
+    // observation date when the requested date was a weekend or holiday.
+    const missingRateDates = Array.from(new Set([
+      ...loans
+        .filter((loan) => !isValidExchangeRate(Number(loan.exchangeRate)))
+        .map((loan) => loan.startDate),
+      ...payments
+        .filter((payment) => !isValidExchangeRate(Number(payment.exchangeRate)))
+        .map((payment) => payment.paymentDate),
+    ])).filter((date) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date))
+
+    if (missingRateDates.length === 0) return () => { cancelled = true }
+
+    void Promise.all(missingRateDates.map(async (date) => {
+      try {
+        const historicalRate = await getHistoricalExchangeRate(date)
+        return [date, { rate: historicalRate.rate, rateDate: historicalRate.rateDate }] as const
+      } catch (rateError) {
+        console.warn(`Historical USD/INR rate unavailable for ${date}:`, rateError)
+        return null
+      }
+    })).then((results) => {
+      if (cancelled) return
+      setHistoricalRates((previous) => {
+        const next = { ...previous }
+        for (const result of results) {
+          if (result) next[result[0]] = result[1]
+        }
+        return next
+      })
+    })
+
+    return () => { cancelled = true }
+  }, [loans, payments])
 
   const handleAddLoan = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -266,9 +318,16 @@ export default function LoanTracker() {
         setFormError(`Principal payment cannot exceed the remaining loan balance of ${loan.currency} ${loan.currentBalance.toLocaleString()}.`)
         return
       }
-      const paymentRate = currentExchangeRate
-      if (!isValidExchangeRate(paymentRate)) {
-        setFormError("A valid USD/INR reference rate is required to save this payment's historical conversion.")
+      // Capture the rate for the payment's own date, not today's quote.
+      // If Frankfurter has no usable observation, do not silently substitute
+      // a current rate and misrepresent the historical conversion.
+      let paymentRate: number
+      try {
+        paymentRate = (await getHistoricalExchangeRate(paymentForm.payment_date)).rate
+      } catch (rateError) {
+        setFormError(rateError instanceof Error
+          ? rateError.message
+          : "Unable to retrieve the historical USD/INR rate for this payment date.")
         return
       }
       const payload = {
@@ -326,7 +385,20 @@ export default function LoanTracker() {
         setFormError(`Principal payment cannot exceed the available balance of ${loan.currency} ${availablePrincipal.toLocaleString()}.`)
         return
       }
-      const paymentRate = editingPayment.exchangeRate
+      // Keep an already-saved rate when the payment date is unchanged.
+      // If its date changes or the legacy row has no rate, resolve the rate
+      // for the date being saved rather than borrowing today's market quote.
+      let paymentRate = editingPayment.exchangeRate
+      if (!isValidExchangeRate(Number(paymentRate)) || paymentForm.payment_date !== editingPayment.paymentDate) {
+        try {
+          paymentRate = (await getHistoricalExchangeRate(paymentForm.payment_date)).rate
+        } catch (rateError) {
+          setFormError(rateError instanceof Error
+            ? rateError.message
+            : "Unable to retrieve the historical USD/INR rate for this payment date.")
+          return
+        }
+      }
       const payload = {
         amount: totalAmount,
         principalAmount,
@@ -395,16 +467,25 @@ export default function LoanTracker() {
 
   const totalDebt = aggregateFinancialAmounts(
     loans.map((loan) => ({
-      amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate,
+      amount: loan.currentBalance,
+      currency: loan.currency,
+      exchangeRate: loan.exchangeRate ?? historicalRates[loan.startDate]?.rate,
     })),
     displayCurrency,
   )
   const totalInterestPaid = aggregateFinancialAmounts(
     payments.map((payment) => ({
-      amount: payment.interestAmount, currency: payment.currency, exchangeRate: payment.exchangeRate,
+      amount: payment.interestAmount,
+      currency: payment.currency,
+      exchangeRate: payment.exchangeRate ?? historicalRates[payment.paymentDate]?.rate,
     })),
     displayCurrency,
   )
+  const paymentPageCount = Math.max(1, Math.ceil(payments.length / PAYMENTS_PER_PAGE))
+  const safePaymentPage = Math.min(currentPaymentPage, paymentPageCount)
+  const firstVisiblePayment = payments.length === 0 ? 0 : (safePaymentPage - 1) * PAYMENTS_PER_PAGE + 1
+  const lastVisiblePayment = Math.min(safePaymentPage * PAYMENTS_PER_PAGE, payments.length)
+  const visiblePayments = payments.slice(firstVisiblePayment - 1, lastVisiblePayment)
 
   if (loading && loans.length === 0) {
     return (
@@ -727,9 +808,9 @@ export default function LoanTracker() {
                       <h3 className="font-medium">{loan.loanName}</h3>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span>
-                          {formatFinancialAmount({ amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate }, displayCurrency)} remaining
+                          {formatFinancialAmount({ amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate ?? historicalRates[loan.startDate]?.rate }, displayCurrency)} remaining
                         </span>
-                        <Badge variant={loan.status === "active" ? "default" : "secondary"}>{loan.status}</Badge>
+                        <Badge variant={loan.status === "active" ? "default" : "secondary"}>{formatLoanStatus(loan.status)}</Badge>
                       </div>
                     </div>
                   </div>
@@ -737,7 +818,7 @@ export default function LoanTracker() {
                     <div className="text-right">
                       <div className="text-sm font-medium">{loan.interestRate}% interest</div>
                       <div className="text-xs text-muted-foreground">
-                        Principal: {formatFinancialAmount({ amount: loan.principalAmount, currency: loan.currency, exchangeRate: loan.exchangeRate }, displayCurrency)}
+                        Principal: {formatFinancialAmount({ amount: loan.principalAmount, currency: loan.currency, exchangeRate: loan.exchangeRate ?? historicalRates[loan.startDate]?.rate }, displayCurrency)}
                       </div>
                     </div>
                     <Button
@@ -763,7 +844,9 @@ export default function LoanTracker() {
       <Card>
         <CardHeader>
           <CardTitle>Recent Payments</CardTitle>
-          <CardDescription>Your latest loan payments and their breakdown</CardDescription>
+          <CardDescription>
+            Showing {firstVisiblePayment}–{lastVisiblePayment} of {payments.length} payments, newest first
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {payments.length === 0 ? (
@@ -785,31 +868,37 @@ export default function LoanTracker() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payments.slice(0, 10).map((payment) => (
+                {visiblePayments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">{payment.loan?.loanName || "Unknown Loan"}</TableCell>
                     <TableCell>{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1">
-                        {payment.loan?.currency === "INR" ? (
-                          <IndianRupee className="h-3 w-3" />
-                        ) : (
-                          <DollarSign className="h-3 w-3" />
-                        )}
-                        {formatFinancialAmount({ amount: payment.principalAmount, currency: payment.currency, exchangeRate: payment.exchangeRate }, displayCurrency)}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span title={historicalRates[payment.paymentDate]
+                          ? `Historical USD/INR observation: ${historicalRates[payment.paymentDate].rateDate}`
+                          : undefined}>
+                          {formatFinancialAmount({
+                            amount: payment.principalAmount,
+                            currency: payment.currency,
+                            exchangeRate: payment.exchangeRate ?? historicalRates[payment.paymentDate]?.rate,
+                          }, displayCurrency)}
+                        </span>
                         <Badge variant="secondary" className="text-xs">
                           Reduces Balance
                         </Badge>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1">
-                        {payment.loan?.currency === "INR" ? (
-                          <IndianRupee className="h-3 w-3" />
-                        ) : (
-                          <DollarSign className="h-3 w-3" />
-                        )}
-                        {formatFinancialAmount({ amount: payment.interestAmount, currency: payment.currency, exchangeRate: payment.exchangeRate }, displayCurrency)}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span title={historicalRates[payment.paymentDate]
+                          ? `Historical USD/INR observation: ${historicalRates[payment.paymentDate].rateDate}`
+                          : undefined}>
+                          {formatFinancialAmount({
+                            amount: payment.interestAmount,
+                            currency: payment.currency,
+                            exchangeRate: payment.exchangeRate ?? historicalRates[payment.paymentDate]?.rate,
+                          }, displayCurrency)}
+                        </span>
                         {payment.interestAmount > 0 && (
                           <Badge variant="outline" className="text-xs text-orange-600 border-orange-200">
                             Interest
@@ -818,7 +907,12 @@ export default function LoanTracker() {
                       </div>
                     </TableCell>
                     <TableCell className="font-medium">
-                      {formatFinancialAmount({ amount: payment.amount, currency: payment.currency, exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent }, displayCurrency)}
+                      {formatFinancialAmount({
+                        amount: payment.amount,
+                        currency: payment.currency,
+                        exchangeRate: payment.exchangeRate ?? historicalRates[payment.paymentDate]?.rate,
+                        inrEquivalent: payment.inrEquivalent,
+                      }, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -834,6 +928,35 @@ export default function LoanTracker() {
                 ))}
               </TableBody>
             </Table>
+          )}
+          {payments.length > PAYMENTS_PER_PAGE && (
+            <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Page {safePaymentPage} of {paymentPageCount}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPaymentPage((page) => Math.max(1, page - 1))}
+                  disabled={safePaymentPage === 1}
+                >
+                  <ChevronLeft className="mr-1 h-4 w-4" />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPaymentPage((page) => Math.min(paymentPageCount, page + 1))}
+                  disabled={safePaymentPage === paymentPageCount}
+                >
+                  Next
+                  <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           )}
         </CardContent>
       </Card>
