@@ -2364,3 +2364,420 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   .ft-action-grid { grid-template-columns: 1fr; }
   .ft-overview-copy h1 { font-size: clamp(40px, 12vw, 54px); }
 }
+
+
+/* --------------------------------------------------------------------------
+   Product-wide finishing pass — readable hierarchy and calmer data surfaces.
+   Shared by every authenticated workspace, including analytics and settings.
+   -------------------------------------------------------------------------- */
+:root {
+  --ft-surface-radius: 18px;
+  --ft-control-radius: 11px;
+}
+.ft-workspace-frame {
+  background:
+    radial-gradient(ellipse at 82% 0%, hsl(var(--primary) / .045), transparent 38%),
+    hsl(var(--background));
+}
+.ft-page-stage {
+  padding-inline: clamp(18px, 3vw, 42px) !important;
+  padding-top: clamp(24px, 3vw, 38px) !important;
+}
+.ft-page-stage-inner {
+  max-width: 1540px;
+}
+.ft-page-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.3vw, 30px);
+}
+.ft-page-workspace > div:first-child:has(> h1) {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 0 17px;
+  border-bottom: 1px solid hsl(var(--border) / .8);
+}
+.ft-page-workspace > div:first-child > h1,
+.ft-page-workspace > div:first-child h1 {
+  font-size: clamp(30px, 3.1vw, 39px) !important;
+  line-height: 1.04 !important;
+  letter-spacing: -.07em !important;
+  font-weight: 650 !important;
+}
+.ft-page-workspace > div:first-child > p,
+.ft-page-workspace > div:first-child > div > p {
+  max-width: 620px;
+  margin-top: 8px !important;
+  font-size: 13px !important;
+  line-height: 1.65 !important;
+}
+.ft-page-workspace .rounded-lg.border.bg-card,
+.ft-page-stage-inner [data-slot="card"] {
+  border-radius: var(--ft-surface-radius) !important;
+  border-color: hsl(var(--border) / .82) !important;
+  box-shadow: 0 10px 30px hsl(var(--ft-shadow) / .045), inset 0 1px 0 hsl(var(--foreground) / .018) !important;
+}
+.ft-page-workspace .rounded-lg.border.bg-card > [data-slot="card-header"],
+.ft-page-stage-inner [data-slot="card-header"] {
+  padding: 21px 23px 13px;
+}
+.ft-page-workspace .rounded-lg.border.bg-card > [data-slot="card-content"],
+.ft-page-stage-inner [data-slot="card-content"] {
+  padding: 12px 23px 23px;
+}
+.ft-page-workspace [data-slot="card-title"],
+.ft-page-stage-inner [data-slot="card-title"] {
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.035em !important;
+}
+.ft-page-workspace [data-slot="card-description"],
+.ft-page-stage-inner [data-slot="card-description"] {
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+.ft-page-workspace .grid > .rounded-lg.border.bg-card,
+.ft-page-workspace .grid > [data-slot="card"] {
+  min-width: 0;
+}
+.ft-page-workspace .grid > .rounded-lg.border.bg-card [data-slot="card-content"] > .text-2xl,
+.ft-page-workspace .grid > [data-slot="card"] [data-slot="card-content"] > .text-2xl {
+  font-size: clamp(23px, 2.2vw, 31px) !important;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.ft-page-workspace button:not([role="switch"]),
+.ft-page-stage-inner button:not([role="switch"]) {
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.ft-page-workspace button:active:not(:disabled),
+.ft-page-stage-inner button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ft-page-workspace input,
+.ft-page-workspace textarea,
+.ft-page-workspace [role="combobox"],
+.ft-page-stage-inner input,
+.ft-page-stage-inner textarea,
+.ft-page-stage-inner [role="combobox"] {
+  min-height: 42px;
+  border-radius: var(--ft-control-radius) !important;
+}
+.ft-page-workspace textarea,
+.ft-page-stage-inner textarea { min-height: 96px; }
+.ft-page-workspace label,
+.ft-page-stage-inner label {
+  font-size: 12px;
+  font-weight: 600;
+  color: hsl(var(--foreground) / .88);
+}
+.ft-page-workspace table,
+.ft-page-stage-inner table {
+  min-width: 720px;
+}
+.ft-page-workspace table thead th,
+.ft-page-stage-inner table thead th {
+  height: 43px;
+  padding: 10px 14px !important;
+  font-size: 10px !important;
+  letter-spacing: .09em !important;
+  white-space: nowrap;
+}
+.ft-page-workspace table tbody td,
+.ft-page-stage-inner table tbody td {
+  padding: 13px 14px !important;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ft-page-workspace table tbody tr,
+.ft-page-stage-inner table tbody tr {
+  height: 56px;
+}
+.ft-page-workspace table tbody tr:hover,
+.ft-page-stage-inner table tbody tr:hover {
+  background: hsl(var(--primary) / .045) !important;
+}
+.ft-page-workspace [data-slot="table-container"],
+.ft-page-stage-inner [data-slot="table-container"] {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border) / .72);
+  border-radius: 13px;
+}
+.ft-page-workspace [role="alert"],
+.ft-page-stage-inner [role="alert"] {
+  border-radius: 13px;
+  padding: 12px 15px;
+}
+.ft-page-workspace .ft-ledger-card,
+.ft-page-workspace > .rounded-lg.border.bg-card:has(table) {
+  overflow: hidden !important;
+}
+.ft-page-workspace .ft-ledger-header {
+  padding: 22px 24px !important;
+}
+.ft-page-workspace .ft-ledger-description {
+  font-size: 11px !important;
+}
+.ft-page-workspace .ft-ledger-card > [data-slot="card-content"] {
+  padding: 0 22px 22px !important;
+}
+.ft-page-workspace .recharts-responsive-container {
+  min-height: 240px;
+}
+.ft-page-workspace .recharts-cartesian-axis-tick-value {
+  font-size: 11px;
+}
+.ft-page-workspace .recharts-legend-item-text {
+  font-size: 11px;
+}
+.ft-page-workspace .text-muted-foreground {
+  line-height: 1.6;
+}
+.dark .ft-page-workspace .rounded-lg.border.bg-card,
+.dark .ft-page-stage-inner [data-slot="card"] {
+  background: linear-gradient(145deg, hsl(var(--card)), hsl(var(--card) / .92)) !important;
+  box-shadow: 0 14px 34px rgb(0 0 0 / .16), inset 0 1px 0 rgb(255 255 255 / .025) !important;
+}
+.dark .ft-page-workspace table thead th,
+.dark .ft-page-stage-inner table thead th {
+  background: hsl(var(--muted) / .56);
+}
+.ft-page-workspace .ft-expense-summary > .ft-expense-total,
+.ft-page-workspace .ft-income-source-summary {
+  border-radius: var(--ft-surface-radius);
+}
+.ft-page-workspace .ft-inline-error {
+  border-radius: 13px;
+}
+.ft-page-workspace .ft-pagination,
+.ft-page-workspace nav[aria-label*="pagination" i] {
+  padding-top: 14px;
+}
+
+/* Dashboard: rebalance the hero so the financial story, not the copy, leads. */
+.ft-overview { gap: clamp(26px, 3.2vw, 42px) !important; }
+.ft-overview-hero {
+  grid-template-columns: minmax(250px, .72fr) minmax(0, 1.28fr) !important;
+  min-height: 430px !important;
+  border-radius: 25px !important;
+}
+.ft-overview-copy {
+  padding: clamp(28px, 3.1vw, 44px) !important;
+}
+.ft-overview-copy h1 {
+  max-width: 460px;
+  font-size: clamp(43px, 4.2vw, 61px) !important;
+  line-height: .99 !important;
+  letter-spacing: -.075em !important;
+}
+.ft-overview-intro {
+  max-width: 350px;
+  font-size: 13px !important;
+  line-height: 1.72 !important;
+}
+.ft-overview-lead-metric { margin-top: 24px !important; }
+.ft-overview-lead-metric strong {
+  font-size: clamp(30px, 3vw, 42px) !important;
+  font-variant-numeric: tabular-nums;
+}
+.ft-overview-art {
+  padding: 28px clamp(18px, 2.3vw, 32px) 24px !important;
+}
+.ft-art-caption,
+.ft-art-footnote {
+  font-size: 9px !important;
+  letter-spacing: .11em !important;
+}
+.ft-section-heading { margin-bottom: 15px; }
+.ft-section-heading h2 {
+  font-size: clamp(22px, 2.4vw, 29px) !important;
+  letter-spacing: -.06em !important;
+}
+.ft-snapshot-grid { gap: 13px !important; }
+.ft-snapshot-card {
+  min-height: 135px;
+  padding: 18px !important;
+}
+.ft-snapshot-title { font-size: 12px !important; line-height: 1.4 !important; }
+.ft-snapshot-content strong {
+  font-size: clamp(22px, 2.2vw, 29px) !important;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.ft-snapshot-content span { font-size: 10px !important; line-height: 1.5; }
+.ft-activity-list { overflow: hidden; }
+.ft-activity-row {
+  min-height: 66px;
+  padding: 12px 17px !important;
+}
+.ft-activity-copy strong { font-size: 12px !important; }
+.ft-activity-copy small { font-size: 10px !important; }
+.ft-activity-amount { font-size: 12px !important; white-space: nowrap; }
+.ft-action-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0 20px !important;
+  border-top: 1px solid hsl(var(--border) / .8);
+}
+.ft-action-link {
+  min-width: 0;
+  min-height: 82px !important;
+  padding: 13px 8px !important;
+  border-bottom: 1px solid hsl(var(--border) / .8) !important;
+}
+.ft-action-copy strong { font-size: 12px !important; }
+.ft-action-copy small { font-size: 10px !important; line-height: 1.5; }
+.ft-overview-bottom { border-radius: 20px !important; }
+
+/* Monthly money movement: three readable groups instead of five squeezed lanes. */
+.ft-overview-art .ft-flow-explainer { padding-top: 14px !important; }
+.ft-overview-art .ft-flow-explainer-topline {
+  font-size: 9px !important;
+  letter-spacing: .1em !important;
+}
+.ft-overview-art .ft-flow-explainer-stage {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .95fr) !important;
+  gap: 13px !important;
+  min-height: 285px !important;
+  padding: 27px 3px 20px !important;
+}
+.ft-overview-art .ft-flow-connector { display: none !important; }
+.ft-overview-art .ft-flow-income,
+.ft-overview-art .ft-flow-result,
+.ft-overview-art .ft-flow-outflow-card {
+  min-width: 0;
+  border-radius: 16px !important;
+}
+.ft-overview-art .ft-flow-income {
+  padding: 18px 14px !important;
+}
+.ft-overview-art .ft-flow-result {
+  min-height: 210px !important;
+  padding: 20px 16px !important;
+}
+.ft-overview-art .ft-flow-outflows {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 12px !important;
+}
+.ft-overview-art .ft-flow-outflow-card {
+  padding: 15px 13px !important;
+}
+.ft-overview-art .ft-flow-card-heading { gap: 9px !important; }
+.ft-overview-art .ft-flow-overline {
+  font-size: 9px !important;
+  line-height: 1.35 !important;
+  letter-spacing: .08em !important;
+  white-space: normal !important;
+}
+.ft-overview-art .ft-flow-card-label {
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+}
+.ft-overview-art .ft-flow-income > strong,
+.ft-overview-art .ft-flow-result > strong,
+.ft-overview-art .ft-flow-outflow-card > strong {
+  font-size: clamp(17px, 1.8vw, 24px) !important;
+  line-height: 1.1 !important;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ft-overview-art .ft-flow-result > strong {
+  font-size: clamp(24px, 2.4vw, 34px) !important;
+}
+.ft-overview-art .ft-flow-income > small,
+.ft-overview-art .ft-flow-result > small,
+.ft-overview-art .ft-flow-outflow-card > small {
+  font-size: 10px !important;
+  line-height: 1.5 !important;
+}
+.ft-overview-art .ft-flow-formula {
+  gap: 5px !important;
+  flex-wrap: wrap;
+  font-size: 9px !important;
+}
+.ft-overview-art .ft-flow-debt-position {
+  min-height: 60px;
+  padding: 12px 15px !important;
+  border-radius: 13px !important;
+}
+.ft-overview-art .ft-flow-debt-copy strong { font-size: 11px !important; }
+.ft-overview-art .ft-flow-debt-copy small { font-size: 9px !important; line-height: 1.45; }
+.ft-overview-art .ft-flow-debt-value { font-size: 15px !important; white-space: nowrap; }
+.ft-overview-art .ft-flow-explainer.is-empty .ft-flow-result-orbit { display: none !important; }
+
+@media (max-width: 1180px) {
+  .ft-overview-hero {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) !important;
+  }
+  .ft-overview-art { padding-inline: 17px !important; }
+  .ft-overview-art .ft-flow-explainer-stage {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .95fr) !important;
+    gap: 8px !important;
+  }
+  .ft-overview-art .ft-flow-card-heading { align-items: flex-start !important; }
+}
+@media (max-width: 920px) {
+  .ft-overview-hero { grid-template-columns: 1fr !important; }
+  .ft-overview-copy { padding: 34px 34px 22px !important; }
+  .ft-overview-art { padding: 24px 28px 28px !important; }
+  .ft-overview-art .ft-flow-explainer-stage {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .95fr) !important;
+  }
+}
+@media (max-width: 680px) {
+  .ft-page-stage { padding-inline: 16px !important; }
+  .ft-page-workspace { gap: 20px; }
+  .ft-page-workspace > div:first-child:has(> h1) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ft-page-workspace .rounded-lg.border.bg-card > [data-slot="card-header"],
+  .ft-page-stage-inner [data-slot="card-header"] { padding: 18px 17px 11px; }
+  .ft-page-workspace .rounded-lg.border.bg-card > [data-slot="card-content"],
+  .ft-page-stage-inner [data-slot="card-content"] { padding: 10px 17px 18px; }
+  .ft-page-workspace table,
+  .ft-page-stage-inner table { min-width: 680px; }
+  .ft-overview-hero { border-radius: 19px !important; }
+  .ft-overview-copy { padding: 28px 22px 20px !important; }
+  .ft-overview-copy h1 { font-size: clamp(43px, 12vw, 58px) !important; }
+  .ft-overview-art { padding: 22px 16px 23px !important; }
+  .ft-overview-art .ft-flow-explainer-stage {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    min-height: auto !important;
+    padding: 20px 0 15px !important;
+  }
+  .ft-overview-art .ft-flow-income,
+  .ft-overview-art .ft-flow-result,
+  .ft-overview-art .ft-flow-outflow-card {
+    padding: 16px !important;
+  }
+  .ft-overview-art .ft-flow-result { min-height: 170px !important; }
+  .ft-overview-art .ft-flow-outflows {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .ft-overview-art .ft-flow-overline { font-size: 8px !important; }
+  .ft-overview-art .ft-flow-income > strong,
+  .ft-overview-art .ft-flow-outflow-card > strong { font-size: 20px !important; }
+  .ft-overview-art .ft-flow-result > strong { font-size: 29px !important; }
+  .ft-overview-art .ft-flow-debt-copy small { display: none; }
+  .ft-snapshot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ft-action-grid { grid-template-columns: 1fr !important; }
+  .ft-action-link { min-height: 72px !important; }
+  .ft-overview-bottom { padding: 23px !important; }
+}
+@media (max-width: 390px) {
+  .ft-overview-art .ft-flow-outflows { grid-template-columns: 1fr !important; }
+  .ft-snapshot-grid { grid-template-columns: 1fr !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-page-workspace button,
+  .ft-page-stage-inner button,
+  .ft-overview-art .ft-flow-explainer-stage { transition: none !important; }
+}
