@@ -96,16 +96,25 @@ export function convertFinancialAmount(
   if (!Number.isFinite(amount)) return null
   if (sourceCurrency === targetCurrency) return roundCurrencyAmount(amount)
 
+  // Persisted equivalents are stored as positive magnitudes by several domain
+  // APIs. Preserve the source record's direction so an expense or payment never
+  // turns into a positive inflow when its equivalent is used for display.
+  const signedInrEquivalent = inrEquivalent == null
+    ? null
+    : Math.abs(inrEquivalent) * Math.sign(amount)
+
   if (targetCurrency === "INR") {
-    if (inrEquivalent != null && Number.isFinite(inrEquivalent)) return roundCurrencyAmount(inrEquivalent)
+    if (signedInrEquivalent != null && Number.isFinite(signedInrEquivalent)) {
+      return roundCurrencyAmount(signedInrEquivalent)
+    }
     if (sourceCurrency === "USD" && Number.isFinite(rate) && rate > 0) {
       return roundCurrencyAmount(amount * rate)
     }
     return null
   }
 
-  if (inrEquivalent != null && Number.isFinite(inrEquivalent) && Number.isFinite(rate) && rate > 0) {
-    return roundCurrencyAmount(inrEquivalent / rate)
+  if (signedInrEquivalent != null && Number.isFinite(signedInrEquivalent) && Number.isFinite(rate) && rate > 0) {
+    return roundCurrencyAmount(signedInrEquivalent / rate)
   }
   if (sourceCurrency === "INR" && Number.isFinite(rate) && rate > 0) {
     return roundCurrencyAmount(amount / rate)
