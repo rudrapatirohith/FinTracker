@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Search, Filter, Download, CalendarIcon, TrendingUp, TrendingDown } from "lucide-react"
-import { formatDate, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { formatDate, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, isValidExchangeRate } from "@/lib/utils"
+import { TablePagination } from "@/components/dashboard/table-pagination"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { format } from "date-fns"
 
@@ -69,6 +70,9 @@ export default function TransactionHistoryPage() {
   const [selectedCategory, setSelectedCategory] = useState("All")
   const [dateFrom, setDateFrom] = useState<Date>()
   const [dateTo, setDateTo] = useState<Date>()
+  const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   useEffect(() => {
     let filtered = [...transactions]
@@ -103,6 +107,7 @@ export default function TransactionHistoryPage() {
     }
 
     setFilteredTransactions(filtered)
+    setCurrentPage(1)
   }, [transactions, searchTerm, selectedType, selectedCategory, dateFrom, dateTo])
 
   const fetchTransactions = useCallback(async () => {
@@ -133,7 +138,8 @@ export default function TransactionHistoryPage() {
       incomePage.forEach((income) => allTransactions.push({
         id: income.id, type: "Income", category: income.category || "Income",
         amount: Number(income.amount), currency: income.currency || "USD",
-        description: income.description, date: income.date, source: income.source,
+        description: income.description || (income.source ? `Income from ${income.source}` : `${income.category || "General"} income`),
+        date: income.date, source: income.source, status: "Received",
         exchangeRate: income.exchangeRate, inrEquivalent: income.inrEquivalent,
       }))
       transferPage.forEach((transfer) => allTransactions.push({
@@ -141,28 +147,58 @@ export default function TransactionHistoryPage() {
         amount: -Number(transfer.amountSent), currency: transfer.currencySent,
         exchangeRate: transfer.usdToInrRate, inrEquivalent: transfer.inrEquivalent,
         description: `Transfer to ${transfer.recipientName} in ${transfer.recipientCountry}`,
-        date: transfer.transferDate, recipient: transfer.recipientName, status: transfer.status,
+        date: transfer.transferDate, recipient: transfer.recipientName, status: transfer.status || "Recorded",
       }))
       paymentGroups.flat().forEach((payment) => allTransactions.push({
         id: payment.id, type: "Loan Payment", category: "Loan Payment",
         amount: -Number(payment.amount), currency: payment.currency || "INR",
         exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent,
-        description: `Payment for ${payment.loanName || "Loan"}`, date: payment.paymentDate,
+        description: `Loan payment — ${payment.loanName || "Loan"}`, date: payment.paymentDate, status: "Paid",
       }))
       scheduledPage.filter((payment) => payment.status === "paid").forEach((payment) => allTransactions.push({
         id: payment.id, type: "Expense", category: payment.category || "Other",
         amount: -Number(payment.amount), currency: payment.currency,
         exchangeRate: payment.exchangeRate, inrEquivalent: payment.inrEquivalent,
-        description: payment.paymentName, date: payment.dueDate, recipient: payment.recipient,
+        description: payment.paymentName || `${payment.category || "Scheduled"} payment`,
+        date: payment.dueDate, recipient: payment.recipient, status: payment.status,
       }))
       expensePage.forEach((expense) => allTransactions.push({
         id: expense.id, type: "Expense", category: expense.category || "Other",
         amount: -Number(expense.amount), currency: expense.currency,
         exchangeRate: expense.exchangeRate, inrEquivalent: expense.inrEquivalent,
-        description: expense.notes || expense.expenseName, date: expense.expenseDate,
+        description: expense.notes || expense.expenseName || `${expense.category || "General"} expense`,
+        date: expense.expenseDate, status: "Paid",
       }))
 
       allTransactions.sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime())
+
+      // Resolve missing USD/INR reference rates from the transaction's own date.
+      // The actual published observation date is retained for transparent UI disclosure.
+      const missingRateDates = Array.from(new Set(allTransactions
+        .filter((transaction) =>
+          !isValidExchangeRate(Number(transaction.exchangeRate)) &&
+          (transaction.currency.toUpperCase() === "USD" || transaction.currency.toUpperCase() === "INR")
+        )
+        .map((transaction) => transaction.date)
+        .filter((date) => /^\\d{4}-\\d{2}-\\d{2}/.test(date))
+        .map((date) => date.slice(0, 10))))
+
+      const rateResults = await Promise.all(missingRateDates.map(async (date) => {
+        try {
+          const result = await getHistoricalExchangeRate(date)
+          return [date, { rate: result.rate, rateDate: result.rateDate }] as const
+        } catch (rateError) {
+          console.warn(`Historical USD/INR rate unavailable for ${date}:`, rateError)
+          return null
+        }
+      }))
+      setHistoricalRates((previous) => {
+        const next = { ...previous }
+        for (const result of rateResults) {
+          if (result) next[result[0]] = result[1]
+        }
+        return next
+      })
       setTransactions(allTransactions)
     } catch (error) {
       console.error("Error fetching transactions:", error)
@@ -179,6 +215,9 @@ export default function TransactionHistoryPage() {
   const incomeTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount > 0), displayCurrency)
   const expenseTotal = aggregateFinancialAmounts(filteredTransactions.filter((transaction) => transaction.amount < 0), displayCurrency)
   const netTotal = aggregateFinancialAmounts(filteredTransactions, displayCurrency)
+  const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
+  const safePage = Math.min(currentPage, pageCount)
+  const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   if (loading) {
     return (
@@ -375,7 +414,7 @@ export default function TransactionHistoryPage() {
         <CardHeader>
           <CardTitle>Transactions</CardTitle>
           <CardDescription>
-            Showing {filteredTransactions.length} of {transactions.length} transactions
+            {filteredTransactions.length} matching transactions from {transactions.length} total
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -398,7 +437,7 @@ export default function TransactionHistoryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTransactions.map((transaction) => (
+                {visibleTransactions.map((transaction) => (
                   <TableRow key={transaction.id}>
                     <TableCell>{formatDate(transaction.date)}</TableCell>
                     <TableCell>
@@ -421,28 +460,38 @@ export default function TransactionHistoryPage() {
                     <TableCell>
                       <span className={`font-semibold ${transaction.amount > 0 ? "text-green-600" : "text-red-600"}`}>
                         {transaction.amount > 0 ? "+" : ""}
-                        {formatFinancialAmount(transaction, displayCurrency)}
+                        {formatFinancialAmount({
+                          ...transaction,
+                          exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
+                        }, displayCurrency)}
                       </span>
                     </TableCell>
                     <TableCell>
-                      {transaction.status && (
-                        <Badge
-                          variant={
-                            transaction.status === "completed"
-                              ? "default"
-                              : transaction.status === "pending"
-                                ? "secondary"
-                                : "destructive"
-                          }
-                        >
-                          {transaction.status}
-                        </Badge>
-                      )}
+                      <Badge
+                        variant={
+                          transaction.status === "completed" || transaction.status === "Received" || transaction.status === "Paid"
+                            ? "default"
+                            : transaction.status === "pending"
+                              ? "secondary"
+                              : "outline"
+                        }
+                      >
+                        {transaction.status || "Recorded"}
+                      </Badge>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+          )}
+          {filteredTransactions.length > 0 && (
+            <TablePagination
+              page={safePage}
+              pageSize={pageSize}
+              totalItems={filteredTransactions.length}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
           )}
         </CardContent>
       </Card>
