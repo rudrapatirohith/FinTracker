@@ -184,10 +184,11 @@ export async function getCurrentExchangeRate(): Promise<number> {
     if (!response.ok) throw new Error(`Exchange-rate service returned HTTP ${response.status}.`)
     const data = await response.json() as { rates?: { INR?: number } }
     const rate = Number(data.rates?.INR)
-    return Number.isFinite(rate) && rate > 0 ? rate : 83.25 // reference fallback when the quote is unavailable
+    if (!Number.isFinite(rate) || rate <= 0 || rate >= 200) throw new Error("The exchange-rate provider returned an invalid USD/INR quote.")
+    return rate
   } catch (error) {
     console.error("Failed to fetch exchange rate:", error)
-    return 83.25 // fallback rate
+    throw new Error("Unable to load a current USD/INR reference rate. Enter a verified rate manually before saving.")
   }
 }
 

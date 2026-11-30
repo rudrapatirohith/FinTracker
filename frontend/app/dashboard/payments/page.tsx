@@ -72,7 +72,7 @@ const frequencies = [
 export default function ScheduledPaymentsPage() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
-  const [currentExchangeRate, setCurrentExchangeRate] = useState(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -83,7 +83,7 @@ export default function ScheduledPaymentsPage() {
     paymentName: "",
     amount: "",
     currency: "USD",
-    exchangeRate: "83.25",
+    exchangeRate: "",
     category: "",
     recipient: "",
     dueDate: new Date().toISOString().split("T")[0],
@@ -113,6 +113,8 @@ export default function ScheduledPaymentsPage() {
       if (cancelled) return
       setCurrentExchangeRate(rate)
       setFormData((previous) => ({ ...previous, exchangeRate: rate.toString() }))
+    }).catch((error) => {
+      console.error("Unable to load the USD/INR reference rate:", error)
     })
     return () => { cancelled = true }
   }, [fetchPayments])

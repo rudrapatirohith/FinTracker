@@ -70,7 +70,7 @@ export default function IncomeManagement() {
   const [editingIncome, setEditingIncome] = useState<Income | null>(null)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(0)
   const [fetchingRate, setFetchingRate] = useState(false)
 
   const [formData, setFormData] = useState({
@@ -189,7 +189,7 @@ export default function IncomeManagement() {
       date: income.date,
       is_recurring: Boolean(income.recurring),
       recurring_frequency: income.recurringFrequency || "",
-      exchange_rate: income.exchangeRate?.toString() || currentExchangeRate.toString(),
+      exchange_rate: income.exchangeRate?.toString() || (currentExchangeRate > 0 ? currentExchangeRate.toString() : ""),
     })
     setDialogOpen(true)
   }
@@ -273,7 +273,7 @@ export default function IncomeManagement() {
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          <strong>Historical conversion:</strong> Every new income record saves its USD/INR reference rate, including INR entries. Switching display currency uses that record&apos;s saved rate, never today&apos;s rate. Current reference: ₹{currentExchangeRate} per $1.
+          <strong>Historical conversion:</strong> Every new income record saves its USD/INR reference rate, including INR entries. Switching display currency uses that record&apos;s saved rate, never today&apos;s rate. {currentExchangeRate > 0 ? `Current reference: ₹${currentExchangeRate} per $1.` : "Current reference rate unavailable; enter a verified rate before saving."}
         </AlertDescription>
       </Alert>
 

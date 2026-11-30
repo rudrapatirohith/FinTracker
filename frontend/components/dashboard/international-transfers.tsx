@@ -94,7 +94,7 @@ export default function InternationalTransfers() {
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null)
-  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState<number>(0)
   const [fetchingRate, setFetchingRate] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
@@ -191,7 +191,7 @@ export default function InternationalTransfers() {
         : formData.currencySent === "INR"
           ? sentAmount
           : formData.currencyReceived === "INR"
-            ? receivedAmount
+            ? calculateINREquivalent(sentAmount, exchangeRate)
             : formData.currencyReceived === "USD"
               ? calculateINREquivalent(receivedAmount, usdToInrRate)
               : null
@@ -517,7 +517,7 @@ export default function InternationalTransfers() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="exchangeRate">Exchange Rate (USD to {formData.currencyReceived}) *</Label>
+                      <Label htmlFor="exchangeRate">Exchange Rate ({formData.currencySent} to {formData.currencyReceived}) *</Label>
                       <div className="flex gap-2">
                         <Input
                           id="exchangeRate"

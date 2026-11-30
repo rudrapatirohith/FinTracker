@@ -58,12 +58,12 @@ export default function ExpenseTrackerPage() {
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [currentExchangeRate, setCurrentExchangeRate] = useState("83")
+  const [currentExchangeRate, setCurrentExchangeRate] = useState("")
   const [newExpense, setNewExpense] = useState({
     category: "Food & Dining",
     amount: "",
     currency: "USD",
-    exchangeRate: "83",
+    exchangeRate: "",
     date: format(new Date(), "yyyy-MM-dd"),
     description: "",
   })
@@ -75,6 +75,8 @@ export default function ExpenseTrackerPage() {
       if (cancelled) return
       setCurrentExchangeRate(rate.toString())
       setNewExpense((prev) => ({ ...prev, exchangeRate: rate.toString() }))
+    }).catch((error) => {
+      if (!cancelled) setActionError(error instanceof Error ? error.message : "Unable to load the USD/INR rate. Enter it manually.")
     })
     return () => {
       cancelled = true

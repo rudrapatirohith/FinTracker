@@ -73,10 +73,9 @@ type LoanPaymentWithLoan = { interestAmount: number; currency: string }
 export default function LoanTracker() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
-  const [currentExchangeRate, setCurrentExchangeRate] = useState(83.25)
+  const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
-  const [totalInterestPaidByCurrency, setTotalInterestPaidByCurrency] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [formError, setFormError] = useState("")
@@ -91,7 +90,7 @@ export default function LoanTracker() {
     principal_amount: "",
     interest_rate: "",
     currency: "INR" as "INR" | "USD",
-    exchange_rate: "83.25",
+    exchange_rate: "",
   })
   const [paymentForm, setPaymentForm] = useState({
     loan_id: "",
@@ -108,6 +107,8 @@ export default function LoanTracker() {
       if (cancelled) return
       setCurrentExchangeRate(rate)
       setLoanForm((previous) => ({ ...previous, exchange_rate: rate.toString() }))
+    }).catch((error) => {
+      if (!cancelled) setFormError(error instanceof Error ? error.message : "Unable to load the USD/INR rate. Enter it manually.")
     })
     return () => { cancelled = true }
   }, [])
@@ -150,12 +151,6 @@ export default function LoanTracker() {
       const paymentsData = paymentPages.flat()
       setLoans(loansData)
       setPayments(paymentsData)
-      const totalInterestByCurrency = paymentsData.reduce<Record<string, number>>((totals, payment) => {
-        const currency = (payment.currency || "INR").toUpperCase()
-        totals[currency] = roundCurrencyAmount((totals[currency] ?? 0) + payment.interestAmount)
-        return totals
-      }, {})
-      setTotalInterestPaidByCurrency(totalInterestByCurrency)
     } catch (error) {
       console.error("Error fetching loan data:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch loans and payments")
@@ -279,8 +274,8 @@ export default function LoanTracker() {
         paymentMethod: null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: loan.exchangeRate ?? currentExchangeRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, loan.exchangeRate ?? currentExchangeRate),
+        exchangeRate: currentExchangeRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, currentExchangeRate),
       }
       await apiRequest<Payment>(`${API.loans}/${loan.id}/payments`, accessToken, {
         method: "POST", body: JSON.stringify(payload),
@@ -334,8 +329,8 @@ export default function LoanTracker() {
         paymentMethod: editingPayment.paymentMethod ?? null,
         notes: paymentForm.notes || null,
         currency: loan.currency,
-        exchangeRate: editingPayment.exchangeRate ?? loan.exchangeRate ?? currentExchangeRate,
-        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, editingPayment.exchangeRate ?? loan.exchangeRate ?? currentExchangeRate),
+        exchangeRate: editingPayment.exchangeRate ?? currentExchangeRate,
+        inrEquivalent: loan.currency === "INR" ? totalAmount : calculateINREquivalent(totalAmount, editingPayment.exchangeRate ?? currentExchangeRate),
       }
       await apiRequest<Payment>(
         `${API.loans}/${loan.id}/payments/${editingPayment.id}`,
@@ -393,7 +388,7 @@ export default function LoanTracker() {
   }
 
   const totalDebt = aggregateFinancialAmounts(
-    loans.filter((loan) => loan.status === "active").map((loan) => ({
+    loans.map((loan) => ({
       amount: loan.currentBalance, currency: loan.currency, exchangeRate: loan.exchangeRate,
     })),
     displayCurrency,

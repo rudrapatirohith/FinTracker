@@ -20,13 +20,11 @@ const CurrencyDisplayContext = createContext<CurrencyDisplayContextValue | null>
  */
 export function CurrencyDisplayProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [displayCurrency, setDisplayCurrencyState] = useState<DisplayCurrency>("USD")
-  const [hydrated, setHydrated] = useState(false)
   const storageKey = `fintracker:display-currency:${userId}`
 
   useEffect(() => {
     const saved = window.localStorage.getItem(storageKey)
     if (saved === "USD" || saved === "INR") setDisplayCurrencyState(saved)
-    setHydrated(true)
   }, [storageKey])
 
   const setDisplayCurrency = useCallback((currency: DisplayCurrency) => {
