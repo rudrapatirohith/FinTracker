@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -96,10 +96,6 @@ export default function LoanTracker() {
   })
 
   useEffect(() => {
-    fetchData()
-  }, [])
-
-  useEffect(() => {
     // Auto-calculate total amount when principal or interest changes
     const principal = Number.parseFloat(paymentForm.principal_amount) || 0
     const interest = Number.parseFloat(paymentForm.interest_amount) || 0
@@ -113,7 +109,7 @@ export default function LoanTracker() {
     }
   }, [paymentForm.principal_amount, paymentForm.interest_amount])
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view loans.")
       setLoading(false)
@@ -149,7 +145,11 @@ export default function LoanTracker() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchData()
+  }, [fetchData])
 
   const handleAddLoan = async (e: React.FormEvent) => {
     e.preventDefault()

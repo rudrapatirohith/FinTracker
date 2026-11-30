@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -114,12 +114,7 @@ export default function InternationalTransfers() {
     usdToInrRate: "",
   })
 
-  useEffect(() => {
-    fetchTransfers()
-    fetchCurrentExchangeRate()
-  }, [])
-
-  const fetchCurrentExchangeRate = async () => {
+  const fetchCurrentExchangeRate = useCallback(async () => {
     setFetchingRate(true)
     try {
       const rate = await getCurrentExchangeRate()
@@ -134,9 +129,9 @@ export default function InternationalTransfers() {
     } finally {
       setFetchingRate(false)
     }
-  }
+  }, [])
 
-  const fetchTransfers = async () => {
+  const fetchTransfers = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view transfers.")
       setLoading(false)
@@ -152,7 +147,12 @@ export default function InternationalTransfers() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchTransfers()
+    void fetchCurrentExchangeRate()
+  }, [fetchTransfers, fetchCurrentExchangeRate])
 
   const calculateReceived = (sent: string, rate: string) => {
     const sentAmount = Number.parseFloat(sent)

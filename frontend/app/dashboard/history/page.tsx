@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -67,10 +67,6 @@ export default function TransactionHistoryPage() {
   const [dateTo, setDateTo] = useState<Date>()
 
   useEffect(() => {
-    if (!authLoading) void fetchTransactions()
-  }, [authLoading, accessToken])
-
-  useEffect(() => {
     let filtered = [...transactions]
 
     // Filter by search term
@@ -105,7 +101,7 @@ export default function TransactionHistoryPage() {
     setFilteredTransactions(filtered)
   }, [transactions, searchTerm, selectedType, selectedCategory, dateFrom, dateTo])
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async () => {
     if (!accessToken) {
       setLoading(false)
       return
@@ -164,7 +160,11 @@ export default function TransactionHistoryPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    if (!authLoading) void fetchTransactions()
+  }, [authLoading, fetchTransactions])
 
   // Aggregate each currency independently. No assumed exchange rate is applied
   // to historical activity, so the displayed totals remain faithful to source records.

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -83,12 +83,7 @@ export default function IncomeManagement() {
     exchange_rate: "",
   })
 
-  useEffect(() => {
-    fetchIncomes()
-    fetchCurrentExchangeRate()
-  }, [])
-
-  const fetchCurrentExchangeRate = async () => {
+  const fetchCurrentExchangeRate = useCallback(async () => {
     setFetchingRate(true)
     try {
       const rate = await getCurrentExchangeRate()
@@ -99,9 +94,9 @@ export default function IncomeManagement() {
     } finally {
       setFetchingRate(false)
     }
-  }
+  }, [])
 
-  const fetchIncomes = async () => {
+  const fetchIncomes = useCallback(async () => {
     if (!accessToken) {
       setError("Please sign in to view income.")
       setLoading(false)
@@ -118,7 +113,12 @@ export default function IncomeManagement() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchIncomes()
+    void fetchCurrentExchangeRate()
+  }, [fetchIncomes, fetchCurrentExchangeRate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -277,7 +277,7 @@ export default function IncomeManagement() {
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          <strong>Exchange Rate Policy:</strong> For USD income, enter the exchange rate at time of earning for historical accuracy. INR equivalents use each record's saved rate. Current reference rate: ₹{currentExchangeRate} per $1.
+          <strong>Exchange Rate Policy:</strong> For USD income, enter the exchange rate at time of earning for historical accuracy. INR equivalents use each record&apos;s saved rate. Current reference rate: ₹{currentExchangeRate} per $1.
         </AlertDescription>
       </Alert>
 
@@ -290,7 +290,7 @@ export default function IncomeManagement() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{formatINR(totalIncomeINR)}</div>
-            <div className="text-sm text-muted-foreground">Converted using each record's saved exchange rate</div>
+            <div className="text-sm text-muted-foreground">Converted using each record&apos;s saved exchange rate</div>
           </CardContent>
         </Card>
 

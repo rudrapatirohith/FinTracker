@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic"
 
 import type React from "react"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -88,11 +88,7 @@ export default function ScheduledPaymentsPage() {
     notes: "",
   })
 
-  useEffect(() => {
-    fetchPayments()
-  }, [])
-
-  const fetchPayments = async () => {
+  const fetchPayments = useCallback(async () => {
     if (!accessToken) { setLoading(false); return }
     try {
       const page = await apiGetAllPages<ScheduledPayment>(
@@ -102,7 +98,11 @@ export default function ScheduledPaymentsPage() {
     } catch (error) {
       console.error("Error fetching scheduled payments:", error)
     } finally { setLoading(false) }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchPayments()
+  }, [fetchPayments])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

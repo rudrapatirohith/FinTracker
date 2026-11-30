@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, AUTH_API, apiRequest, fetchWithCsrf } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -67,11 +67,7 @@ export default function SettingsPage() {
     dark_mode: false,
   })
 
-  useEffect(() => {
-    fetchUserData()
-  }, [])
-
-  const fetchUserData = async () => {
+  const fetchUserData = useCallback(async () => {
     if (!accessToken) {
       setLoading(false)
       return
@@ -91,7 +87,11 @@ export default function SettingsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [accessToken])
+
+  useEffect(() => {
+    void fetchUserData()
+  }, [fetchUserData])
 
   const handleSave = async () => {
     if (!accessToken || !profile) return
