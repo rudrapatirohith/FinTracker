@@ -66,7 +66,18 @@ export function TablePagination({
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Page {safePage} of {pageCount}</span>
+        <span className="text-sm text-muted-foreground">Page</span>
+        <Select value={String(safePage)} onValueChange={(value) => onPageChange(Number(value))}>
+          <SelectTrigger className="h-8 w-[76px]" aria-label="Go to page">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
+              <SelectItem key={pageNumber} value={String(pageNumber)}>{pageNumber}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-muted-foreground">of {pageCount}</span>
         <Button
           type="button"
           variant="outline"
