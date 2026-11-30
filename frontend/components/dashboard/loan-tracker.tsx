@@ -749,7 +749,7 @@ export default function LoanTracker() {
           <CardContent>
             <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(totalDebt.total, displayCurrency)}</div>
             <p className="text-xs text-muted-foreground">
-              {loans.filter((loan) => loan.status === "active").length} active loans · {totalDebt.unavailableCount} without saved rate
+              {loans.filter((loan) => loan.status === "active").length} active loans · {totalDebt.unavailableCount} without a usable rate
             </p>
           </CardContent>
         </Card>
@@ -761,7 +761,7 @@ export default function LoanTracker() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalInterestPaid.total, displayCurrency)}</div>
-            <p className="text-xs text-muted-foreground">From {payments.length} payments · {totalInterestPaid.unavailableCount} without saved rate</p>
+            <p className="text-xs text-muted-foreground">From {payments.length} payments · {totalInterestPaid.unavailableCount} without a usable rate</p>
           </CardContent>
         </Card>
 
@@ -928,6 +928,12 @@ export default function LoanTracker() {
                 ))}
               </TableBody>
             </Table>
+          )}
+          {payments.some((payment) => !isValidExchangeRate(Number(payment.exchangeRate))) && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Payments without a saved rate use Frankfurter&apos;s historical USD/INR observation for the payment date when available.
+              Hover over converted Principal or Interest amounts to see the actual rate date used.
+            </p>
           )}
           {payments.length > PAYMENTS_PER_PAGE && (
             <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
