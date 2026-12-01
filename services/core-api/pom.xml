@@ -28,6 +28,12 @@
 
     <dependencies>
 
+        <!-- RestClient builder auto-configuration is a separate module in Spring Boot 4. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
         <!-- JSON support is a separate module in Spring Boot 4. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
