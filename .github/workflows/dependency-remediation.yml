@@ -92,16 +92,16 @@ jobs:
           chmod +x ./mvnw
           ./mvnw --batch-mode --no-transfer-progress clean verify
 
-      - name: Commit regenerated frontend lockfiles
+      - name: Commit regenerated pnpm lockfile
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add frontend/pnpm-lock.yaml
           if ! git diff --cached --quiet; then
-            git commit -m "chore(deps): regenerate frontend lockfiles"
+            git commit -m "chore(deps): regenerate pnpm lockfile"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
-            echo "The pnpm lockfile was already current."
+            echo "The pnpm lockfile is already current."
           fi
 
       - name: Scan refreshed dependency graph
