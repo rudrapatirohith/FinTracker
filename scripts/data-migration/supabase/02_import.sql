@@ -202,9 +202,9 @@ FROM migration_source.monthly_expenses;
 
 INSERT INTO public.loans
     (id,user_id,loan_name,principal_amount,current_balance,interest_rate,monthly_payment,
-     start_date,end_date,lender,loan_type,status,created_at,updated_at,currency)
+     start_date,end_date,lender,loan_type,status,created_at,updated_at,currency,exchange_rate)
 SELECT id,user_id,loan_name,principal_amount,current_balance,interest_rate,monthly_payment,
-       start_date,end_date,lender,loan_type,status,created_at,updated_at,currency
+       start_date,end_date,lender,loan_type,status,created_at,updated_at,currency,exchange_rate
 FROM migration_source.loans;
 
 INSERT INTO public.loan_payments
@@ -227,9 +227,9 @@ FROM migration_source.international_transfers;
 
 INSERT INTO public.scheduled_payments
     (id,user_id,payment_name,amount,currency,category,recipient,due_date,frequency,is_recurring,
-     auto_pay,status,reminder_days,notes,created_at,updated_at)
+     auto_pay,status,reminder_days,notes,created_at,updated_at,exchange_rate,inr_equivalent)
 SELECT id,user_id,payment_name,amount,currency,category,recipient,due_date,frequency,is_recurring,
-       auto_pay,status,reminder_days,notes,created_at,updated_at
+       auto_pay,status,reminder_days,notes,created_at,updated_at,exchange_rate,inr_equivalent
 FROM migration_source.scheduled_payments;
 
 -- Transactions source is explicitly empty. This statement is intentionally
