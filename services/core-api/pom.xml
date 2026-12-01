@@ -111,6 +111,13 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- Spring MVC's MockMvc support moved into its dedicated Boot 4 test starter. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
 		<!-- Lightweight in-memory database for automated tests only -->
 		<dependency>
 			<groupId>com.h2database</groupId>
