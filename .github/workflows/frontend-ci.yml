@@ -48,6 +48,12 @@ jobs:
       - name: Run frontend component tests
         run: pnpm test
 
+      - name: Install Chromium for browser tests
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser end-to-end tests
+        run: pnpm e2e
+
       - name: Check TypeScript
         run: pnpm exec tsc --noEmit
 
