@@ -1,6 +1,13 @@
 name: Dependency Remediation Validation
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - "services/core-api/**"
+      - ".github/workflows/dependency-remediation.yml"
   push:
     branches:
       - chore/ci-security-gates
@@ -23,7 +30,7 @@ concurrency:
 jobs:
   validate-and-refresh-lockfiles:
     name: Install, test, regenerate locks, and scan
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -101,13 +108,15 @@ jobs:
             ./
 
       - name: Commit regenerated pnpm lockfile
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add frontend/pnpm-lock.yaml
           if ! git diff --cached --quiet; then
             git commit -m "chore(deps): regenerate pnpm lockfile"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git push origin "HEAD:${TARGET_BRANCH}"
           else
             echo "The pnpm lockfile is already current."
           fi
