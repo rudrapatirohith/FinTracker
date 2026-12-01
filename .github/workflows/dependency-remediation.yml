@@ -8,6 +8,7 @@ on:
       - "frontend/package.json"
       - "services/core-api/pom.xml"
       - "frontend/eslint.config.mjs"
+      - "frontend/tailwind.config.ts"
       - ".github/workflows/dependency-remediation.yml"
   workflow_dispatch:
 
