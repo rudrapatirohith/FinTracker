@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   frontend:
-    name: Frontend lint, types, and production build
+    name: Frontend lint, component tests, browser tests, types, and production build
     runs-on: ubuntu-latest
     defaults:
       run:
