@@ -31,17 +31,18 @@ jobs:
         with:
           persist-credentials: true
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "12.25.1"
+          run_install: false
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Set up pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@12.25.1 --activate
 
       - name: Regenerate pnpm lockfile
         working-directory: frontend
