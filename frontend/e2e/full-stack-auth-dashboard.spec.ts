@@ -6,7 +6,8 @@ test(
   { tag: "@full-stack" },
   async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.test`;
-  const password = "SecureFinTrackerE2E123!";
+  // Use a unique, non-reusable test credential for every isolated CI run.
+  const password = `Fin!${randomUUID()}a9`;
 
   await page.goto("/signup");
 
