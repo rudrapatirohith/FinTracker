@@ -77,7 +77,8 @@ test(
   async ({ page }) => {
     await registerAndSignIn(page);
     await stubExchangeRateProviders(page);
-    await page.goto("/dashboard/income");
+    // Use the authenticated client-side navigation so the in-memory access token is preserved.
+    await page.getByRole("link", { name: "Income", exact: true }).click();
 
     await expect(
       page.getByRole("heading", { name: "Income Management", exact: true })
@@ -118,7 +119,8 @@ test(
   async ({ page }) => {
     await registerAndSignIn(page);
     await stubExchangeRateProviders(page);
-    await page.goto("/dashboard/loans");
+    // Preserve the in-memory session while navigating between protected routes.
+    await page.getByRole("link", { name: "Loan Management", exact: true }).click();
 
     await expect(
       page.getByRole("heading", { name: "Loan Management", exact: true })
