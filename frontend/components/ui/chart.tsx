@@ -103,7 +103,7 @@ ${colorConfig
 const ChartTooltip = RechartsPrimitive.Tooltip
 
 type ChartTooltipContentProps =
-  RechartsPrimitive.TooltipContentProps<any, any> &
+  RechartsPrimitive.TooltipContentProps<RechartsPrimitive.TooltipValueType, string | number> &
   React.ComponentProps<"div"> & {
     hideLabel?: boolean
     hideIndicator?: boolean
