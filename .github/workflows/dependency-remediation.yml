@@ -45,9 +45,29 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
-      - name: Regenerate pnpm lockfile
+      - name: Regenerate pnpm lockfile with security overrides
         working-directory: frontend
-        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts --force
+
+      - name: Verify patched transitive dependency resolutions
+        working-directory: frontend
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = fs.readFileSync("pnpm-lock.yaml", "utf8");
+          const required = [
+            "baseline-browser-mapping@2.11.0",
+            "browserslist@4.28.7",
+            "postcss-selector-parser@6.1.5",
+            "source-map-js@1.2.2",
+          ];
+          const missing = required.filter((version) => !lock.includes(version));
+          if (missing.length) {
+            console.error("The pnpm lockfile still contains vulnerable transitive versions:", missing);
+            process.exit(1);
+          }
+          console.log("All pinned transitive dependency overrides are present in the lockfile.");
+          NODE
 
       - name: Install exact pnpm lockfile
         working-directory: frontend
@@ -73,6 +93,13 @@ jobs:
         working-directory: frontend
         run: pnpm exec tsc --noEmit
 
+      - name: Scan refreshed dependency graph
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
       - name: Commit regenerated pnpm lockfile
         run: |
           git config user.name "github-actions[bot]"
@@ -85,9 +112,3 @@ jobs:
             echo "The pnpm lockfile is already current."
           fi
 
-      - name: Scan refreshed dependency graph
-        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
-        with:
-          scan-args: |-
-            --recursive
-            ./
