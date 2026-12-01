@@ -7,7 +7,7 @@ test(
   async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.test`;
   // Use a unique, non-reusable test credential for every isolated CI run.
-  const password = `Fin!${randomUUID()}a9`;
+  const password = [randomUUID(), randomUUID().toUpperCase()].join("-");
 
   await page.goto("/signup");
 
