@@ -248,7 +248,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
      * The callback must exchange its one-time handoff code using
      * the refresh session created during Google authentication.
      */
-    if (pathname === "/auth/callback") {
+    // Public authentication pages establish a session only after an explicit
+    // sign-in. Starting a refresh request here can race with that login request:
+    // a late 401 from session restoration could otherwise clear a newly created
+    // in-memory session and prevent the post-login navigation.
+    if (
+      pathname === "/auth/callback" ||
+      pathname === "/login" ||
+      pathname === "/signup"
+    ) {
       setIsLoading(false);
       return;
     }

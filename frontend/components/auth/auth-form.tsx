@@ -16,7 +16,7 @@
 
 import type React from "react";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -138,6 +138,13 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
 
   // Controls which authentication tab is currently visible.
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  // Expose an explicit readiness marker so browser tests never click server-rendered
+  // authentication controls before React has hydrated and initialized navigation.
+  const [isHydrated, setIsHydrated] = useState(false);
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
 
   // Next.js navigation.
   const router = useRouter();
@@ -399,7 +406,7 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="ft-auth-page">
+    <div className="ft-auth-page" data-testid="auth-form-ready" data-hydrated={isHydrated}>
       <aside className="ft-auth-story">
         <div className="ft-auth-brand"><span className="ft-brand-mark">F</span><span><strong>FinTracker</strong><small>PERSONAL FINANCE</small></span></div>
         <div className="ft-auth-story-content">

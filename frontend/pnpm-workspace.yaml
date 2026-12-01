@@ -1,0 +1,11 @@
+packages:
+  - "."
+
+# pnpm 12 reads dependency-resolution settings from pnpm-workspace.yaml.
+# Keep these transitive packages at versions containing their security fixes.
+overrides:
+  baseline-browser-mapping: 2.11.0
+  browserslist: 4.28.7
+  postcss-selector-parser: 6.1.5
+  source-map-js: 1.2.2
+  cross-spawn: 7.1.0

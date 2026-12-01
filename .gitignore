@@ -5,3 +5,11 @@
 scripts/data-migration/supabase/private/
 *.supabase-export.sql
 *.supabase-auth.csv
+
+# Frontend build and test artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/playwright/.cache/

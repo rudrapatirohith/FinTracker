@@ -1,0 +1,117 @@
+name: Dependency Remediation Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - "services/core-api/**"
+      - ".github/workflows/dependency-remediation.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+  security-events: write
+
+concurrency:
+  group: dependency-remediation-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-refresh-lockfiles:
+    name: Install, test, regenerate locks, and scan
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the PR head branch (not GitHub's synthetic merge ref)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          persist-credentials: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.0
+        with:
+          version: "12.25.1"
+          run_install: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Regenerate pnpm lockfile with security overrides
+        working-directory: frontend
+        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts --force
+
+      - name: Verify patched transitive dependency resolutions
+        working-directory: frontend
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = fs.readFileSync("pnpm-lock.yaml", "utf8");
+          const required = [
+            "baseline-browser-mapping@2.11.0",
+            "browserslist@4.28.7",
+            "postcss-selector-parser@6.1.5",
+            "source-map-js@1.2.2",
+            "cross-spawn@7.1.0",
+          ];
+          const missing = required.filter((version) => !lock.includes(version));
+          if (missing.length) {
+            console.error("The pnpm lockfile still contains vulnerable transitive versions:", missing);
+            process.exit(1);
+          }
+          console.log("All pinned transitive dependency overrides are present in the lockfile.");
+          NODE
+
+      - name: Install exact pnpm lockfile
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Run frontend lint
+        working-directory: frontend
+        run: pnpm run lint
+
+      - name: Run frontend component tests
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser end-to-end tests
+        working-directory: frontend
+        run: pnpm e2e --grep-invert @full-stack
+
+      - name: Check frontend TypeScript
+        working-directory: frontend
+        run: pnpm exec tsc --noEmit
+
+      - name: Scan refreshed dependency graph
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
+      - name: Commit regenerated pnpm lockfile
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): regenerate pnpm lockfile"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          else
+            echo "The pnpm lockfile is already current."
+          fi
+
