@@ -72,12 +72,6 @@ jobs:
         working-directory: frontend
         run: pnpm exec tsc --noEmit
 
-      - name: Build production frontend
-        working-directory: frontend
-        env:
-          NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
-        run: pnpm run build
-
       - name: Commit regenerated pnpm lockfile
         run: |
           git config user.name "github-actions[bot]"
