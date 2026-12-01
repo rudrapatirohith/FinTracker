@@ -56,6 +56,10 @@ jobs:
         working-directory: frontend
         run: pnpm run lint
 
+      - name: Run frontend component tests
+        working-directory: frontend
+        run: pnpm test
+
       - name: Check frontend TypeScript
         working-directory: frontend
         run: pnpm exec tsc --noEmit
