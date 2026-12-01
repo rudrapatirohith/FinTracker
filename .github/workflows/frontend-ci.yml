@@ -128,7 +128,6 @@ jobs:
           FRONTEND_PASSWORD_RESET_URL: http://127.0.0.1:3000/auth/reset-password
           REFRESH_COOKIE_SECURE: "false"
           REFRESH_COOKIE_SAME_SITE: Lax
-          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_ISSUER_URI: ""
           SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATION_URI: https://accounts.google.com/o/oauth2/v2/auth
           SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKEN_URI: https://oauth2.googleapis.com/token
           SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_USER_INFO_URI: https://openidconnect.googleapis.com/v1/userinfo
