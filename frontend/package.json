@@ -84,5 +84,13 @@
   "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=22.13.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "baseline-browser-mapping": "2.11.0",
+      "browserslist": "4.28.7",
+      "postcss-selector-parser": "6.1.5",
+      "source-map-js": "1.2.2"
+    }
   }
 }
