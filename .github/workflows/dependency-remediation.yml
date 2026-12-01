@@ -16,7 +16,7 @@ permissions:
   security-events: write
 
 concurrency:
-  group: dependency-remediation-${{ github.ref }}
+  group: dependency-remediation-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
