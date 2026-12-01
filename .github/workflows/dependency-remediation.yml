@@ -34,9 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Check out source
+      - name: Check out the PR head branch (not GitHub's synthetic merge ref)
         uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
           persist-credentials: true
 
       - name: Set up pnpm
