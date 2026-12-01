@@ -8,14 +8,6 @@ on:
       - "frontend/**"
       - "services/core-api/**"
       - ".github/workflows/dependency-remediation.yml"
-  push:
-    branches:
-      - chore/ci-security-gates
-    paths:
-      - "frontend/**"
-      - "!frontend/TESTING.md"
-      - "services/core-api/**"
-      - ".github/workflows/dependency-remediation.yml"
   workflow_dispatch:
 
 permissions:
