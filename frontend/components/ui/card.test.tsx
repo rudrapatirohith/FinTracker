@@ -34,6 +34,6 @@ describe("Card", () => {
   it("forwards custom classes to the card container", () => {
     const { container } = render(<Card className="financial-summary">Summary</Card>);
 
-    expect(container.firstChild).toHaveClass("financial-summary");
+    expect(container.firstElementChild).toHaveClass("financial-summary");
   });
 });
