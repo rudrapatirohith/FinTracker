@@ -166,8 +166,9 @@ async function verifyLoanPaymentLifecycle(page: Page): Promise<void> {
 
 test(
   "a customer can register, sign in, manage income, and reconcile loan payments",
-  { tag: "@full-stack", timeout: 120_000 },
+  { tag: "@full-stack" },
   async ({ page }) => {
+    test.setTimeout(120_000);
     await registerAndSignIn(page);
     await expect(
       page.getByText("Overview of your financial status and recent activity")
