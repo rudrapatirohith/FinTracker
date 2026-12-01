@@ -11,6 +11,7 @@ on:
       - main
     paths:
       - "frontend/**"
+      - "services/core-api/**"
       - ".github/workflows/frontend-ci.yml"
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run browser end-to-end tests
-        run: pnpm e2e
+        run: pnpm e2e --grep-invert @full-stack
 
       - name: Check TypeScript
         run: pnpm exec tsc --noEmit
@@ -161,7 +162,7 @@ jobs:
         env:
           CI: "true"
           NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
-        run: pnpm e2e
+        run: pnpm e2e --grep @full-stack
 
       - name: Print Core API logs on failure
         if: failure()
