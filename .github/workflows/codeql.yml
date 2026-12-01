@@ -28,6 +28,8 @@ jobs:
         include:
           - language: javascript-typescript
             build-mode: none
+          - language: python
+            build-mode: none
           - language: java-kotlin
             build-mode: manual
     steps:
