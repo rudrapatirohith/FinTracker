@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-test("a new customer can register, sign in, and load their dashboard", async ({
-  page,
-}) => {
+test(
+  "a new customer can register, sign in, and load their dashboard",
+  { tag: "@full-stack" },
+  async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.test`;
   const password = "SecureFinTrackerE2E123!";
 
@@ -37,4 +38,5 @@ test("a new customer can register, sign in, and load their dashboard", async ({
   await expect(
     page.getByText("Overview of your financial status and recent activity")
   ).toBeVisible();
-});
+  }
+);
