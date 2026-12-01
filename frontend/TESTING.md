@@ -23,3 +23,8 @@ pnpm run build
 - The default Playwright browser tests stub the API and verify authentication validation/error presentation.
 - The `@full-stack` Playwright test performs real registration, login, and dashboard reads against the Spring Core API and an isolated PostgreSQL database. The GitHub Actions `full-stack-e2e` job provisions those services automatically.
 - Never point destructive or test-account E2E runs at the production Neon database or production API.
+
+
+## Dependency security overrides
+
+With pnpm 12, dependency-resolution settings such as `overrides` belong in `pnpm-workspace.yaml` at the workspace root; do not put them under the `pnpm` key in `package.json`. After changing overrides, regenerate `pnpm-lock.yaml` with `pnpm install --lockfile-only --no-frozen-lockfile` and run the OSV dependency scan before merging.
