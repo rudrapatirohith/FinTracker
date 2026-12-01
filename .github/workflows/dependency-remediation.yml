@@ -60,6 +60,14 @@ jobs:
         working-directory: frontend
         run: pnpm test
 
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser end-to-end tests
+        working-directory: frontend
+        run: pnpm e2e
+
       - name: Check frontend TypeScript
         working-directory: frontend
         run: pnpm exec tsc --noEmit
