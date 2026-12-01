@@ -5,10 +5,8 @@ on:
     branches:
       - chore/ci-security-gates
     paths:
-      - "frontend/package.json"
-      - "services/core-api/pom.xml"
-      - "frontend/eslint.config.mjs"
-      - "frontend/tailwind.config.ts"
+      - "frontend/**"
+      - "services/core-api/**"
       - ".github/workflows/dependency-remediation.yml"
   workflow_dispatch:
 
