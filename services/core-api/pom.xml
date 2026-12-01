@@ -26,6 +26,17 @@
         <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
+    <!-- Override the Boot-managed transitive version with a patched Commons Compress release. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>1.28.0</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
 
         <!-- RestClient builder auto-configuration is a separate module in Spring Boot 4. -->
