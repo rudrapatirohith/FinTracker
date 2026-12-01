@@ -45,6 +45,9 @@ jobs:
       - name: Run ESLint
         run: pnpm run lint
 
+      - name: Run frontend component tests
+        run: pnpm test
+
       - name: Check TypeScript
         run: pnpm exec tsc --noEmit
 
