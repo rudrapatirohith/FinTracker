@@ -6,6 +6,8 @@ async function registerAndSignIn(page: Page): Promise<void> {
   const password = [randomUUID(), randomUUID().toUpperCase()].join("-");
 
   await page.goto("/signup");
+  // Wait for the client-side auth form and Next router to hydrate before interaction.
+  await expect(page.getByTestId("auth-form-ready")).toHaveAttribute("data-hydrated", "true");
   await page.getByLabel("Full Name").fill("FinTracker E2E Customer");
   await page.locator("#signup-email").fill(email);
   await page.locator("#signup-password").fill(password);
