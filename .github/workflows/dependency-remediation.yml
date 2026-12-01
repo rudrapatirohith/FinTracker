@@ -1,14 +1,6 @@
 name: Dependency Remediation Validation
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "frontend/package.json"
-      - "services/core-api/pom.xml"
-      - "frontend/eslint.config.mjs"
-      - ".github/workflows/dependency-remediation.yml"
   push:
     branches:
       - chore/ci-security-gates
@@ -31,6 +23,7 @@ concurrency:
 jobs:
   validate-and-refresh-lockfiles:
     name: Install, test, regenerate locks, and scan
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
