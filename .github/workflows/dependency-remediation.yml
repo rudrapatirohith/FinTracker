@@ -41,7 +41,7 @@ jobs:
       - name: Set up pnpm
         run: |
           corepack enable
-          corepack prepare pnpm@10 --activate
+          corepack prepare pnpm@12.25.1 --activate
 
       - name: Regenerate pnpm lockfile
         working-directory: frontend
