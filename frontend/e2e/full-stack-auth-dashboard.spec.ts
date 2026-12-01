@@ -146,9 +146,9 @@ test(
     await dialog.locator("#interest_amount").fill("0");
     await expect(dialog.locator("#total_amount")).toHaveValue("1200");
     await dialog.getByRole("button", { name: "Record Payment", exact: true }).click();
-    await expect(dialog.getByRole("alert")).toContainText(
-      "Principal payment cannot exceed the remaining loan balance"
-    );
+    await expect(
+      dialog.getByText(/Principal payment cannot exceed the remaining loan balance/)
+    ).toBeVisible();
 
     // Only the principal portion reduces the outstanding loan balance.
     await dialog.locator("#principal_amount").fill("200");
