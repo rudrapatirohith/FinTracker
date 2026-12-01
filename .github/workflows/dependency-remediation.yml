@@ -1,6 +1,14 @@
 name: Dependency Remediation Validation
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "frontend/package.json"
+      - "services/core-api/pom.xml"
+      - "frontend/eslint.config.mjs"
+      - ".github/workflows/dependency-remediation.yml"
   push:
     branches:
       - chore/ci-security-gates
