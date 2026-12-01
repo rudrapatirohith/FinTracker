@@ -121,7 +121,7 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5433/fintracker
           SPRING_DATASOURCE_USERNAME: fintracker
           SPRING_DATASOURCE_PASSWORD: fintracker_test_password
-          JWT_SECRET: "fintracker-e2e-only-secret-0123456789abcdef0123456789abcdef"
+          JWT_SECRET: "RmluVHJhY2tlci1FMkUtb25seS1zZWNyZXQtMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
           GOOGLE_CLIENT_ID: "fintracker-e2e-client"
           GOOGLE_CLIENT_SECRET: "fintracker-e2e-client-secret"
           FRONTEND_ORIGIN: http://127.0.0.1:3000
