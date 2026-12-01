@@ -1,6 +1,6 @@
 package com.fintracker.coreapi.ai.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.fintracker.coreapi.ai.dto.AiChatRequest;
 import com.fintracker.coreapi.ai.dto.AiChatResponse;
 import com.fintracker.coreapi.financial.dto.response.FinancialReportRow;
