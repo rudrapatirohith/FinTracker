@@ -1,18 +1,11 @@
 package com.fintracker.coreapi.identity.service;
 
-import com.fintracker.coreapi.identity.dto.response.LoginResponse;
 import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.entity.OAuthLoginHandoff;
-import com.fintracker.coreapi.identity.entity.UserSession;
 import com.fintracker.coreapi.identity.entity.UserStatus;
 import com.fintracker.coreapi.identity.exception.InvalidOAuthHandoffException;
 import com.fintracker.coreapi.identity.repository.OAuthLoginHandoffRepository;
-import com.fintracker.coreapi.identity.repository.UserSessionRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Duration;
 import java.time.Instant;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,44 +13,40 @@ import org.springframework.transaction.annotation.Transactional;
 public class OAuthLoginExchangeService {
 
     private final OAuthLoginHandoffRepository handoffRepository;
-    private final UserSessionRepository userSessionRepository;
     private final RefreshTokenService refreshTokenService;
-    private final JwtTokenService jwtTokenService;
-    private final Duration accessTokenTtl;
+    private final RefreshSessionService refreshSessionService;
 
     public OAuthLoginExchangeService(
             OAuthLoginHandoffRepository handoffRepository,
-            UserSessionRepository userSessionRepository,
             RefreshTokenService refreshTokenService,
-            JwtTokenService jwtTokenService,
-            @Value("${fintracker.security.jwt.access-token-ttl}") Duration accessTokenTtl) {
+            RefreshSessionService refreshSessionService) {
 
         this.handoffRepository = handoffRepository;
-        this.userSessionRepository = userSessionRepository;
         this.refreshTokenService = refreshTokenService;
-        this.jwtTokenService = jwtTokenService;
-        this.accessTokenTtl = accessTokenTtl;
+        this.refreshSessionService = refreshSessionService;
     }
 
     /**
-     * Exchanges a one-time OAuth handoff code for an application access token.
+     * Consumes a one-time Google handoff and creates FinTracker's durable
+     * refresh session in the same database transaction.
      *
-     * The handoff code must be accompanied by the refresh token issued
-     * during the same OAuth login.
+     * The code is a high-entropy, short-lived bearer credential. Only its hash
+     * is stored, and a pessimistic row lock prevents concurrent replay.
+     *
+     * Creating the refresh session here lets the controller set its HttpOnly
+     * cookie on the frontend origin through the same-origin Next.js proxy.
      */
     @Transactional
-    public LoginResponse exchange(String rawCode, String rawRefreshToken) {
+    public LoginResult exchange(String rawCode) {
 
-        if (rawCode == null || rawCode.isBlank() || rawRefreshToken == null || rawRefreshToken.isBlank()) {
+        if (rawCode == null || rawCode.isBlank()) {
             throw new InvalidOAuthHandoffException();
         }
 
         Instant now = Instant.now();
-
         String codeHash = refreshTokenService.hashToken(rawCode);
-        String refreshTokenHash = refreshTokenService.hashToken(rawRefreshToken);
 
-        // Lock the handoff row so two simultaneous requests cannot consume it.
+        // Lock the handoff so only one concurrent request can consume it.
         OAuthLoginHandoff handoff =
                 handoffRepository.findByCodeHashForUpdate(codeHash).orElseThrow(InvalidOAuthHandoffException::new);
 
@@ -65,36 +54,16 @@ public class OAuthLoginExchangeService {
             throw new InvalidOAuthHandoffException();
         }
 
-        // Lock and validate the refresh-token session bound to this handoff.
-        UserSession session = userSessionRepository
-                .findByRefreshTokenHashForUpdate(refreshTokenHash)
-                .orElseThrow(InvalidOAuthHandoffException::new);
-
-        if (!session.getExpiresAt().isAfter(now) || session.getRevokedAt() != null) {
-            throw new InvalidOAuthHandoffException();
-        }
-
         AppUser user = handoff.getUser();
-
-        if (user == null
-                || user.getStatus() != UserStatus.ACTIVE
-                || session.getUser() == null
-                || !session.getUser().getId().equals(user.getId())) {
+        if (user == null || user.getStatus() != UserStatus.ACTIVE) {
             throw new InvalidOAuthHandoffException();
         }
 
-        // Compare the stored hash with the supplied cookie hash.
-        if (!MessageDigest.isEqual(
-                handoff.getRefreshTokenHash().getBytes(StandardCharsets.US_ASCII),
-                refreshTokenHash.getBytes(StandardCharsets.US_ASCII))) {
-            throw new InvalidOAuthHandoffException();
-        }
-
-        // Mark the handoff as consumed. The row lock makes this single-use.
+        // The code consumption and refresh-session insert commit or roll back together.
         handoff.consume(now);
 
-        String accessToken = jwtTokenService.createAccessToken(user.getId());
-
-        return new LoginResponse(accessToken, "Bearer", accessTokenTtl.toSeconds(), user.getId(), user.getEmail());
+        // Only the token hash is persisted; the raw token goes to the controller
+        // solely so it can be written into an HttpOnly cookie.
+        return refreshSessionService.createSessionForAuthenticatedUser(user);
     }
 }

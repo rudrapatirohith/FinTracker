@@ -10,25 +10,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class OAuthLoginCompletionService {
 
     private final GoogleIdentityService googleIdentityService;
-    private final RefreshSessionService refreshSessionService;
     private final OAuthLoginHandoffService handoffService;
 
     public OAuthLoginCompletionService(
             GoogleIdentityService googleIdentityService,
-            RefreshSessionService refreshSessionService,
             OAuthLoginHandoffService handoffService) {
 
         this.googleIdentityService = googleIdentityService;
-        this.refreshSessionService = refreshSessionService;
         this.handoffService = handoffService;
     }
 
     /**
-     * Completes Google authentication using FinTracker's own identity
-     * and session system.
-     *
-     * All database writes participate in this transaction:
-     * user/identity creation, refresh session creation, and handoff creation.
+     * Resolves Google's verified identity and creates a temporary FinTracker
+     * handoff. No refresh session is created on the Render callback: a cookie
+     * set there is third-party to the Vercel frontend and may be blocked.
+     * The refresh session is created later by the code-exchange transaction,
+     * whose response travels through the same-origin frontend proxy.
      */
     @Transactional
     public OAuthLoginCompletion completeLogin(OidcUser oidcUser) {
@@ -40,12 +37,9 @@ public class OAuthLoginCompletionService {
         // Resolve an existing Google identity or create a new FinTracker user.
         AppUser user = googleIdentityService.resolveGoogleUser(oidcUser);
 
-        // Create FinTracker's own persistent refresh-token session.
-        LoginResult loginResult = refreshSessionService.createSessionForAuthenticatedUser(user);
+        // Persist only the hash; the raw one-time code is returned exactly once.
+        String handoffCode = handoffService.createHandoff(user);
 
-        // Bind the one-time handoff code to that session's refresh token.
-        String handoffCode = handoffService.createHandoff(user, loginResult.refreshToken());
-
-        return new OAuthLoginCompletion(handoffCode, loginResult.refreshToken());
+        return new OAuthLoginCompletion(handoffCode);
     }
 }

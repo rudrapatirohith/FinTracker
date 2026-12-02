@@ -7,7 +7,15 @@
  * never contain a client-selected userId.
  */
 
-export const API_BASE_URL =
+/**
+ * Browser API requests intentionally use relative URLs. Next.js rewrites
+ * /api/** to the Spring API server-side, keeping browser traffic and auth
+ * cookies on the frontend origin.
+ */
+export const API_BASE_URL = "";
+
+/** Google sign-in is a top-level navigation and still starts at Spring Security. */
+export const OAUTH_BASE_URL =
   process.env.NEXT_PUBLIC_CORE_API_URL ?? "http://localhost:8080";
 
 export const AUTH_API = {
