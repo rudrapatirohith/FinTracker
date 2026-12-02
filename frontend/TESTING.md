@@ -19,7 +19,7 @@ pnpm exec tsc --noEmit
 pnpm run build
 ```
 
-- Vitest and React Testing Library verify reusable component behavior and UI state.
+- Vitest and React Testing Library currently cover the shared Button, Card, and Input primitives. Add page/workflow component tests as recorded in the workflow coverage matrix; do not assume every financial page is already covered.
 - ESLint, TypeScript, and the production build catch code-quality, type, and bundling regressions.
 - These checks run on every pull request targeting main.
 - Browser functional tests are deliberately not part of the PR gate; this keeps PR feedback focused and avoids running the same expensive browser journeys twice.
