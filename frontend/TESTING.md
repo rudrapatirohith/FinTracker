@@ -1,30 +1,44 @@
-# Frontend verification
+# FinTracker frontend verification
 
-FinTracker uses **Node.js 22.13+** and **pnpm 12.25.1**. The committed `pnpm-lock.yaml` is the single authoritative frontend dependency lockfile.
+FinTracker uses Node.js 22.13+ and pnpm 12.25.1. The committed pnpm-lock.yaml is the authoritative frontend dependency lockfile.
 
-Install dependencies from the lockfile:
+Install exactly the committed dependency graph:
 
 ```bash
 pnpm install --frozen-lockfile
 ```
 
-Run the local checks:
+## Pull-request checks (fast feedback)
+
+Run these checks before requesting review:
 
 ```bash
 pnpm run lint
 pnpm test
-pnpm exec playwright install chromium
-pnpm e2e --grep-invert @full-stack
 pnpm exec tsc --noEmit
 pnpm run build
 ```
 
-- Vitest and React Testing Library cover reusable UI component behavior.
-- The default Playwright browser tests stub the API and verify authentication validation/error presentation.
-- The `@full-stack` Playwright test performs real registration, login, and dashboard reads against the Spring Core API and an isolated PostgreSQL database. The GitHub Actions `full-stack-e2e` job provisions those services automatically.
-- Never point destructive or test-account E2E runs at the production Neon database or production API.
+- Vitest and React Testing Library verify reusable component behavior and UI state.
+- ESLint, TypeScript, and the production build catch code-quality, type, and bundling regressions.
+- These checks run on every pull request targeting main.
+- Browser functional tests are deliberately not part of the PR gate; this keeps PR feedback focused and avoids running the same expensive browser journeys twice.
 
+## Post-merge checks (customer journeys)
 
-## Dependency security overrides
+Run the browser suite locally when changing a user workflow:
 
-With pnpm 12, dependency-resolution settings such as `overrides` belong in `pnpm-workspace.yaml` at the workspace root; do not put them under the `pnpm` key in `package.json`. After changing overrides, regenerate `pnpm-lock.yaml` with `pnpm install --lockfile-only --no-frozen-lockfile` and run the OSV dependency scan before merging.
+```bash
+pnpm exec playwright install chromium
+pnpm e2e --workers=1
+```
+
+After a change is merged into main, GitHub Actions provisions an isolated PostgreSQL 16 service, starts the Spring Core API, starts the frontend through Playwright's web server, and runs the complete browser suite. This includes API-stubbed UI behavior tests and the @full-stack customer journey.
+
+The full-stack journey exercises registration, sign-in, dashboard access, income create/update/delete, loan creation, payment validation, payment create/update/delete, and loan-balance reconciliation. Test data is generated per run and is isolated from production.
+
+## Safety rules
+
+- Never point destructive or test-account E2E runs at production Neon or the production API.
+- CI uses disposable PostgreSQL, test-only OAuth configuration, and a newly generated JWT signing secret.
+- Browser traces, screenshots, and API startup logs are uploaded when the post-merge job finishes, so failures can be diagnosed.
