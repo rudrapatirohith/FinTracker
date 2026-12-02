@@ -129,6 +129,12 @@ jobs:
           done
           cat "${RUNNER_TEMP}/fintracker-core-api-functional.log"
           exit 1
+      - name: Build production frontend for browser verification
+        working-directory: frontend
+        env:
+          CORE_API_URL: http://127.0.0.1:8080
+          NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
+        run: pnpm run build
       - name: Install Chromium for Playwright
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
