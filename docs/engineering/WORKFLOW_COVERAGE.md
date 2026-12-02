@@ -4,7 +4,7 @@ This matrix records the current automated coverage and the next gaps to close. U
 
 | Product area / workflow | Current frontend component tests | Current browser functional tests | Current Core API unit tests | Current PostgreSQL integration tests |
 |---|---|---|---|---|
-| Shared UI primitives | Button, Card, and Input (7 assertions across 3 test files) | Not applicable | Not applicable | Not applicable |
+| Shared UI primitives | Button, Card, and Input (7 test cases across 3 test files) | Not applicable | Not applicable | Not applicable |
 | Registration and sign-in | Auth page-level component tests: gap | Password-mismatch and API-error presentation; full-stack registration/sign-in | JWT, refresh-token, password-recovery, and authenticated-user unit tests | Registration, login, JWT authentication, refresh-session, and OAuth exchange integration classes |
 | Dashboard and summary | Dashboard component tests: gap | Dashboard load and summary assertions in the full-stack journey | Financial reporting service tests | Financial reporting repository and financial API PostgreSQL integration tests |
 | Income | Income form/table component tests: gap | Full-stack income create/update/delete | Income-specific unit tests: gap to assess | Income repository and service PostgreSQL integration tests |
