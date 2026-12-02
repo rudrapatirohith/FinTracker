@@ -245,8 +245,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     /**
      * Do not refresh on the Google OAuth callback route.
      *
-     * The callback must exchange its one-time handoff code using
-     * the refresh session created during Google authentication.
+     * The callback first exchanges its one-time handoff code. The exchange
+     * creates the persistent refresh session and sets its HttpOnly cookie
+     * through the frontend origin.
      */
     // Public authentication pages establish a session only after an explicit
     // sign-in. Starting a refresh request here can race with that login request:

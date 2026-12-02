@@ -11,9 +11,11 @@
  *
  * Our responsibility is to:
  * 1. Read the temporary authorization code.
- * 2. Send it to Spring Boot for verification and exchange.
- * 3. Store the returned application session through AuthProvider.
- * 4. Redirect the authenticated user to the dashboard.
+ * 2. Send it to Spring Boot through the same-origin API proxy.
+ * 3. Spring consumes the code, creates the refresh session, and sets its
+ *    HttpOnly cookie through the frontend origin.
+ * 4. Store the returned access-token session through AuthProvider.
+ * 5. Redirect the authenticated user to the dashboard.
  *
  * Important:
  * The authorization code is temporary and can only be exchanged once.
@@ -73,7 +75,8 @@ export default function OAuthCallbackPage() {
          * fetchWithCsrf:
          * - Retrieves the CSRF token.
          * - Adds the required CSRF header.
-         * - Includes cookies in the request.
+         * - Includes the first-party CSRF cookie and forwards it through
+         *   the Next.js proxy to Spring Boot.
          */
         const response = await fetchWithCsrf(
           AUTH_API.oauthExchange,

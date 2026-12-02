@@ -28,32 +28,27 @@ public class OAuthLoginHandoffService {
     }
 
     /**
-     * Creates a short-lived, single-use code for completing Google login.
+     * Creates a short-lived, single-use Google login code.
      *
-     * Only the SHA-256 hash of the code is stored in the database.
-     * The raw code is returned once and sent to the frontend through
-     * the OAuth redirect.
-     *
-     * The handoff is bound to the refresh token issued for this login.
+     * The code has 256 bits of cryptographic entropy, is valid only for the
+     * configured handoff TTL, and is stored only as a SHA-256 hash. It is a
+     * temporary bearer credential: it must never be logged or reused.
      */
     @Transactional
-    public String createHandoff(AppUser user, String rawRefreshToken) {
+    public String createHandoff(AppUser user) {
 
-        if (user == null || rawRefreshToken == null || rawRefreshToken.isBlank()) {
-            throw new IllegalArgumentException("An authenticated user and refresh token are required.");
+        if (user == null) {
+            throw new IllegalArgumentException("An authenticated user is required.");
         }
 
         Instant now = Instant.now();
 
-        // Generate a cryptographically random, URL-safe code.
+        // Generate a cryptographically random, URL-safe one-time code.
         String rawCode = refreshTokenService.generateToken();
-
-        // Never store the raw handoff code or refresh token.
         String codeHash = refreshTokenService.hashToken(rawCode);
-        String refreshTokenHash = refreshTokenService.hashToken(rawRefreshToken);
 
         OAuthLoginHandoff handoff =
-                new OAuthLoginHandoff(UUID.randomUUID(), codeHash, user, refreshTokenHash, now, now.plus(handoffTtl));
+                new OAuthLoginHandoff(UUID.randomUUID(), codeHash, user, now, now.plus(handoffTtl));
 
         handoffRepository.save(handoff);
 

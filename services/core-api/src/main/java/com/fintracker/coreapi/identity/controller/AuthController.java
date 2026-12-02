@@ -166,18 +166,19 @@ public class AuthController {
     }
 
     /**
-     * Exchanges a one-time Google OAuth handoff code for an access token.
+     * Exchanges a one-time Google handoff code for a FinTracker session.
      *
-     * The matching refresh token must be present in the HttpOnly cookie.
+     * The browser calls this through the same-origin Next.js proxy. Spring
+     * consumes the handoff and creates the refresh session atomically; the
+     * raw refresh token is returned only in an HttpOnly Set-Cookie header.
      */
     @PostMapping("/oauth/exchange")
-    public ResponseEntity<LoginResponse> exchangeOAuthHandoff(
-            @Valid @RequestBody OAuthExchangeRequest request,
-            @CookieValue(name = "${fintracker.security.refresh-token.cookie-name}", required = false)
-                    String rawRefreshToken) {
+    public ResponseEntity<LoginResponse> exchangeOAuthHandoff(@Valid @RequestBody OAuthExchangeRequest request) {
 
-        LoginResponse response = oauthLoginExchangeService.exchange(request.code(), rawRefreshToken);
+        LoginResult result = oauthLoginExchangeService.exchange(request.code());
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, createRefreshCookie(result.refreshToken()).toString())
+                .body(result.response());
     }
 }

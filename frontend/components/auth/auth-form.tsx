@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import {
-  API_BASE_URL,
+  OAUTH_BASE_URL,
   AUTH_API,
   fetchWithCsrf,
   type ApiProblemDetail,
@@ -191,7 +191,7 @@ export default function AuthForm({ initialTab = "signin" }: { initialTab?: "sign
       // A full browser redirect is required because OAuth navigates
       // between our application and Google's authentication page.
       window.location.assign(
-        `${API_BASE_URL}/oauth2/authorization/google`
+        `${OAUTH_BASE_URL}/oauth2/authorization/google`
       );
     } catch (error: unknown) {
       console.error("Google sign-in error:", error);

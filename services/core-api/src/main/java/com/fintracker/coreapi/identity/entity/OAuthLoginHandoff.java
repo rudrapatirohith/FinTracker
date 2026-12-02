@@ -32,9 +32,6 @@ public class OAuthLoginHandoff {
     @JoinColumn(name = "user_id", nullable = false)
     private AppUser user;
 
-    @Column(name = "refresh_token_hash", nullable = false, length = 64)
-    private String refreshTokenHash;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -49,12 +46,11 @@ public class OAuthLoginHandoff {
     }
 
     public OAuthLoginHandoff(
-            UUID id, String codeHash, AppUser user, String refreshTokenHash, Instant createdAt, Instant expiresAt) {
+            UUID id, String codeHash, AppUser user, Instant createdAt, Instant expiresAt) {
 
         if (id == null
                 || codeHash == null
                 || user == null
-                || refreshTokenHash == null
                 || createdAt == null
                 || expiresAt == null
                 || !expiresAt.isAfter(createdAt)) {
@@ -65,7 +61,6 @@ public class OAuthLoginHandoff {
         this.id = id;
         this.codeHash = codeHash;
         this.user = user;
-        this.refreshTokenHash = refreshTokenHash;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }
@@ -99,10 +94,6 @@ public class OAuthLoginHandoff {
 
     public AppUser getUser() {
         return user;
-    }
-
-    public String getRefreshTokenHash() {
-        return refreshTokenHash;
     }
 
     public Instant getCreatedAt() {

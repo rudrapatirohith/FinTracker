@@ -4,7 +4,8 @@
 
 Frontend:
 
-- `NEXT_PUBLIC_CORE_API_URL`: absolute origin of the Spring Boot API (for local development, `http://localhost:8080`).
+- `CORE_API_URL`: server-only absolute origin of the Spring Boot API used by the Next.js same-origin rewrite (for local development, `http://localhost:8080`).
+- `NEXT_PUBLIC_CORE_API_URL`: public Spring Boot origin used to start the top-level Google OAuth redirect and as a backwards-compatible fallback for the Next.js rewrite if `CORE_API_URL` is not configured. Browser API fetches use relative `/api/**` URLs.
 
 Backend:
 
@@ -18,7 +19,10 @@ Backend:
 Set the following in the hosting provider's secret/environment-variable manager; do not commit production values:
 
 Frontend deployment:
-- `NEXT_PUBLIC_CORE_API_URL`: public HTTPS origin of the deployed Spring Boot API.
+- `CORE_API_URL`: server-only public HTTPS origin of the deployed Spring Boot API. The Next.js `/api/**` rewrite forwards browser requests to this origin and relays `Set-Cookie` headers.
+- `NEXT_PUBLIC_CORE_API_URL`: same public HTTPS API origin, used for the browser's top-level navigation to `/oauth2/authorization/google`. It is not used for API fetches.
+
+The browser must call only the frontend's `/api/**` routes. Do not change API clients back to direct Render URLs: doing so would reintroduce cross-site refresh-cookie restrictions.
 
 Backend deployment:
 - `SPRING_PROFILES_ACTIVE=prod`: enables secure refresh-cookie settings from `application-prod.properties`.
@@ -27,7 +31,7 @@ Backend deployment:
 - `JWT_SECRET`: a high-entropy secret suitable for the configured HMAC signing algorithm; keep it stable across restarts and rotate it deliberately.
 - `FRONTEND_ORIGIN`: exact deployed frontend origin, with no wildcard.
 - `FRONTEND_OAUTH_CALLBACK_URL`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`: configure the Google OAuth application and ensure its authorized redirect URI points to the backend's `/login/oauth2/code/google` callback.
-- `REFRESH_COOKIE_SECURE=true` and `REFRESH_COOKIE_SAME_SITE=None`: secure cross-site refresh-cookie settings; the `prod` profile also sets these values.
+- `REFRESH_COOKIE_SECURE=true`: production cookies are HTTPS-only. The `prod` profile uses `SameSite=Lax` because the frontend API proxy makes refresh cookies first-party.
 - SMTP variables listed below are required before enabling password recovery.
 - `FINTRACKER_AI_GEMINI_API_KEY` is optional and must remain server-side.
 
@@ -36,7 +40,8 @@ Before opening production traffic, verify the deployed OAuth redirect/callback U
 ## Authentication and API contract
 
 - The frontend keeps the short-lived access JWT in AuthProvider memory only.
-- The refresh token remains in the backend-managed HttpOnly cookie.
+- The refresh token remains in the backend-managed HttpOnly cookie. The Next.js same-origin rewrite relays this cookie to the frontend site, so browsers do not need third-party cookies.
+- Google OAuth returns a one-minute, hashed, single-use handoff code. The frontend exchanges it through `/api/**`; that transaction creates the persistent refresh session and returns its cookie through the frontend origin. The code is atomically consumed and cannot be replayed.
 - The shared API client attaches bearer authentication and obtains a CSRF token for mutations.
 - On an expired access token, concurrent requests share one refresh operation; the refreshed token is validated against `/api/v1/auth/me`, then the original request is retried once.
 - Financial record ownership is always resolved from the authenticated JWT. The browser must not send a trusted owner/user ID.
