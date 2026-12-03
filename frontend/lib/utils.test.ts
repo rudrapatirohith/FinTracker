@@ -116,4 +116,30 @@ describe("historical exchange-rate lookup", () => {
     const { getHistoricalExchangeRate } = await import("@/lib/utils");
     await expect(getHistoricalExchangeRate("2026-02-01")).rejects.toThrow(/invalid historical/i);
   });
+
+  it("accepts a valid current USD/INR quote from the configured provider response", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      rates: { INR: 83.25 },
+    }), { status: 200 }));
+
+    const { getCurrentExchangeRate } = await import("@/lib/utils");
+    await expect(getCurrentExchangeRate()).resolves.toBe(83.25);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.exchangerate-api.com/v4/latest/USD",
+    );
+  });
+
+  it("rejects invalid current quotes and provider outages with a safe user-facing error", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      rates: { INR: 200 },
+    }), { status: 200 }));
+
+    const { getCurrentExchangeRate } = await import("@/lib/utils");
+    await expect(getCurrentExchangeRate()).rejects.toThrow(/Unable to load a current USD\/INR reference rate/);
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(getCurrentExchangeRate()).rejects.toThrow(/Unable to load a current USD\/INR reference rate/);
+    consoleError.mockRestore();
+  });
 });
