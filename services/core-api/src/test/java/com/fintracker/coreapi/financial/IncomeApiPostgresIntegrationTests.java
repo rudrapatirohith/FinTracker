@@ -7,13 +7,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.fintracker.coreapi.identity.entity.AppUser;
+import com.fintracker.coreapi.identity.entity.UserProfile;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
+import com.fintracker.coreapi.identity.repository.UserProfileRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +65,7 @@ class IncomeApiPostgresIntegrationTests {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private AppUserRepository users;
+    @Autowired private UserProfileRepository profiles;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
 
@@ -200,6 +204,68 @@ class IncomeApiPostgresIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void profileHttpApiReadsAndPersistsOnlyTheAuthenticatedUsersPreferences() throws Exception {
+        AppUser owner = user("profile.api.owner@example.test");
+        profiles.save(new UserProfile(owner, "Original Profile"));
+
+        mockMvc.perform(get("/api/v1/profile")
+                        .with(jwt().jwt(token -> token.subject(owner.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("profile.api.owner@example.test"))
+                .andExpect(jsonPath("$.fullName").value("Original Profile"))
+                .andExpect(jsonPath("$.currencyPreference").value("USD"))
+                .andExpect(jsonPath("$.timezone").value("UTC"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+
+        mockMvc.perform(put("/api/v1/profile")
+                        .with(jwt().jwt(token -> token.subject(owner.getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Updated Profile",
+                                  "currencyPreference": "INR",
+                                  "timezone": "Asia/Kolkata"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Profile"))
+                .andExpect(jsonPath("$.currencyPreference").value("INR"))
+                .andExpect(jsonPath("$.timezone").value("Asia/Kolkata"));
+
+        mockMvc.perform(get("/api/v1/profile")
+                        .with(jwt().jwt(token -> token.subject(owner.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Profile"));
+    }
+
+    @Test
+    void profileHttpApiRejectsInvalidCurrencyPreferenceWithoutChangingStoredProfile() throws Exception {
+        AppUser owner = user("profile.api.validation@example.test");
+        profiles.save(new UserProfile(owner, "Original Profile"));
+
+        mockMvc.perform(put("/api/v1/profile")
+                        .with(jwt().jwt(token -> token.subject(owner.getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Should Not Persist",
+                                  "currencyPreference": "XYZ",
+                                  "timezone": "UTC"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/profile")
+                        .with(jwt().jwt(token -> token.subject(owner.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Original Profile"))
+                .andExpect(jsonPath("$.currencyPreference").value("USD"));
     }
 
     private AppUser user(String email) {
