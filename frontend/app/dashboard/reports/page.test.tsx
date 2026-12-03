@@ -76,7 +76,7 @@ describe("ExportReportsPage", () => {
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(2));
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(2);
     expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
-    expect(screen.getByText("USD 1000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("USD 1000.00")).toHaveLength(2);
     expect(screen.getByText("USD 4000.00")).toBeInTheDocument();
     expect(screen.getByText("Groceries")).toBeInTheDocument();
   });
