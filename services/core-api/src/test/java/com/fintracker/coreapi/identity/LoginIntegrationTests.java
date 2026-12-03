@@ -19,6 +19,8 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -148,6 +150,28 @@ class LoginIntegrationTests {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Invalid email or password."));
+    }
+
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LOCKED", "DISABLED"})
+    void shouldRejectLoginForInactiveAccountsEvenWhenThePasswordIsCorrect(String accountStatus) throws Exception {
+        createTestUser();
+        jdbcTemplate.update(
+                "UPDATE app_users SET status = ? WHERE email_normalized = ?",
+                accountStatus,
+                EMAIL.toLowerCase(java.util.Locale.ROOT));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(EMAIL, PASSWORD))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid email or password."));
+
+        assertThat(userSessionRepository.count())
+                .as("inactive accounts must not receive a refresh session")
+                .isZero();
     }
 
     @Test

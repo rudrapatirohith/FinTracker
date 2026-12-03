@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.fintracker.coreapi.financial.dto.request.IncomeRequest;
 import com.fintracker.coreapi.financial.dto.request.LoanPaymentRequest;
 import com.fintracker.coreapi.financial.dto.request.LoanRequest;
 import com.fintracker.coreapi.financial.dto.request.MonthlyExpenseRequest;
@@ -289,6 +290,135 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andExpect(status().isNotFound());
     }
 
+
+    /**
+     * Proves tenant isolation at the actual HTTP collection boundary. Repository-only
+     * tests are not sufficient: the authenticated principal, controller, pageable
+     * binding, service, and database query must work together without leaking rows.
+     */
+    @Test
+    void collectionEndpointsNeverExposeRecordsOwnedByAnotherUser() throws Exception {
+        UUID ownerId = createUser("collection.owner@example.test");
+        UUID otherUserId = createUser("collection.other@example.test");
+
+        postJson("/api/v1/income", ownerId, income("Owner salary", "123.45", "Owner earnings"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/income", otherUserId, income("Private salary", "9876.54", "Private earnings"))
+                .andExpect(status().isCreated());
+
+        postJson("/api/v1/monthly-expenses", ownerId, monthlyExpense("Owner rent", "150.00"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/monthly-expenses", otherUserId, monthlyExpense("Private rent", "250.00"))
+                .andExpect(status().isCreated());
+
+        String ownerLoanId = responseId(postJson("/api/v1/loans", ownerId, loanRequest())
+                .andExpect(status().isCreated()).andReturn());
+        String otherLoanId = responseId(postJson("/api/v1/loans", otherUserId, loanRequest())
+                .andExpect(status().isCreated()).andReturn());
+
+        postJson("/api/v1/loans/" + ownerLoanId + "/payments", ownerId,
+                        loanPayment("120.00", "100.00", "20.00"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/loans/" + otherLoanId + "/payments", otherUserId,
+                        loanPayment("120.00", "100.00", "20.00"))
+                .andExpect(status().isCreated());
+
+        postJson("/api/v1/international-transfers", ownerId, transfer("Owner recipient", "100.00"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/international-transfers", otherUserId, transfer("Private recipient", "200.00"))
+                .andExpect(status().isCreated());
+
+        postJson("/api/v1/scheduled-payments", ownerId,
+                        scheduledPayment("Owner utility", "80.00", "pending"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/scheduled-payments", otherUserId,
+                        scheduledPayment("Private utility", "90.00", "pending"))
+                .andExpect(status().isCreated());
+
+        postJson("/api/v1/transactions", ownerId, transaction("42.50", "Owner transaction"))
+                .andExpect(status().isCreated());
+        postJson("/api/v1/transactions", otherUserId, transaction("92.50", "Private transaction"))
+                .andExpect(status().isCreated());
+
+        getJson("/api/v1/income?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].source").value("Owner salary"));
+        getJson("/api/v1/monthly-expenses?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].expenseName").value("Owner rent"));
+        getJson("/api/v1/loans?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        getJson("/api/v1/loans/" + ownerLoanId + "/payments?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+        getJson("/api/v1/loans/" + otherLoanId + "/payments?page=0&size=20", ownerId)
+                .andExpect(status().isNotFound());
+        getJson("/api/v1/international-transfers?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].recipientName").value("Owner recipient"));
+        getJson("/api/v1/scheduled-payments?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].paymentName").value("Owner utility"));
+        getJson("/api/v1/transactions?page=0&size=20", ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].description").value("Owner transaction"));
+    }
+
+    /**
+     * Exercises all reporting HTTP routes against real PostgreSQL. The seeded
+     * foreign-tenant amount must never appear in any report or trend response.
+     */
+    @Test
+    void reportingHttpEndpointsAreAuthenticatedAndReturnOnlyOwnerScopedResults() throws Exception {
+        UUID ownerId = createUser("reporting.owner@example.test");
+        UUID otherUserId = createUser("reporting.other@example.test");
+
+        jdbc.update(
+                "INSERT INTO income (id, user_id, source, amount, currency, category, date) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), ownerId, "Owner salary", new BigDecimal("123.45"),
+                "USD", "Owner earnings", LocalDate.of(2026, 11, 10));
+        jdbc.update(
+                "INSERT INTO income (id, user_id, source, amount, currency, category, date) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), otherUserId, "Private salary", new BigDecimal("9876.54"),
+                "USD", "Private earnings", LocalDate.of(2026, 11, 10));
+
+        String[] reportPaths = {
+            "/api/v1/dashboard/summary?from=2026-11-01&to=2026-11-30",
+            "/api/v1/analytics/categories?from=2026-11-01&to=2026-11-30",
+            "/api/v1/analytics/monthly-trends?from=2026-11-01&to=2026-11-30",
+            "/api/v1/analytics/weekly-trends?from=2026-11-01&to=2026-11-30",
+            "/api/v1/reports/summary?from=2026-11-01&to=2026-11-30"
+        };
+
+        for (String path : reportPaths) {
+            String response = getJson(path, ownerId)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+
+            assertThat(response)
+                    .as("report response for %s must contain only the authenticated owner's financial data", path)
+                    .contains("123.45")
+                    .doesNotContain("9876.54", "Private earnings");
+        }
+
+        mockMvc.perform(get(reportPaths[0]))
+                .andExpect(status().isUnauthorized());
+        getJson("/api/v1/dashboard/summary?from=2026-12-01&to=2026-11-01", ownerId)
+                .andExpect(status().isBadRequest());
+        getJson("/api/v1/reports/summary?to=2026-11-30", ownerId)
+                .andExpect(status().isBadRequest());
+    }
+
     private org.springframework.test.web.servlet.ResultActions postJson(String path, UUID ownerId, Object request) throws Exception {
         return mockMvc.perform(post(path)
                         .with(principal(ownerId))
@@ -325,6 +455,21 @@ class FinancialApiHttpPostgresIntegrationTests {
     private String responseId(MvcResult result) throws Exception {
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
         return json.get("id").asText();
+    }
+
+
+    private IncomeRequest income(String source, String amount, String category) {
+        return new IncomeRequest(
+                source,
+                new BigDecimal(amount),
+                "USD",
+                category,
+                "HTTP collection isolation test",
+                LocalDate.of(2026, 11, 10),
+                false,
+                null,
+                new BigDecimal("83.250000"),
+                new BigDecimal(amount).multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP));
     }
 
     private MonthlyExpenseRequest monthlyExpense(String name, String amount) {
