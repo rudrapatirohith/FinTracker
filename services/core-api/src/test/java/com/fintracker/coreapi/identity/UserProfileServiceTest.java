@@ -120,6 +120,19 @@ class UserProfileServiceTest {
     }
 
     @Test
+    void updateRejectsCurrencyPreferencesNotSupportedByTheFrontend() {
+        assertThatThrownBy(() -> service.updateCurrentProfile(
+                        new UserProfileUpdateRequest("Name", "XYZ", "UTC")))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    assertThat(((ResponseStatusException) error).getStatusCode())
+                            .isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(error.getMessage()).contains("currencyPreference must be USD or INR");
+                });
+        verify(profiles, never()).save(any(UserProfile.class));
+    }
+
+    @Test
     void missingAuthenticatedAccountCannotBeUpdated() {
         when(users.findById(userId)).thenReturn(Optional.empty());
 
