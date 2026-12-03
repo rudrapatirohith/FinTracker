@@ -170,7 +170,6 @@ class OAuthLoginExchangeIntegrationTests {
         // A replay cannot create a second session for the same handoff.
         assertThat(userSessionRepository.count()).isEqualTo(1);
     }
-}
 
     @Test
     void failedRefreshSessionCreationRollsBackHandoffConsumption() throws Exception {
@@ -192,4 +191,4 @@ class OAuthLoginExchangeIntegrationTests {
                 "SELECT COUNT(*) FROM oauth_login_handoffs WHERE consumed_at IS NOT NULL",
                 Integer.class)).isZero();
     }
-
+}
