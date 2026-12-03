@@ -60,7 +60,7 @@ test(
 
     const expenseDescription = `Workflow groceries ${randomUUID()}`;
     await page.getByRole("button", { name: "Add Expense", exact: true }).click();
-    const dialog = page.getByRole("dialog");
+    let dialog = page.getByRole("dialog");
     await dialog.getByLabel("Amount").fill("125.50");
     await dialog.getByLabel("USD/INR reference rate *").fill("83.25");
     await dialog.getByLabel("Description (Optional)").fill(expenseDescription);
