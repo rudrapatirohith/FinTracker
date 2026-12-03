@@ -166,7 +166,7 @@ test(
     await expect(page.getByText("Where your money moves")).toBeVisible();
 
     await page.getByRole("link", { name: "Reports", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Export Reports" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Export Reports" }).first()).toBeVisible();
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export Report", exact: true }).first().click();
     const download = await downloadPromise;
@@ -201,10 +201,10 @@ test(
       }
     });
 
-    const inrButton = page.getByRole("button", { name: "INR", exact: true });
+    const inrButton = page.getByRole("button", { name: /INR/ });
     await inrButton.click();
     await expect(inrButton).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "USD", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: /USD/ })).toHaveAttribute("aria-pressed", "false");
 
     await page.reload();
     await expect(page.getByRole("button", { name: "INR", exact: true })).toHaveAttribute("aria-pressed", "true");
