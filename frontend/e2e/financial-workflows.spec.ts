@@ -182,3 +182,32 @@ test(
     await expect(page.getByLabel("Full Name")).toHaveValue("Updated E2E Customer");
   }
 );
+
+
+test(
+  "display currency preference persists without mutating financial records",
+  { tag: "@full-stack" },
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    await registerAndSignIn(page);
+
+    const financialMutations: string[] = [];
+    page.on("request", (request) => {
+      const method = request.method();
+      const url = request.url();
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(method)
+        && /\\/api\\/v1\\/(income|monthly-expenses|loans|loan-payments|international-transfers|scheduled-payments|transactions)/.test(url)) {
+        financialMutations.push(`${method} ${url}`);
+      }
+    });
+
+    const inrButton = page.getByRole("button", { name: "INR", exact: true });
+    await inrButton.click();
+    await expect(inrButton).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "USD", exact: true })).toHaveAttribute("aria-pressed", "false");
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "INR", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(financialMutations).toEqual([]);
+  }
+);
