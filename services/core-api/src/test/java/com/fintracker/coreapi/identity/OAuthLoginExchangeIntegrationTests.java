@@ -1,6 +1,8 @@
 package com.fintracker.coreapi.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +15,7 @@ import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
 import com.fintracker.coreapi.identity.repository.UserSessionRepository;
 import com.fintracker.coreapi.identity.service.OAuthLoginHandoffService;
+import com.fintracker.coreapi.identity.service.RefreshSessionService;
 import com.fintracker.coreapi.identity.service.RegistrationService;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -28,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -56,6 +60,9 @@ class OAuthLoginExchangeIntegrationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoSpyBean
+    private RefreshSessionService refreshSessionService;
 
     private static final String EMAIL = "oauth.exchange@example.com";
 
@@ -164,3 +171,25 @@ class OAuthLoginExchangeIntegrationTests {
         assertThat(userSessionRepository.count()).isEqualTo(1);
     }
 }
+
+    @Test
+    void failedRefreshSessionCreationRollsBackHandoffConsumption() throws Exception {
+        String code = createHandoffCode();
+
+        // The handoff is consumed before the refresh session is created.
+        // Force that second operation to fail and verify both writes roll back.
+        doThrow(new IllegalStateException("Injected refresh-session persistence failure"))
+                .when(refreshSessionService).createSessionForAuthenticatedUser(any(AppUser.class));
+
+        mockMvc.perform(post("/api/v1/auth/oauth/exchange")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new OAuthExchangeRequest(code))))
+                .andExpect(status().is5xxServerError());
+
+        assertThat(userSessionRepository.count()).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM oauth_login_handoffs WHERE consumed_at IS NOT NULL",
+                Integer.class)).isZero();
+    }
+
