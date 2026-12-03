@@ -213,6 +213,54 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andExpect(status().isNoContent());
     }
 
+    @Test
+    void everyFinancialResourceHidesAnotherOwnersRecordAtTheHttpBoundary() throws Exception {
+        UUID ownerId = createUser("financial.tenant.owner@example.test");
+        UUID otherUserId = createUser("financial.tenant.other@example.test");
+
+        String expenseId = responseId(postJson(
+                        "/api/v1/monthly-expenses", ownerId, monthlyExpense("Private rent", "150.00"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        getJson("/api/v1/monthly-expenses/" + expenseId, otherUserId)
+                .andExpect(status().isNotFound());
+
+        String loanId = responseId(postJson("/api/v1/loans", ownerId, loanRequest())
+                .andExpect(status().isCreated())
+                .andReturn());
+        String paymentId = responseId(postJson(
+                        "/api/v1/loans/" + loanId + "/payments", ownerId,
+                        loanPayment("120.00", "100.00", "20.00"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        getJson("/api/v1/loans/" + loanId, otherUserId)
+                .andExpect(status().isNotFound());
+        getJson("/api/v1/loans/" + loanId + "/payments/" + paymentId, otherUserId)
+                .andExpect(status().isNotFound());
+
+        String transferId = responseId(postJson(
+                        "/api/v1/international-transfers", ownerId, transfer("Private recipient", "100.00"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        getJson("/api/v1/international-transfers/" + transferId, otherUserId)
+                .andExpect(status().isNotFound());
+
+        String scheduledId = responseId(postJson(
+                        "/api/v1/scheduled-payments", ownerId,
+                        scheduledPayment("Private utility", "80.00", "pending"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        getJson("/api/v1/scheduled-payments/" + scheduledId, otherUserId)
+                .andExpect(status().isNotFound());
+
+        String transactionId = responseId(postJson(
+                        "/api/v1/transactions", ownerId, transaction("42.50", "Private transaction"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        getJson("/api/v1/transactions/" + transactionId, otherUserId)
+                .andExpect(status().isNotFound());
+    }
+
     private org.springframework.test.web.servlet.ResultActions postJson(String path, UUID ownerId, Object request) throws Exception {
         return mockMvc.perform(post(path)
                         .with(principal(ownerId))
