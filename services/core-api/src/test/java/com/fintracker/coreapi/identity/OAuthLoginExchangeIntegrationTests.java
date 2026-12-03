@@ -1,6 +1,7 @@
 package com.fintracker.coreapi.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import tools.jackson.databind.ObjectMapper;
+import jakarta.servlet.ServletException;
 import com.fintracker.coreapi.identity.dto.request.OAuthExchangeRequest;
 import com.fintracker.coreapi.identity.dto.request.RegisterRequest;
 import com.fintracker.coreapi.identity.entity.AppUser;
@@ -180,11 +182,10 @@ class OAuthLoginExchangeIntegrationTests {
         doThrow(new IllegalStateException("Injected refresh-session persistence failure"))
                 .when(refreshSessionService).createSessionForAuthenticatedUser(any(AppUser.class));
 
-        mockMvc.perform(post("/api/v1/auth/oauth/exchange")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new OAuthExchangeRequest(code))))
-                .andExpect(status().is5xxServerError());
+        assertThrows(ServletException.class, () -> mockMvc.perform(post("/api/v1/auth/oauth/exchange")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new OAuthExchangeRequest(code)))));
 
         assertThat(userSessionRepository.count()).isZero();
         assertThat(jdbcTemplate.queryForObject(
