@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MonthlyExpenseTracker from "@/components/dashboard/monthly-expense-tracker";
 import LoanTracker from "@/components/dashboard/loan-tracker";
@@ -96,5 +96,55 @@ describe("financial workspace components", () => {
   it("renders empty states after a successful empty response rather than an error", async () => {
     render(<MonthlyExpenseTracker />);
     expect(await screen.findByText("No expenses recorded")).toBeInTheDocument();
+  });
+
+  it("creates an INR expense and sends its amount as the historical INR equivalent", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    render(<MonthlyExpenseTracker />);
+
+    await screen.findByText("No expenses recorded");
+    await user.click(screen.getByRole("button", { name: "Add Expense" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Expense Name *"), "Groceries");
+    await user.type(within(dialog).getByLabelText("Amount *"), "125.50");
+    await user.click(within(dialog).getByRole("button", { name: "Add Expense", exact: true }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/monthly-expenses",
+      "workspace-test-token",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      expenseName: "Groceries",
+      amount: 125.5,
+      currency: "INR",
+      exchangeRate: null,
+      inrEquivalent: 125.5,
+    });
+    expect(await screen.findByText("Expense added successfully!")).toBeInTheDocument();
+  });
+
+  it("rejects a transfer with an invalid exchange rate before making an API mutation", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    render(<InternationalTransfers />);
+
+    await screen.findByText("No transfers recorded");
+    await user.click(screen.getByRole("button", { name: "Add Transfer" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Recipient Name *"), "Test Recipient");
+    await user.clear(within(dialog).getByLabelText("Amount Sent (USD) *"));
+    await user.type(within(dialog).getByLabelText("Amount Sent (USD) *"), "100");
+    await user.clear(within(dialog).getByLabelText(/Exchange Rate/));
+    await user.type(within(dialog).getByLabelText(/Exchange Rate/), "0");
+    await user.clear(within(dialog).getByLabelText("USD/INR reference rate saved with this transfer *"));
+    await user.type(within(dialog).getByLabelText("USD/INR reference rate saved with this transfer *"), "83.25");
+    await user.clear(within(dialog).getByLabelText("Amount Received *"));
+    await user.type(within(dialog).getByLabelText("Amount Received *"), "8300");
+
+    await user.click(within(dialog).getByRole("button", { name: "Add Transfer", exact: true }));
+
+    expect(await screen.findByText("Please enter a valid exchange rate")).toBeInTheDocument();
+    expect(mocks.apiRequest).not.toHaveBeenCalled();
   });
 });
