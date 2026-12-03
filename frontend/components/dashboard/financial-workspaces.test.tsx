@@ -346,10 +346,10 @@ describe("financial workspace components", () => {
     await user.click(within(row).getAllByRole("button")[0]);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Edit Payment" })).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText("Principal Amount"));
-    await user.type(within(dialog).getByLabelText("Principal Amount"), "250");
+    await user.clear(within(dialog).getByLabelText(/Principal Amount/));
+    await user.type(within(dialog).getByLabelText(/Principal Amount/), "250");
     await user.clear(within(dialog).getByLabelText(/Interest Amount/));
-    await user.type(within(dialog).getByLabelText("Interest Amount"), "35");
+    await user.type(within(dialog).getByLabelText(/Interest Amount/), "35");
     await user.click(within(dialog).getByRole("button", { name: "Update Payment" }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
