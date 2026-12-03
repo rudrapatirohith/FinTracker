@@ -163,7 +163,7 @@ test(
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export Report", exact: true }).first().click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/^fintracker-report-\\d{4}-\\d{2}-\\d{2}\\.csv$/);
+    expect(download.suggestedFilename()).toMatch(/^fintracker-report-\d{4}-\d{2}-\d{2}\.csv$/);
 
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
