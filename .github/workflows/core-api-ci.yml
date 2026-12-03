@@ -46,8 +46,8 @@ jobs:
           retention-days: 14
 
   core-api-integration:
-    name: Core API PostgreSQL integration tests (post-merge)
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    name: Core API PostgreSQL integration tests (PR + post-merge)
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
