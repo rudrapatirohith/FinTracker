@@ -37,18 +37,26 @@ interface Transaction {
 
 const transactionTypes = ["All", "Income", "Expense", "Transfer", "Loan Payment", "International Transfer"]
 
+// Keep these values aligned with the category values persisted by the
+// financial workspaces. Filtering uses exact category equality, so display
+// labels must not silently differ from the values stored on real records.
 const categories = [
   "All",
   "Salary",
   "Freelance",
   "Business",
   "Investment",
-  "Utilities",
   "Rent",
+  "Food & Dining",
   "Food",
   "Transportation",
   "Healthcare",
   "Entertainment",
+  "Shopping",
+  "Bills & Utilities",
+  "Education",
+  "Travel",
+  "Utilities",
   "Other",
 ]
 
