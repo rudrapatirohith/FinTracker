@@ -110,7 +110,7 @@ describe("TransactionHistoryPage", () => {
 
     await screen.findByText("Monthly salary");
     const initialCalls = mocks.apiGetAllPages.mock.calls.length;
-    await user.type(screen.getByPlaceholderText("Search transactions..."), "Groceries");
+    await user.type(screen.getAllByPlaceholderText("Search transactions...")[0], "Groceries");
 
     expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
     expect(screen.queryByText("Monthly salary")).not.toBeInTheDocument();
