@@ -38,7 +38,7 @@ Legend:
 | Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Existing: reporting repository SQL tests | Added: expense/transfer/scheduled-payment and reporting/settings browser journeys; existing: dashboard/income/loan customer journey |
 | Analytics | Added: API loading and retry | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: route navigation smoke |
 | Reports | Added: aggregation and CSV download behavior | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: report export/download |
-| Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Added: profile HTTP persistence/validation and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence |
+| Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Added: profile HTTP persistence/validation and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence and display-currency preference persistence without financial mutations |
 | AI assistant | Added: prompt, response, provider failure, voice fallback | Added: provider success, empty response, rate-limit, timeout; existing: server credential guard | Gap: full AI API contract with a deterministic local fake provider | Gap: full browser AI journey |
 
 ## High-risk financial invariants
