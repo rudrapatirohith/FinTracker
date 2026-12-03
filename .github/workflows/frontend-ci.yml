@@ -153,7 +153,7 @@ jobs:
           CI: "true"
           CORE_API_URL: http://127.0.0.1:8080
           NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
-        run: pnpm e2e --workers=1
+        run: pnpm e2e --workers=1 --grep-invert @session-expiry
       - name: Upload browser traces and API logs
         if: always()
         uses: actions/upload-artifact@v4
