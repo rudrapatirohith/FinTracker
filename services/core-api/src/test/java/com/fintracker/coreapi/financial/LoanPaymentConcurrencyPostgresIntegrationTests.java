@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,10 +102,14 @@ class LoanPaymentConcurrencyPostgresIntegrationTests {
             Future<Boolean> first = executor.submit(() -> submitPayment(owner.getId(), loanId, ready, start));
             Future<Boolean> second = executor.submit(() -> submitPayment(owner.getId(), loanId, ready, start));
 
-            ready.await();
+            assertThat(ready.await(10, TimeUnit.SECONDS))
+                    .as("both payment requests should reach the synchronization barrier")
+                    .isTrue();
             start.countDown();
 
-            List<Boolean> outcomes = List.of(first.get(), second.get());
+            List<Boolean> outcomes = List.of(
+                    first.get(15, TimeUnit.SECONDS),
+                    second.get(15, TimeUnit.SECONDS));
             assertThat(outcomes).containsExactlyInAnyOrder(true, false);
 
             Loan persistedLoan = loanRepository.findByIdAndUserId(loanId, owner.getId()).orElseThrow();
