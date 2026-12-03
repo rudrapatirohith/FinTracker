@@ -29,7 +29,7 @@ pnpm e2e --workers=1
 
 After a change is merged into main, GitHub Actions runs the same browser regression suite against the exact main commit. This is an additional regression signal, not the first time critical journeys are tested.
 
-The full-stack journeys cover registration/sign-in, dashboard access, income and loan/payment workflows, expenses, transfers, scheduled payments, history/reporting, profile persistence, and display-currency preference persistence. Test data is generated per run and isolated from production.
+The current main-branch full-stack journeys cover registration/sign-in, dashboard access, income, and loan/payment workflows. The separate coverage-expansion PR adds browser journeys for expenses, transfers, scheduled payments, history/reporting, profile persistence, and display-currency preference persistence; those additions are not considered verified until that PR's full-stack checks pass. Test data is generated per run and isolated from production.
 
 ## Safety rules
 
