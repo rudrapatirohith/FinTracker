@@ -26,6 +26,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("@/lib/utils", () => ({
+  cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
 }));
 
