@@ -8,6 +8,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // Keep CI browser runs predictable; local runs may use Playwright's default worker count.
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? "github" : "list",
   use: {
@@ -22,8 +23,9 @@ export default defineConfig({
     },
   ],
   webServer: {
+    // CI verifies the production bundle; local development keeps the fast Next.js dev server.
     command: useProductionServer
-      ? "pnpm run build && pnpm start"
+      ? "pnpm start"
       : "pnpm exec next dev --webpack --hostname 127.0.0.1",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
