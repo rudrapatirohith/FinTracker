@@ -2,22 +2,24 @@
 
 ## Lifecycle
 
-FinTracker intentionally has two test gates. The pull-request gate is optimized for fast, deterministic feedback. The post-merge gate runs the expensive end-to-end and real-database regression suites against the exact commit that reached main.
+FinTracker uses a layered gate. Fast component/unit feedback and the critical real-database/browser regression suites run on every pull request. The same deep suites run again after merge to verify the exact main-branch commit.
+
+**Post-merge-only tests are not a merge safety gate.** Critical financial and identity behavior must be tested before it reaches main.
 
 | Layer | Pull request to main | After merge to main |
 |---|---|---|
-| Frontend component tests (Vitest + Testing Library) | Required | Not repeated |
+| Frontend component/API tests (Vitest + Testing Library) | Required | Not repeated |
 | Frontend lint, TypeScript, production build | Required | Not repeated |
-| Core API unit/slice tests (Maven Surefire) | Required | Re-run as part of full Maven verification |
-| Frontend browser functional tests (Playwright) | Not run | Run |
-| Core API PostgreSQL integration tests (Maven Failsafe + Testcontainers) | Not run | Run |
+| Core API unit/slice tests (Maven Surefire) | Required | Re-run as part of integration verification |
+| Frontend browser functional tests (Playwright + real Core API + disposable PostgreSQL) | Required | Run again |
+| Core API PostgreSQL integration tests (Maven Failsafe + Testcontainers) | Required | Run again |
 | AI service tests | Run | Run; scheduled/manual checks remain available |
 | CodeQL and OSV dependency scanning | Run | Run; scheduled scans remain enabled |
 
 ## Workflow ownership
 
-- .github/workflows/frontend-ci.yml: PR frontend quality gate and post-merge browser functional suite.
-- .github/workflows/core-api-ci.yml: PR unit/slice tests and post-merge PostgreSQL integration suite.
+- .github/workflows/frontend-ci.yml: PR frontend quality gate plus full-stack browser E2E on PRs and main.
+- .github/workflows/core-api-ci.yml: PR unit/slice tests plus PostgreSQL integration suite on PRs and main.
 - .github/workflows/ai-service-ci.yml: AI service regression tests.
 - .github/workflows/codeql.yml: Java, JavaScript/TypeScript, and Python static security analysis.
 - .github/workflows/dependency-review.yml: OSV dependency vulnerability scanning.
@@ -31,7 +33,7 @@ The dependency-remediation workflow was removed because it duplicated frontend c
 - Unit and lightweight Spring test classes run through Maven Surefire.
 - Classes named *IntegrationTests are excluded from Surefire.
 - The postgres-integration Maven profile enables Maven Failsafe for those integration classes.
-- The post-merge workflow invokes ./mvnw -Ppostgres-integration clean verify, which runs the normal unit suite and then the PostgreSQL integration suite.
+- The PR and post-merge workflows invoke ./mvnw -Ppostgres-integration clean verify. This runs the normal unit suite and then the PostgreSQL integration suite.
 - Integration tests use Testcontainers and never connect to the production Neon database.
 
 ## Required pull-request status checks
@@ -39,12 +41,14 @@ The dependency-remediation workflow was removed because it duplicated frontend c
 Configure the following checks as required in the repository's main branch ruleset:
 
 1. Frontend PR quality gate
-2. Core API unit tests (PR)
-3. AI service tests (Python 3.12)
-4. CodeQL analysis jobs for Java, JavaScript/TypeScript, and Python
-5. OSV dependency scan
+2. Frontend functional E2E (PR + post-merge)
+3. Core API unit tests (PR)
+4. Core API PostgreSQL integration tests (PR + post-merge)
+5. AI service tests (Python 3.12)
+6. CodeQL analysis jobs for Java, JavaScript/TypeScript, and Python
+7. OSV dependency scan
 
-Require the branch to be up to date before merge if that fits the team's merge cadence. Require at least one approval if this repository is operated by a team. Do not require post-merge checks as PR status checks: they intentionally run only after the commit has landed.
+Require the branch to be up to date before merge if that fits the team's merge cadence. Require at least one approval if this repository is operated by a team.
 
 GitHub branch protection/ruleset settings are repository administration, not workflow YAML. The workflows can publish checks, but an administrator must enable the required-check rules in repository settings.
 
