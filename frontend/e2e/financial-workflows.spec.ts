@@ -215,3 +215,51 @@ test(
     expect(financialMutations).toEqual([]);
   }
 );
+
+
+test(
+  "customer can filter real persisted financial records in transaction history",
+  { tag: "@full-stack" },
+  async ({ page }) => {
+    test.setTimeout(120_000);
+    await registerAndSignIn(page);
+    await stubExchangeRateProviders(page);
+
+    const expenseName = `History groceries ${randomUUID()}`;
+    const searchableNote = `history-search-${randomUUID()}`;
+    await page.getByRole("link", { name: "Expense Tracker", exact: true }).click();
+    await page.getByRole("button", { name: "Add Expense", exact: true }).click();
+
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Expense Name *").fill(expenseName);
+    await dialog.getByLabel("Amount *").fill("64.50");
+    await dialog.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await dialog.getByLabel("Notes (Optional)").fill(searchableNote);
+    await dialog.getByRole("button", { name: "Add Expense", exact: true }).click();
+
+    const expenseRow = page.locator("tr").filter({ hasText: expenseName });
+    await expect(expenseRow).toBeVisible();
+
+    // History reads the canonical expense row from Core API/PostgreSQL.
+    // This verifies the persisted record crosses the reporting aggregation boundary.
+    await page.getByRole("link", { name: "Transaction History", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Transaction History" })).toBeVisible();
+    const historyRow = page.locator("tr").filter({ hasText: searchableNote });
+    await expect(historyRow).toBeVisible();
+    await expect(historyRow).toContainText("Food & Dining");
+
+    await page.getByLabel("Search").fill(searchableNote);
+    await expect(historyRow).toBeVisible();
+    await expect(page.getByText(/1 matching transaction/)).toBeVisible();
+
+    // Category filtering is applied to the same real record, not a mocked response.
+    await page.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await expect(historyRow).toBeVisible();
+    await expect(page.getByText(/1 matching transaction/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Clear Filters" }).click();
+    await expect(page.locator("tr").filter({ hasText: searchableNote })).toBeVisible();
+  }
+);
