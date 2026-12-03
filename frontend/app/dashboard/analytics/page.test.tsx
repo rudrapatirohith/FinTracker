@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AnalyticsPage from "@/app/dashboard/analytics/page";
@@ -29,7 +30,7 @@ vi.mock("@/lib/utils", () => ({
 }));
 
 vi.mock("recharts", () => {
-  const Stub = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
+  const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Area: Stub, AreaChart: Stub, Bar: Stub, BarChart: Stub, CartesianGrid: Stub,
     Cell: Stub, Pie: Stub, PieChart: Stub, ResponsiveContainer: Stub,
