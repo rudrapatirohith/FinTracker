@@ -104,7 +104,7 @@ test(
 
     await page.locator("#signin-password").fill(newPassword);
     await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page).toHaveURL(/dashboard/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/dashboard/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   }
 );
