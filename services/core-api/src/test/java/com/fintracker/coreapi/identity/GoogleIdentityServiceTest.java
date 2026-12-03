@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,13 +41,13 @@ class GoogleIdentityServiceTest {
     @BeforeEach
     void setUp() {
         service = new GoogleIdentityService(users, identities, profiles);
-        when(oidcUser.getSubject()).thenReturn("google-subject-123");
-        when(oidcUser.getClaimAsString("email")).thenReturn(" Customer@Example.Test ");
-        when(oidcUser.getClaimAsString("name")).thenReturn("Test Customer");
-        when(oidcUser.getClaim("email_verified")).thenReturn(Boolean.TRUE);
-        when(identities.findByProviderAndProviderSubject(OAuthProvider.GOOGLE, "google-subject-123"))
+        lenient().when(oidcUser.getSubject()).thenReturn("google-subject-123");
+        lenient().when(oidcUser.getClaimAsString("email")).thenReturn(" Customer@Example.Test ");
+        lenient().when(oidcUser.getClaimAsString("name")).thenReturn("Test Customer");
+        lenient().when(oidcUser.getClaim("email_verified")).thenReturn(Boolean.TRUE);
+        lenient().when(identities.findByProviderAndProviderSubject(OAuthProvider.GOOGLE, "google-subject-123"))
                 .thenReturn(Optional.empty());
-        when(users.existsByEmailNormalized("customer@example.test")).thenReturn(false);
+        lenient().when(users.existsByEmailNormalized("customer@example.test")).thenReturn(false);
     }
 
     @Test
