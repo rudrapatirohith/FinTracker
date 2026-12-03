@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, apiGetAllPages, apiRequest, AUTH_API } from "@/lib/api";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("Core API transport", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  it("rejects a request before network access when no access token is supplied", async () => {
+    await expect(apiRequest("/api/v1/income", "")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 401,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends bearer authorization and returns a successful JSON response", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: "income-1" }));
+
+    await expect(apiRequest("/api/v1/income", "access-token")).resolves.toEqual({ id: "income-1" });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.credentials).toBe("include");
+    expect(options.cache).toBe("no-store");
+    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer access-token");
+    expect(new Headers(options.headers).get("Accept")).toBe("application/json");
+  });
+
+  it("obtains CSRF and attaches the backend-provided header for mutations", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ token: "csrf-value", headerName: "X-XSRF-TOKEN" }))
+      .mockResolvedValueOnce(jsonResponse({ id: "income-2" }, 201));
+
+    await apiRequest("/api/v1/income", "access-token", {
+      method: "POST",
+      body: JSON.stringify({ amount: 12.5 }),
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, options] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toBe("/api/v1/income");
+    expect(new Headers(options.headers).get("X-XSRF-TOKEN")).toBe("csrf-value");
+    expect(new Headers(options.headers).get("Content-Type")).toBe("application/json");
+    expect(options.method).toBe("POST");
+  });
+
+  it("returns undefined for a successful 204 response", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(apiRequest("/api/v1/income/1", "access-token", { method: "DELETE" })).resolves.toBeUndefined();
+  });
+
+  it("converts Problem Detail responses into typed ApiError instances", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      title: "Invalid request",
+      detail: "Amount must be positive.",
+      status: 400,
+    }, 400));
+
+    await expect(apiRequest("/api/v1/income", "access-token")).rejects.toMatchObject({
+      name: "ApiError",
+      message: "Amount must be positive.",
+      status: 400,
+      title: "Invalid request",
+    });
+  });
+
+  it("uses a safe fallback message when an error response has no JSON body", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(apiRequest("/api/v1/income", "access-token")).rejects.toThrow(/permission/i);
+  });
+
+  it("rejects CSRF responses that omit the token or header name", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ token: "", headerName: "" }));
+    await expect(apiRequest(AUTH_API.logout, "access-token", { method: "POST" })).rejects.toThrow(/invalid CSRF/i);
+  });
+});
+
+describe("apiGetAllPages", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  it("validates page size before making a request", async () => {
+    await expect(apiGetAllPages("/api/v1/income", "token", 0)).rejects.toThrow(/between 1 and 500/i);
+    await expect(apiGetAllPages("/api/v1/income", "token", 501)).rejects.toThrow(/between 1 and 500/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("loads pages sequentially and reconciles the final record count", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({
+        content: [{ id: "a" }], totalElements: 2, totalPages: 2, number: 0,
+        size: 1, first: true, last: false, numberOfElements: 1, empty: false,
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        content: [{ id: "b" }], totalElements: 2, totalPages: 2, number: 1,
+        size: 1, first: false, last: true, numberOfElements: 1, empty: false,
+      }));
+
+    await expect(apiGetAllPages("/api/v1/income?sort=date,desc", "token", 1))
+      .resolves.toEqual([{ id: "a" }, { id: "b" }]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("page=0");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("page=1");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("sort=id%2Casc");
+  });
+
+  it("fails visibly when pagination metadata is inconsistent", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      content: [{ id: "a" }], totalElements: 2, totalPages: 1, number: 0,
+      size: 10, first: true, last: true, numberOfElements: 1, empty: false,
+    }));
+
+    await expect(apiGetAllPages("/api/v1/income", "token")).rejects.toThrow(/changed while it was loading/i);
+  });
+
+  it("rejects implausibly large page counts instead of issuing unbounded requests", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      content: [], totalElements: 1, totalPages: 1001, number: 0,
+      size: 100, first: true, last: false, numberOfElements: 0, empty: true,
+    }));
+
+    await expect(apiGetAllPages("/api/v1/income", "token")).rejects.toThrow(/too large to load all at once/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
