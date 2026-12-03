@@ -224,6 +224,10 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andReturn());
         getJson("/api/v1/monthly-expenses/" + expenseId, otherUserId)
                 .andExpect(status().isNotFound());
+        putJson("/api/v1/monthly-expenses/" + expenseId, otherUserId, monthlyExpense("Foreign update", "200.00"))
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/monthly-expenses/" + expenseId, otherUserId)
+                .andExpect(status().isNotFound());
 
         String loanId = responseId(postJson("/api/v1/loans", ownerId, loanRequest())
                 .andExpect(status().isCreated())
@@ -237,12 +241,26 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andExpect(status().isNotFound());
         getJson("/api/v1/loans/" + loanId + "/payments/" + paymentId, otherUserId)
                 .andExpect(status().isNotFound());
+        putJson("/api/v1/loans/" + loanId, otherUserId, loanRequest())
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/loans/" + loanId, otherUserId)
+                .andExpect(status().isNotFound());
+        putJson("/api/v1/loans/" + loanId + "/payments/" + paymentId, otherUserId,
+                        loanPayment("120.00", "100.00", "20.00"))
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/loans/" + loanId + "/payments/" + paymentId, otherUserId)
+                .andExpect(status().isNotFound());
 
         String transferId = responseId(postJson(
                         "/api/v1/international-transfers", ownerId, transfer("Private recipient", "100.00"))
                 .andExpect(status().isCreated())
                 .andReturn());
         getJson("/api/v1/international-transfers/" + transferId, otherUserId)
+                .andExpect(status().isNotFound());
+        putJson("/api/v1/international-transfers/" + transferId, otherUserId,
+                        transfer("Foreign recipient", "100.00"))
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/international-transfers/" + transferId, otherUserId)
                 .andExpect(status().isNotFound());
 
         String scheduledId = responseId(postJson(
@@ -252,12 +270,22 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andReturn());
         getJson("/api/v1/scheduled-payments/" + scheduledId, otherUserId)
                 .andExpect(status().isNotFound());
+        putJson("/api/v1/scheduled-payments/" + scheduledId, otherUserId,
+                        scheduledPayment("Foreign utility", "80.00", "paid"))
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/scheduled-payments/" + scheduledId, otherUserId)
+                .andExpect(status().isNotFound());
 
         String transactionId = responseId(postJson(
                         "/api/v1/transactions", ownerId, transaction("42.50", "Private transaction"))
                 .andExpect(status().isCreated())
                 .andReturn());
         getJson("/api/v1/transactions/" + transactionId, otherUserId)
+                .andExpect(status().isNotFound());
+        putJson("/api/v1/transactions/" + transactionId, otherUserId,
+                        transaction("52.50", "Foreign update"))
+                .andExpect(status().isNotFound());
+        deleteJson("/api/v1/transactions/" + transactionId, otherUserId)
                 .andExpect(status().isNotFound());
     }
 
