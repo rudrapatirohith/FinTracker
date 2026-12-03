@@ -54,8 +54,12 @@ test(
     await page.reload();
     const refreshResponse = await refreshResponsePromise;
     expect(refreshResponse.status()).toBe(401);
-    await expect(page.locator("#signin-email")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("#signin-password")).toBeVisible();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    // The homepage is the signed-out landing page; follow its real sign-in link
+    // and verify the authentication form is available again.
+    await page.getByRole("link", { name: "Log in", exact: true }).first().click();
+    await expect(page).toHaveURL(/login/);
+    await expect(page.locator("#signin-email")).toBeVisible();
+    await expect(page.locator("#signin-password")).toBeVisible();
   }
 );
