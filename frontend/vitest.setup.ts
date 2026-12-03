@@ -43,3 +43,20 @@ if (typeof window !== "undefined" && !("IntersectionObserver" in window)) {
     value: TestIntersectionObserver,
   });
 }
+
+if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
+  class TestResizeObserver {
+    constructor(_callback: ResizeObserverCallback) {}
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: TestResizeObserver,
+  });
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    writable: true,
+    value: TestResizeObserver,
+  });
+}
