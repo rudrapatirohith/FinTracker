@@ -109,7 +109,7 @@ describe("financial workspace components", () => {
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Expense Name *"), "Groceries");
     await user.type(within(dialog).getByLabelText("Amount *"), "125.50");
-    await user.click(within(dialog).getByRole("button", { name: "Add Expense", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: /^Add Expense$/ }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/monthly-expenses",
@@ -144,7 +144,7 @@ describe("financial workspace components", () => {
     await user.clear(within(dialog).getByLabelText("Amount Received *"));
     await user.type(within(dialog).getByLabelText("Amount Received *"), "8300");
 
-    await user.click(within(dialog).getByRole("button", { name: "Add Transfer", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: /^Add Transfer$/ }));
 
     await waitFor(() => expect(screen.getAllByText(/Please enter a valid exchange rate/).length).toBeGreaterThan(0));
     expect(mocks.apiRequest).not.toHaveBeenCalled();
