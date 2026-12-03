@@ -19,27 +19,30 @@ A test is considered covered only when it asserts the behavior at the correct bo
 ## Current coverage from the application and this PR
 
 Legend:
-- **Added** — added by the current coverage PR; CI execution still has to pass.
+- **Added** — added by the current coverage PR and passing in the latest verified CI run.
 - **Existing** — already present on main before this PR.
 - **Partial** — some important paths are tested, but the feature is not fully covered.
 - **Gap** — explicit follow-up work remains.
 
 | Feature | Frontend component | Backend unit | PostgreSQL/API integration | Browser E2E |
 |---|---|---|---|---|
-| Auth form | Added: login, signup, mismatch, backend errors | Existing: JWT and refresh-token primitives | Added: forgot/reset token lifecycle, expiry, replay, SMTP failure; existing: registration, login, refresh, OAuth exchange | Existing: signup/login journey |
+| Auth form | Added: login, signup, mismatch, backend errors | Existing: JWT and refresh-token primitives | Added: forgot/reset token lifecycle, expiry, replay, SMTP failure, and LOCKED/DISABLED login rejection without session creation; existing: registration, login, refresh, OAuth exchange | Existing: signup/login journey |
 | Auth provider / API transport | Added: session restore, logout, 401 refresh, concurrent refresh coalescing | Existing: token services | Existing: refresh rotation, reuse detection, cookie/CSRF, OAuth handoff | Existing: auth/dashboard journey |
-| Income | Added: create, exchange-rate validation, backend failure | Added: owner/default mapping | Added: HTTP CRUD, validation, CSRF, cross-user privacy; existing service CRUD | Existing: income CRUD |
-| Monthly expenses | Added: create, loading failure, empty state | Added: default/normalization rules | Added: HTTP CRUD and cross-user GET/update/delete; existing ownership/service coverage | Added: create/delete (the current expense page has no edit action) |
-| Loans | Added: create, loading failure | Added: principal/balance/date invariants | Added: nested loan/payment HTTP CRUD, cross-user GET/update/delete, concurrency and rollback; existing ownership and repository tests | Existing: loan/payment lifecycle |
-| Loan payments | Added: overpayment prevention | Added: principal-only adjustment, breakdown, currency, delta update, reversal | Added: HTTP create/update/delete and balance assertions; existing PostgreSQL ownership tests | Existing: loan payment journey |
-| International transfers | Added: invalid-rate rejection, loading failure | Added: conversion and normalization rules | Added: HTTP CRUD, conversion persistence and cross-user GET/update/delete; existing ownership tests | Added: create/edit/delete |
-| Scheduled payments | Existing/partial component coverage | Added: defaults and status normalization | Added: HTTP CRUD, status transition and cross-user GET/update/delete; existing ownership tests | Added: create, settle, edit, delete |
-| Transactions/history | Added: multi-source history merge and search | Added: canonical-reference ownership and preservation | Added: HTTP CRUD; existing PostgreSQL reference/ownership tests | Partial: history route smoke/navigation |
-| Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Existing: reporting repository SQL tests | Added: expense/transfer/scheduled-payment and reporting/settings browser journeys; existing: dashboard/income/loan customer journey |
-| Analytics | Added: API loading and retry | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: route navigation smoke |
-| Reports | Added: aggregation and CSV download behavior | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: report export/download |
+| Income | Added: create, exchange-rate validation, backend failure | Added: owner/default mapping | Added: HTTP CRUD, validation, CSRF, cross-user item and collection isolation; existing service CRUD | Existing: income CRUD |
+| Monthly expenses | Added: create, edit, delete, loading failure and empty state | Added: default/normalization rules | Added: HTTP CRUD, validation, cross-user item and collection isolation; existing ownership/service coverage | Added: create/delete |
+| Loans | Added: create and loading failure | Added: principal/balance/date invariants | Added: nested loan/payment HTTP CRUD, cross-user item and collection isolation, concurrency and rollback; existing ownership and repository tests | Existing: loan/payment lifecycle |
+| Loan payments | Added: overpayment prevention | Added: principal-only adjustment, breakdown, currency, delta update, reversal | Added: nested HTTP create/update/delete, parent-loan ownership and collection isolation, balance assertions | Existing: loan payment journey |
+| International transfers | Added: invalid-rate rejection, loading failure, edit preserving saved historical rate | Added: conversion and normalization rules | Added: HTTP CRUD, conversion persistence, cross-user item and collection isolation; existing ownership tests | Added: create/edit/delete |
+| Scheduled payments | Added: create and settlement preserving recurrence/reminder metadata | Added: defaults and status normalization | Added: HTTP CRUD, status transition, cross-user item and collection isolation; existing ownership tests | Added: create, settle, edit, delete |
+| Transactions/history | Added: multi-source history merge, search and category filter | Added: canonical-reference ownership and preservation | Added: HTTP CRUD and cross-user collection isolation; existing PostgreSQL reference/ownership tests | Partial: history route smoke/navigation |
+| Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Added: authenticated dashboard summary HTTP contract, date-range validation and owner scoping; existing: reporting repository SQL tests | Added: expense/transfer/scheduled-payment and reporting/settings browser journeys; existing: dashboard/income/loan customer journey |
+| Analytics | Added: API loading, retry and period-change refetch | Existing: reporting service tests | Added: authenticated category/monthly/weekly trend HTTP contracts and owner scoping; existing: PostgreSQL reporting SQL | Added: route navigation smoke |
+| Reports | Added: aggregation and CSV download behavior | Existing: reporting service tests | Added: authenticated report-summary HTTP contract and owner scoping; existing: PostgreSQL reporting SQL | Added: report export/download |
 | Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Added: profile HTTP persistence/validation and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence and display-currency preference persistence without financial mutations |
 | AI assistant | Added: prompt, response, provider failure, voice fallback | Added: provider success, empty response, rate-limit, timeout; existing: server credential guard | Gap: full AI API contract with a deterministic local fake provider | Gap: full browser AI journey |
+
+
+The latest PR #55 follow-up also adds real PostgreSQL-backed HTTP collection isolation checks for every financial collection (including nested loan payments) and authenticated owner-scoped checks for all five reporting routes.
 
 ## High-risk financial invariants
 
@@ -72,13 +75,12 @@ A feature is not complete until the applicable checks exist:
 
 This PR is a coverage expansion, not a declaration that every possible scenario is now tested. Follow-up work remains for:
 
-- Complete component-level edit/delete/error/empty/pagination coverage for every financial screen and all filter combinations.
-- Add HTTP collection/list tenant-isolation assertions for each resource; repository-level tenant filtering is already covered.
-- Inactive-account authentication and OAuth exchange integration cases.
-- Extend injected-failure rollback tests to other multi-write financial workflows beyond loan payments.
-- AI malformed-response, provider quota/backoff, and token-budget boundary tests.
-- Browser journeys for history/analytics filter combinations, password reset, session expiry/recovery, and AI assistant.
-- A scheduled/nightly extended regression run and mutation testing evaluation.
+- Complete remaining component-level edit/delete/error/empty/pagination coverage across all financial screens. Current component tests cover expense edit/delete, loan creation, transfer edit, scheduled-payment creation/settlement, history category filtering and analytics period changes; income edit/delete, loan update/delete/payment editing, transfer delete and scheduled-payment edit/delete still need focused component coverage.
+- Add Google OIDC provider callback/redirect integration using a deterministic local OIDC provider. Google identity policy and OAuth handoff/exchange consumption are already unit/integration tested; CI should not depend on a real Google account.
+- Extend injected-failure rollback tests to other multi-write workflows, especially registration, OAuth session exchange and password-reset/session revocation, beyond the existing loan-payment rollback.
+- Add AI request-size/history/token-budget boundary tests, malformed provider-body handling and an authenticated controller contract with a deterministic local fake provider. Existing service tests cover provider success, empty response, rate-limit and timeout mapping; do not test automatic backoff/retries unless that behavior is implemented.
+- Add browser journeys for history/analytics filters with real data, password reset using a local test mail server, session expiry/recovery and the AI assistant with a local provider stub.
+- Evaluate a Flyway upgrade-path test that starts from the prior schema with seeded data (current Testcontainers suites prove fresh migrations), plus a scheduled/nightly extended regression run and mutation testing.
 
 ## Pull request review policy
 
@@ -106,7 +108,7 @@ pnpm build
 Core API:
 ```bash
 ./mvnw --batch-mode --no-transfer-progress clean test
-./mvnw --batch-mode --no-transfer-progress verify
+./mvnw --batch-mode --no-transfer-progress -Ppostgres-integration clean verify
 ```
 
 The exact CI commands and Maven test separation should follow the repository's CI lifecycle workflow once that workflow PR is merged.
