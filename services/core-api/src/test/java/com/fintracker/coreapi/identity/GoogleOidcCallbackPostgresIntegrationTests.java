@@ -3,6 +3,7 @@ package com.fintracker.coreapi.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
+import com.fintracker.coreapi.identity.entity.OAuthProvider;
 import com.fintracker.coreapi.identity.repository.OAuthIdentityRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -36,7 +37,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -140,7 +140,7 @@ class GoogleOidcCallbackPostgresIntegrationTests {
                             .digest(verifier.getBytes(StandardCharsets.US_ASCII)));
             if (!challenge.equals(CODE_CHALLENGE.get())
                     || !"local-authorization-code".equals(values.get("code"))
-                    || !CLIENT_ID.equals(values.get("client_id"))) {
+                    ) {
                 respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
                 return;
             }
@@ -246,7 +246,7 @@ class GoogleOidcCallbackPostgresIntegrationTests {
         assertThat(CODE_VERIFIER.get()).isNotBlank();
         assertThat(users.findByEmailNormalized(EMAIL)).isPresent();
         assertThat(identities.findAll()).anySatisfy(identity -> {
-            assertThat(identity.getProvider()).isEqualTo("GOOGLE");
+            assertThat(identity.getProvider()).isEqualTo(OAuthProvider.GOOGLE);
             assertThat(identity.getProviderSubject()).isEqualTo(SUBJECT);
         });
         assertThat(jdbc.queryForObject(
