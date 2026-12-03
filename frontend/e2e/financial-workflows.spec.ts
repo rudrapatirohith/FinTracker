@@ -121,7 +121,7 @@ test(
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     await dialog.getByTestId("payment-due-date-trigger").click();
-    await page.locator(`[data-day="${tomorrow.toLocaleDateString()}"]`).click();
+    await page.locator(`[data-day="${tomorrow.toLocaleDateString("en-US")}"]`).click();
     await dialog.getByRole("button", { name: "Schedule Payment", exact: true }).click();
 
     let paymentRow = page.locator("tr").filter({ hasText: paymentName });
