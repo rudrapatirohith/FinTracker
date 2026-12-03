@@ -87,7 +87,7 @@ describe("ExportReportsPage", () => {
     render(<ExportReportsPage />);
 
     await screen.findByText("Groceries");
-    await user.click(screen.getAllByRole("button", { name: "Export Report", exact: true })[0]);
+    await user.click(screen.getAllByRole("button", { name: /^Export Report$/ })[0]);
 
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     expect(clickSpy).toHaveBeenCalledTimes(1);
