@@ -105,7 +105,7 @@ class UserProfileServiceTest {
 
         ArgumentCaptor<UserProfile> captor = ArgumentCaptor.forClass(UserProfile.class);
         verify(profiles, org.mockito.Mockito.times(2)).save(captor.capture());
-        assertThat(captor.getAllValues()).allSatisfy(saved -> assertThat(saved.getUserId()).isEqualTo(userId));
+        assertThat(captor.getAllValues()).allSatisfy(saved -> assertThat(saved.getUser().getId()).isEqualTo(userId));
     }
 
     @Test
