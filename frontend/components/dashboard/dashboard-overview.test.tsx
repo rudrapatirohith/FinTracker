@@ -6,6 +6,7 @@ import DashboardOverview from "@/components/dashboard/dashboard-overview";
 const mocks = vi.hoisted(() => ({
   apiGetAllPages: vi.fn(),
   push: vi.fn(),
+  user: { id: "dashboard-user", email: "dashboard@example.test" },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -14,7 +15,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({
-    user: { id: "dashboard-user", email: "dashboard@example.test" },
+    user: mocks.user,
     accessToken: "dashboard-test-token",
     isLoading: false,
   }),
