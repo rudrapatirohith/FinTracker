@@ -142,9 +142,7 @@ class FlywayUpgradePostgresIntegrationTests {
             assertThat(countForUser(connection, "income", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "loans", userId)).isEqualTo(1);
-            assertThat(connection.prepareStatement(
-                    "SELECT COUNT(*) FROM loan_payments WHERE loan_id = '" + loanId + "'")
-                    .executeQuery().next()).isTrue();
+            assertThat(countForLoan(connection, loanId)).isEqualTo(1);
         }
 
         try (Connection connection = DriverManager.getConnection(
@@ -159,6 +157,16 @@ class FlywayUpgradePostgresIntegrationTests {
             try (var rows = schema.executeQuery()) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getInt(1)).isEqualTo(9);
+            }
+        }
+    }
+
+    private static int countForLoan(Connection connection, UUID loanId) throws Exception {
+        try (var statement = connection.prepareStatement("SELECT COUNT(*) FROM loan_payments WHERE loan_id = ?")) {
+            statement.setObject(1, loanId);
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                return rows.getInt(1);
             }
         }
     }
