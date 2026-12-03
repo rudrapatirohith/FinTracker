@@ -75,7 +75,6 @@ This PR is a coverage expansion, not a declaration that every possible scenario 
 - Complete component-level edit/delete/error/empty/pagination coverage for every financial screen and all filter combinations.
 - Complete HTTP-level cross-user access tests for every financial resource, not only service-level ownership tests.
 - OAuth concurrency and inactive-account integration cases.
-- OAuth concurrency and inactive-account integration cases.
 - Transaction rollback tests for injected persistence failures.
 - AI malformed-response, provider quota/backoff, and token-budget boundary tests.
 - Browser journeys for currency switching, filter combinations, password reset, session expiry/recovery, and AI assistant.
