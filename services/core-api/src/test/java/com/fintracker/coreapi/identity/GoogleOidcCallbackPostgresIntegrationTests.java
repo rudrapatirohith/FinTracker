@@ -24,7 +24,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -252,6 +251,7 @@ class GoogleOidcCallbackPostgresIntegrationTests {
         String frontendRedirect = callbackResult.getResponse().getHeader("Location");
         assertThat(frontendRedirect).startsWith("http://localhost:3000/auth/callback?code=");
         assertThat(frontendRedirect).doesNotContain("access_token", "refresh_token", "error=");
+        assertThat(NONCE.get()).isNotBlank();
         assertThat(CODE_CHALLENGE.get()).isNotBlank();
         assertThat(CODE_VERIFIER.get()).isNotBlank();
         assertThat(users.findByEmailNormalized(EMAIL)).isPresent();
