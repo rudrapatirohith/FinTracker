@@ -266,6 +266,8 @@ test(
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
     await expect(page.getByRole("heading", { name: "See the shape of your money." })).toBeVisible();
     await expect(page.getByText("Food & Dining", { exact: true })).toBeVisible();
-    await expect(page.getByText(/1 record/)).toBeVisible();
+    // Match the category breakdown metric exactly; the broader "1 record"
+    // expression also matches the page-level "1 recorded events" summary.
+    await expect(page.getByText("100.0% · 1 record", { exact: true })).toBeVisible();
   }
 );
