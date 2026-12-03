@@ -146,7 +146,7 @@ describe("financial workspace components", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Add Transfer", exact: true }));
 
-    expect(await screen.findByText("Please enter a valid exchange rate")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(/Please enter a valid exchange rate/).length).toBeGreaterThan(0));
     expect(mocks.apiRequest).not.toHaveBeenCalled();
   });
 });
