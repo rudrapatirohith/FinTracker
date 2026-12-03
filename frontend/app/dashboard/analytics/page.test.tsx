@@ -1,0 +1,76 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AnalyticsPage from "@/app/dashboard/analytics/page";
+
+const mocks = vi.hoisted(() => ({
+  apiRequest: vi.fn(),
+}));
+
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ accessToken: "analytics-test-token", isLoading: false }),
+}));
+
+vi.mock("@/components/dashboard/currency-display-provider", () => ({
+  useDisplayCurrency: () => ({ displayCurrency: "USD", setDisplayCurrency: vi.fn() }),
+}));
+
+vi.mock("@/lib/api", () => ({
+  API: {
+    analyticsMonthlyTrends: "/api/v1/analytics/monthly-trends",
+    analyticsWeeklyTrends: "/api/v1/analytics/weekly-trends",
+    analyticsCategories: "/api/v1/analytics/categories",
+  },
+  apiRequest: mocks.apiRequest,
+}));
+
+vi.mock("@/lib/utils", () => ({
+  formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
+}));
+
+vi.mock("recharts", () => {
+  const Stub = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
+  return {
+    Area: Stub, AreaChart: Stub, Bar: Stub, BarChart: Stub, CartesianGrid: Stub,
+    Cell: Stub, Pie: Stub, PieChart: Stub, ResponsiveContainer: Stub,
+    Tooltip: Stub, XAxis: Stub, YAxis: Stub,
+  };
+});
+
+describe("AnalyticsPage", () => {
+  beforeEach(() => {
+    mocks.apiRequest.mockReset();
+    mocks.apiRequest.mockResolvedValue([]);
+  });
+
+  it("loads monthly, weekly, and category analytics through the Core API", async () => {
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/analytics\/monthly-trends\?from=/),
+      "analytics-test-token",
+    );
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/analytics\/weekly-trends\?from=/),
+      "analytics-test-token",
+    );
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/analytics\/categories\?from=/),
+      "analytics-test-token",
+    );
+  });
+
+  it("shows an actionable error and retries the analytics request", async () => {
+    const user = userEvent.setup();
+    mocks.apiRequest.mockRejectedValueOnce(new Error("Reporting API unavailable."));
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByText("Reporting API unavailable.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /retry/i }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
+    expect(screen.getByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+  });
+});
