@@ -1,6 +1,6 @@
 # FinTracker Test Coverage Matrix
 
-This document is the source of truth for regression-test coverage across the Next.js frontend and Java Core API.
+This document is the source of truth for regression-test coverage across the Next.js frontend and Java Core API. The separately developed AI service and its provider-specific test suite are intentionally outside this matrix and this coverage initiative.
 
 A test is considered covered only when it asserts the behavior at the correct boundary. Rendering a page does not prove that its API workflow works; calling a repository mock does not prove PostgreSQL behavior.
 
@@ -39,7 +39,7 @@ Legend:
 | Analytics | Added: API loading, retry and period-change refetch | Existing: reporting service tests | Added: authenticated category/monthly/weekly trend HTTP contracts and owner scoping; existing: PostgreSQL reporting SQL | Added: route navigation smoke |
 | Reports | Added: aggregation and CSV download behavior | Existing: reporting service tests | Added: authenticated report-summary HTTP contract and owner scoping; existing: PostgreSQL reporting SQL | Added: report export/download |
 | Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Added: profile HTTP persistence/validation and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence and display-currency preference persistence without financial mutations |
-| AI assistant | Added: prompt, response, provider failure, voice fallback | Added: provider success, empty response, rate-limit, timeout; existing: server credential guard | Gap: full AI API contract with a deterministic local fake provider | Gap: full browser AI journey |
+
 
 
 The latest PR #55 follow-up also adds real PostgreSQL-backed HTTP collection isolation checks for every financial collection (including nested loan payments) and authenticated owner-scoped checks for all five reporting routes.
@@ -75,11 +75,10 @@ A feature is not complete until the applicable checks exist:
 
 This PR is a coverage expansion, not a declaration that every possible scenario is now tested. Follow-up work remains for:
 
-- Complete remaining component-level edit/delete/error/empty/pagination coverage across all financial screens. Current component tests cover expense edit/delete, loan creation, transfer edit, scheduled-payment creation/settlement, history category filtering and analytics period changes; income edit/delete, loan update/delete/payment editing, transfer delete and scheduled-payment edit/delete still need focused component coverage.
+- Frontend component coverage: the current branch adds focused income edit/delete, loan delete, loan-payment edit/delete, transfer delete, and scheduled-payment edit/delete interactions. The loan workspace does not currently expose an edit-loan action, so no nonexistent UI workflow is asserted. CI must validate these additions before they are marked as passing.
 - Add Google OIDC provider callback/redirect integration using a deterministic local OIDC provider. Google identity policy and OAuth handoff/exchange consumption are already unit/integration tested; CI should not depend on a real Google account.
 - Extend injected-failure rollback tests to other multi-write workflows, especially registration, OAuth session exchange and password-reset/session revocation, beyond the existing loan-payment rollback.
-- Add AI request-size/history/token-budget boundary tests, malformed provider-body handling and an authenticated controller contract with a deterministic local fake provider. Existing service tests cover provider success, empty response, rate-limit and timeout mapping; do not test automatic backoff/retries unless that behavior is implemented.
-- Add browser journeys for history/analytics filters with real data, password reset using a local test mail server, session expiry/recovery and the AI assistant with a local provider stub.
+- Add browser journeys for history/analytics filters with real data, password reset using a local test mail server, and session expiry/recovery. AI assistant/provider journeys are intentionally excluded from this frontend/Core API initiative.
 - Evaluate a Flyway upgrade-path test that starts from the prior schema with seeded data (current Testcontainers suites prove fresh migrations), plus a scheduled/nightly extended regression run and mutation testing.
 
 ## Pull request review policy
