@@ -55,7 +55,9 @@ describe("Core API transport", () => {
   });
 
   it("returns undefined for a successful 204 response", async () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ token: "csrf-value", headerName: "X-XSRF-TOKEN" }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
     await expect(apiRequest("/api/v1/income/1", "access-token", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
