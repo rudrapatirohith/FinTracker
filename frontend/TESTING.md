@@ -8,7 +8,7 @@ Install exactly the committed dependency graph:
 pnpm install --frozen-lockfile
 ```
 
-## Pull-request checks (fast feedback)
+## Pull-request checks
 
 Run these checks before requesting review:
 
@@ -17,28 +17,23 @@ pnpm run lint
 pnpm test
 pnpm exec tsc --noEmit
 pnpm run build
-```
-
-- Vitest and React Testing Library currently cover the shared Button, Card, and Input primitives. Add page/workflow component tests as recorded in the workflow coverage matrix; do not assume every financial page is already covered.
-- ESLint, TypeScript, and the production build catch code-quality, type, and bundling regressions.
-- These checks run on every pull request targeting main.
-- Browser functional tests are deliberately not part of the PR gate; this keeps PR feedback focused and avoids running the same expensive browser journeys twice.
-
-## Post-merge checks (customer journeys)
-
-Run the browser suite locally when changing a user workflow:
-
-```bash
-pnpm exec playwright install chromium
 pnpm e2e --workers=1
 ```
 
-After a change is merged into main, GitHub Actions provisions an isolated PostgreSQL 16 service, starts the Spring Core API, starts the frontend through Playwright's web server, and runs the complete browser suite. This includes API-stubbed UI behavior tests and the @full-stack customer journey.
+- Vitest and React Testing Library cover shared UI primitives, auth/session behavior, financial workflow components, dashboard/reporting pages, settings, and API-client behavior. The coverage matrix documents remaining gaps.
+- ESLint, TypeScript, and the production build catch code-quality, type, and bundling regressions.
+- Playwright full-stack E2E provisions disposable PostgreSQL, starts the real Spring Core API, builds the production frontend, and exercises critical customer journeys on every PR.
+- External FX and AI providers are stubbed deterministically; CI does not rely on public API uptime or paid credentials.
 
-The full-stack journey exercises registration, sign-in, dashboard access, income create/update/delete, loan creation, payment validation, payment create/update/delete, and loan-balance reconciliation. Test data is generated per run and is isolated from production.
+## Post-merge checks
+
+After a change is merged into main, GitHub Actions runs the same browser regression suite against the exact main commit. This is an additional regression signal, not the first time critical journeys are tested.
+
+The full-stack journeys cover registration/sign-in, dashboard access, income and loan/payment workflows, expenses, transfers, scheduled payments, history/reporting, profile persistence, and display-currency preference persistence. Test data is generated per run and isolated from production.
 
 ## Safety rules
 
 - Never point destructive or test-account E2E runs at production Neon or the production API.
 - CI uses disposable PostgreSQL, test-only OAuth configuration, and a newly generated JWT signing secret.
-- Browser traces, screenshots, and API startup logs are uploaded when the post-merge job finishes, so failures can be diagnosed.
+- External FX, email, Google OAuth, and AI services must be mocked or replaced with deterministic test providers.
+- Browser traces, screenshots, and API startup logs are uploaded when the PR/post-merge job finishes, so failures can be diagnosed.
