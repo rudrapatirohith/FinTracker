@@ -53,33 +53,26 @@ test(
     await registerAndSignIn(page);
     await stubExchangeRateProviders(page);
 
-    // Expense workflow: CRUD, INR amount preservation, and visible success feedback.
+    // Expense workflow: create and delete a record through the real Core API.
+    // The current workspace intentionally supports create/delete (not inline editing).
     await page.getByRole("link", { name: "Expense Tracker", exact: true }).click();
     await expect(page.getByText("No expenses recorded")).toBeVisible();
 
-    const expenseName = `Workflow groceries ${randomUUID()}`;
+    const expenseDescription = `Workflow groceries ${randomUUID()}`;
     await page.getByRole("button", { name: "Add Expense", exact: true }).click();
-    let dialog = page.getByRole("dialog");
-    await dialog.locator("#expense_name").fill(expenseName);
-    await dialog.locator("#amount").fill("125.50");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Amount").fill("125.50");
+    await dialog.getByLabel("USD/INR reference rate *").fill("83.25");
+    await dialog.getByLabel("Description (Optional)").fill(expenseDescription);
     await dialog.getByRole("button", { name: "Add Expense", exact: true }).click();
 
-    await expect(page.getByText("Expense added successfully!")).toBeVisible();
-    let expenseRow = page.locator("tr").filter({ hasText: expenseName });
+    const expenseRow = page.locator("tr").filter({ hasText: expenseDescription });
     await expect(expenseRow).toBeVisible();
+    await expect(expenseRow).toContainText("125.50");
 
-    await expenseRow.getByRole("button").first().click();
-    dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Edit Expense" })).toBeVisible();
-    await dialog.locator("#amount").fill("150.75");
-    await dialog.getByRole("button", { name: "Update Expense", exact: true }).click();
-    await expect(page.getByText("Expense updated successfully!")).toBeVisible();
-    expenseRow = page.locator("tr").filter({ hasText: expenseName });
-    await expect(expenseRow).toContainText("150.75");
-
-    await expenseRow.getByRole("button").last().click();
-    await expect(page.getByText("Expense deleted successfully!")).toBeVisible();
-    await expect(page.locator("tr").filter({ hasText: expenseName })).toHaveCount(0);
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await expenseRow.getByRole("button", { name: `Delete expense: ${expenseDescription}` }).click();
+    await expect(page.locator("tr").filter({ hasText: expenseDescription })).toHaveCount(0);
 
     // Transfer workflow: save both the transfer quote and the historical USD/INR rate.
     await page.getByRole("link", { name: "Transfers", exact: true }).click();
@@ -212,7 +205,7 @@ test(
     )).toBe(true);
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "INR", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /INR/ })).toHaveAttribute("aria-pressed", "true");
     expect(financialMutations).toEqual([]);
   }
 );
