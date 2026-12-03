@@ -125,7 +125,9 @@ describe("TransactionHistoryPage", () => {
     const initialCalls = mocks.apiGetAllPages.mock.calls.length;
     const categoryFilter = screen.getAllByRole("combobox")[1];
     fireEvent.keyDown(categoryFilter, { key: "ArrowDown" });
-    await user.click(await screen.findByRole("option", { name: "Food" }));
+    const foodOption = await screen.findByRole("option", { name: "Food" });
+    fireEvent.pointerDown(foodOption, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerUp(foodOption, { button: 0, pointerType: "mouse" });
 
     expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
     expect(screen.queryByText("Monthly salary")).not.toBeInTheDocument();

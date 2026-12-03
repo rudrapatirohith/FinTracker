@@ -87,7 +87,9 @@ describe("AnalyticsPage", () => {
     )?.[0];
 
     fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "ArrowDown" });
-    await user.click(await screen.findByRole("option", { name: "Last 3 months" }));
+    const threeMonthOption = await screen.findByRole("option", { name: "Last 3 months" });
+    fireEvent.pointerDown(threeMonthOption, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerUp(threeMonthOption, { button: 0, pointerType: "mouse" });
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
     const monthlyRequests = mocks.apiRequest.mock.calls
