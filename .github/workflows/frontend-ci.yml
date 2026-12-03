@@ -168,7 +168,8 @@ jobs:
 
   frontend-session-expiry:
     name: Frontend refresh-session expiry E2E
-    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
+    needs: frontend-functional
+    if: always() && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
