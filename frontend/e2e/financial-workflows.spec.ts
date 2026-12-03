@@ -200,9 +200,6 @@ test(
         financialMutations.push(`${method} ${url}`);
       }
     });
-        financialMutations.push(`${method} ${url}`);
-      }
-    });
 
     const inrButton = page.getByRole("button", { name: /INR/ });
     await inrButton.click();
