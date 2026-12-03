@@ -162,7 +162,7 @@ test(
     await expect(page.getByText("No transactions found")).toBeVisible();
 
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "See the shape of your money." })).toBeVisible();
     await expect(page.getByText("Where your money moves")).toBeVisible();
 
     await page.getByRole("link", { name: "Reports", exact: true }).click();
