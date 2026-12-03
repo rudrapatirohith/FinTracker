@@ -119,6 +119,42 @@ describe("Core API transport", () => {
     await expect(apiRequest(AUTH_API.login, "access-token")).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("coalesces concurrent 401 responses into one refresh-token rotation", async () => {
+    const session = {
+      accessToken: "shared-rotated-token",
+      tokenType: "Bearer",
+      expiresInSeconds: 900,
+      userId: "shared-user",
+      email: "shared@example.test",
+    };
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/csrf")) {
+        return jsonResponse({ token: "csrf", headerName: "X-XSRF-TOKEN" });
+      }
+      if (url.endsWith("/api/v1/auth/refresh")) return jsonResponse(session);
+      if (url.endsWith("/api/v1/auth/me")) return jsonResponse({ userId: "shared-user" });
+      if (url.endsWith("/api/v1/income")) {
+        const token = new Headers(init?.headers).get("Authorization");
+        return token === "Bearer shared-rotated-token"
+          ? jsonResponse({ ok: true })
+          : jsonResponse({ detail: "Expired" }, 401);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const [first, second] = await Promise.all([
+      apiRequest("/api/v1/income", "expired-token"),
+      apiRequest("/api/v1/income", "expired-token"),
+    ]);
+
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: true });
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/auth/refresh"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/auth/csrf"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/auth/me"))).toHaveLength(1);
+  });
 });
 
 describe("apiGetAllPages", () => {
