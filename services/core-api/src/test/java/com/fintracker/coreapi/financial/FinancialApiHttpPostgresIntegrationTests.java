@@ -271,10 +271,10 @@ class FinancialApiHttpPostgresIntegrationTests {
     private TransferRequest transfer(String recipient, String amount) {
         BigDecimal sent = new BigDecimal(amount);
         return new TransferRequest(recipient, "India", sent, "USD",
-                sent.multiply(new BigDecimal("83.25")), "INR", new BigDecimal("83.250000"),
+                sent.multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP), "INR", new BigDecimal("83.250000"),
                 new BigDecimal("2.00"), "Bank Transfer", "Family support", "pending",
                 LocalDate.of(2026, 11, 1), null, "HTTP-TRANSFER-1",
-                new BigDecimal("83.250000"), sent.multiply(new BigDecimal("83.25")));
+                new BigDecimal("83.250000"), sent.multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP));
     }
 
     private ScheduledPaymentRequest scheduledPayment(String name, String amount, String status) {
