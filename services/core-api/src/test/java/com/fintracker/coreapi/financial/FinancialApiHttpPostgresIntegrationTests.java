@@ -21,6 +21,7 @@ import com.fintracker.coreapi.financial.dto.request.TransferRequest;
 import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -212,13 +213,12 @@ class FinancialApiHttpPostgresIntegrationTests {
                 .andExpect(status().isNoContent());
     }
 
-    private MvcResult postJson(String path, UUID ownerId, Object request) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions postJson(String path, UUID ownerId, Object request) throws Exception {
         return mockMvc.perform(post(path)
                         .with(principal(ownerId))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andReturn();
+                        .content(objectMapper.writeValueAsString(request)));
     }
 
     private org.springframework.test.web.servlet.ResultActions putJson(String path, UUID ownerId, Object request)
@@ -253,7 +253,7 @@ class FinancialApiHttpPostgresIntegrationTests {
 
     private MonthlyExpenseRequest monthlyExpense(String name, String amount) {
         return new MonthlyExpenseRequest(name, new BigDecimal(amount), "USD",
-                new BigDecimal("83.250000"), new BigDecimal(amount).multiply(new BigDecimal("83.25")),
+                new BigDecimal("83.250000"), new BigDecimal(amount).multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP),
                 "Housing", LocalDate.of(2026, 11, 1), "Bank", "HTTP integration test");
     }
 
@@ -280,7 +280,7 @@ class FinancialApiHttpPostgresIntegrationTests {
     private ScheduledPaymentRequest scheduledPayment(String name, String amount, String status) {
         BigDecimal value = new BigDecimal(amount);
         return new ScheduledPaymentRequest(name, value, "USD", new BigDecimal("83.250000"),
-                value.multiply(new BigDecimal("83.25")), "Utilities", "Utility provider",
+                value.multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP), "Utilities", "Utility provider",
                 LocalDate.of(2026, 12, 15), "once", false, false, status, 3, "HTTP scheduled payment");
     }
 
