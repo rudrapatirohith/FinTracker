@@ -165,3 +165,110 @@ jobs:
             ${{ runner.temp }}/fintracker-core-api-functional.log
           if-no-files-found: ignore
           retention-days: 14
+
+  frontend-session-expiry:
+    name: Frontend refresh-session expiry E2E
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: fintracker
+          POSTGRES_USER: fintracker
+          POSTGRES_PASSWORD: fintracker_test_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U fintracker -d fintracker"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: "12.25.1"
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/core-api/pom.xml
+      - name: Start Core API with short-lived access and refresh tokens
+        working-directory: services/core-api
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5433/fintracker
+          SPRING_DATASOURCE_USERNAME: fintracker
+          SPRING_DATASOURCE_PASSWORD: fintracker_test_password
+          GOOGLE_CLIENT_ID: fintracker-session-expiry-client
+          GOOGLE_CLIENT_SECRET: fintracker-session-expiry-client-secret
+          FRONTEND_ORIGIN: http://127.0.0.1:3000
+          FRONTEND_OAUTH_CALLBACK_URL: http://127.0.0.1:3000/auth/callback
+          REFRESH_COOKIE_SECURE: "false"
+          REFRESH_COOKIE_SAME_SITE: Lax
+          FINTRACKER_SECURITY_JWT_ACCESS_TOKEN_TTL: PT5S
+          FINTRACKER_SECURITY_REFRESH_TOKEN_TTL: PT10S
+          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATION_URI: https://accounts.google.com/o/oauth2/v2/auth
+          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKEN_URI: https://oauth2.googleapis.com/token
+          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_USER_INFO_URI: https://openidconnect.googleapis.com/v1/userinfo
+          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWK_SET_URI: https://www.googleapis.com/oauth2/v3/certs
+          SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_USER_NAME_ATTRIBUTE: sub
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
+          chmod +x ./mvnw
+          nohup ./mvnw --batch-mode --no-transfer-progress spring-boot:run \
+            -Dspring-boot.run.arguments=--server.port=8080 \
+            > "${RUNNER_TEMP}/fintracker-core-api-session-expiry.log" 2>&1 &
+          echo $! > "${RUNNER_TEMP}/fintracker-core-api-session-expiry.pid"
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:8080/api/v1/health/ready > /dev/null; then
+              echo "Core API and PostgreSQL are ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "${RUNNER_TEMP}/fintracker-core-api-session-expiry.log"
+          exit 1
+      - name: Build production frontend for browser verification
+        working-directory: frontend
+        env:
+          CORE_API_URL: http://127.0.0.1:8080
+          NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
+        run: pnpm run build
+      - name: Install Chromium for Playwright
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run the refresh-session expiry browser journey
+        working-directory: frontend
+        env:
+          CI: "true"
+          CORE_API_URL: http://127.0.0.1:8080
+          NEXT_PUBLIC_CORE_API_URL: http://127.0.0.1:8080
+        run: pnpm e2e --workers=1 e2e/session-expiry.spec.ts
+      - name: Upload session-expiry traces and API logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-session-expiry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+            ${{ runner.temp }}/fintracker-core-api-session-expiry.log
+          if-no-files-found: ignore
+          retention-days: 14
