@@ -225,20 +225,20 @@ test(
     await registerAndSignIn(page);
     await stubExchangeRateProviders(page);
 
-    const expenseName = `History groceries ${randomUUID()}`;
     const searchableNote = `history-search-${randomUUID()}`;
     await page.getByRole("link", { name: "Expense Tracker", exact: true }).click();
     await page.getByRole("button", { name: "Add Expense", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Expense Name *").fill(expenseName);
-    await dialog.getByLabel("Amount *").fill("64.50");
-    await dialog.getByRole("combobox").nth(1).click();
+    // Match the actual Expense Management form: category is a Select,
+    // amount is labelled "Amount", and the description is persisted as notes.
+    await dialog.getByLabel("Category").click();
     await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
-    await dialog.getByLabel("Notes (Optional)").fill(searchableNote);
+    await dialog.getByLabel("Amount").fill("64.50");
+    await dialog.getByLabel("Description (Optional)").fill(searchableNote);
     await dialog.getByRole("button", { name: "Add Expense", exact: true }).click();
 
-    const expenseRow = page.locator("tr").filter({ hasText: expenseName });
+    const expenseRow = page.locator("tr").filter({ hasText: searchableNote });
     await expect(expenseRow).toBeVisible();
 
     // History reads the canonical expense row from Core API/PostgreSQL.
