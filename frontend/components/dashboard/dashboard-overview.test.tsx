@@ -51,7 +51,7 @@ vi.mock("@/lib/utils", () => ({
     return null;
   },
   roundCurrencyAmount: (amount: number) => Math.round(amount * 100) / 100,
-  formatFinancialAmount: (record: { amount: number; currency: string }) => `${record.currency} ${record.amount.toFixed(2)}`,
+  formatFinancialAmount: (record: { amount: number; currency: string }) => `ACTIVITY ${record.currency} ${record.amount.toFixed(2)}`,
 }));
 
 describe("DashboardOverview", () => {
