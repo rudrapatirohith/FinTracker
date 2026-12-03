@@ -221,7 +221,7 @@ class RegistrationPostgresIntegrationTests {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isConflict());
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM app_users WHERE email_normalized = ?",
