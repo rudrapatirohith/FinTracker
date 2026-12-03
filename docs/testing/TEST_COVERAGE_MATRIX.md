@@ -30,10 +30,10 @@ Legend:
 | Auth provider / API transport | Added: session restore, logout, 401 refresh, concurrent refresh coalescing | Existing: token services | Existing: refresh rotation, reuse detection, cookie/CSRF, OAuth handoff | Existing: auth/dashboard journey |
 | Income | Added: create, exchange-rate validation, backend failure | Added: owner/default mapping | Added: HTTP CRUD, validation, CSRF, cross-user privacy; existing service CRUD | Existing: income CRUD |
 | Monthly expenses | Added: create, loading failure, empty state | Added: default/normalization rules | Added: HTTP CRUD and cross-user GET/update/delete; existing ownership/service coverage | Added: create/edit/delete |
-| Loans | Added: create, loading failure | Added: principal/balance/date invariants | Added: nested loan/payment HTTP lifecycle; existing ownership and repository tests | Existing: loan/payment lifecycle |
+| Loans | Added: create, loading failure | Added: principal/balance/date invariants | Added: nested loan/payment HTTP CRUD, cross-user GET/update/delete, concurrency and rollback; existing ownership and repository tests | Existing: loan/payment lifecycle |
 | Loan payments | Added: overpayment prevention | Added: principal-only adjustment, breakdown, currency, delta update, reversal | Added: HTTP create/update/delete and balance assertions; existing PostgreSQL ownership tests | Existing: loan payment journey |
-| International transfers | Added: invalid-rate rejection, loading failure | Added: conversion and normalization rules | Added: HTTP CRUD and conversion persistence; existing ownership tests | Added: create/edit/delete |
-| Scheduled payments | Existing/partial component coverage | Added: defaults and status normalization | Added: HTTP CRUD and status transition; existing ownership tests | Added: create, settle, edit, delete |
+| International transfers | Added: invalid-rate rejection, loading failure | Added: conversion and normalization rules | Added: HTTP CRUD, conversion persistence and cross-user GET/update/delete; existing ownership tests | Added: create/edit/delete |
+| Scheduled payments | Existing/partial component coverage | Added: defaults and status normalization | Added: HTTP CRUD, status transition and cross-user GET/update/delete; existing ownership tests | Added: create, settle, edit, delete |
 | Transactions/history | Added: multi-source history merge and search | Added: canonical-reference ownership and preservation | Added: HTTP CRUD; existing PostgreSQL reference/ownership tests | Partial: history route smoke/navigation |
 | Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Existing: reporting repository SQL tests | Added: expense/transfer/scheduled-payment and reporting/settings browser journeys; existing: dashboard/income/loan customer journey |
 | Analytics | Added: API loading and retry | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: route navigation smoke |
@@ -73,11 +73,11 @@ A feature is not complete until the applicable checks exist:
 This PR is a coverage expansion, not a declaration that every possible scenario is now tested. Follow-up work remains for:
 
 - Complete component-level edit/delete/error/empty/pagination coverage for every financial screen and all filter combinations.
-- Complete HTTP-level cross-user access tests for every financial resource, not only service-level ownership tests.
+- Add HTTP collection/list tenant-isolation assertions for each resource; repository-level tenant filtering is already covered.
 - OAuth concurrency and inactive-account integration cases.
-- Transaction rollback tests for injected persistence failures.
+- Extend injected-failure rollback tests to other multi-write financial workflows beyond loan payments.
 - AI malformed-response, provider quota/backoff, and token-budget boundary tests.
-- Browser journeys for currency switching, filter combinations, password reset, session expiry/recovery, and AI assistant.
+- Browser journeys for history/analytics filter combinations, password reset, session expiry/recovery, and AI assistant.
 - A scheduled/nightly extended regression run and mutation testing evaluation.
 
 ## Pull request review policy
