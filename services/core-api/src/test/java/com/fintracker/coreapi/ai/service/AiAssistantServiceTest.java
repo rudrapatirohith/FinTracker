@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -143,7 +143,7 @@ class AiAssistantServiceTest {
         when(requestSpec.contentType(MediaType.APPLICATION_JSON)).thenReturn(requestSpec);
         when(requestSpec.body(any(Object.class))).thenReturn(requestSpec);
         when(requestSpec.retrieve()).thenReturn(responseSpec);
-        when(responseSpec.body(JsonNode.class)).thenReturn(result);
+        lenient().when(responseSpec.body(JsonNode.class)).thenReturn(result);
 
         AiAssistantService service = new AiAssistantService(
                 builder, reportingService, "do-not-leak-this-key", Duration.ofSeconds(3), Duration.ofSeconds(20));
