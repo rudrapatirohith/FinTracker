@@ -67,6 +67,7 @@ class PasswordRecoveryApiPostgresIntegrationTests {
         registry.add("spring.flyway.enabled", () -> true);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("spring.mail.host", () -> "smtp.test.invalid");
+        registry.add("management.health.mail.enabled", () -> false);
         registry.add("fintracker.mail.from", () -> "no-reply@example.test");
         registry.add("fintracker.security.password-reset.frontend-url",
                 () -> "https://fintracker.example.test/auth/reset-password");
