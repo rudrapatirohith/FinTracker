@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TransactionHistoryPage from "@/app/dashboard/history/page";
@@ -124,8 +124,8 @@ describe("TransactionHistoryPage", () => {
     await screen.findByText("Monthly salary");
     const initialCalls = mocks.apiGetAllPages.mock.calls.length;
     const categoryFilter = screen.getAllByRole("combobox")[1];
-    await user.click(categoryFilter);
-    await user.click(screen.getByRole("option", { name: "Food" }));
+    fireEvent.keyDown(categoryFilter, { key: "ArrowDown" });
+    await user.click(await screen.findByRole("option", { name: "Food" }));
 
     expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
     expect(screen.queryByText("Monthly salary")).not.toBeInTheDocument();

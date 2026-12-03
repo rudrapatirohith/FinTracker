@@ -58,7 +58,7 @@ describe("ScheduledPaymentsPage", () => {
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Payment Name"), "Internet bill");
     await user.type(within(dialog).getByLabelText("Amount"), "80");
-    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this payment")).toHaveValue("83.25"));
+    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this payment")).toHaveValue(83.25));
 
     await user.click(within(dialog).getByRole("button", { name: "Schedule Payment" }));
 

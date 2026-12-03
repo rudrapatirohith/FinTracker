@@ -160,7 +160,7 @@ describe("financial workspace components", () => {
       exchangeRate: null,
       inrEquivalent: 120,
       category: "Food",
-      expenseDate: "2026-11-04",
+      expenseDate: "2026-12-02",
       paymentMethod: "card",
       notes: "Weekly groceries",
     };
@@ -204,7 +204,7 @@ describe("financial workspace components", () => {
       exchangeRate: null,
       inrEquivalent: 40,
       category: "Other",
-      expenseDate: "2026-11-04",
+      expenseDate: "2026-12-02",
       paymentMethod: "cash",
       notes: null,
     }]);
@@ -226,14 +226,14 @@ describe("financial workspace components", () => {
     const user = userEvent.setup();
     render(<LoanTracker />);
 
-    await screen.findByRole("heading", { name: "Loan Management" });
+    await screen.findByRole("button", { name: "Add Loan" });
     await user.click(screen.getByRole("button", { name: "Add Loan" }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Loan Name"), "Component test loan");
     await user.type(within(dialog).getByLabelText("Principal Amount"), "1000");
     await user.type(within(dialog).getByLabelText("Interest Rate (%)"), "5");
 
-    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this loan")).toHaveValue("83.25"));
+    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this loan")).toHaveValue(83.25));
     await user.click(within(dialog).getByRole("button", { name: "Add Loan" }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(

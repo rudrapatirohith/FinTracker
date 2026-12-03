@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,8 +86,8 @@ describe("AnalyticsPage", () => {
       String(path).startsWith("/api/v1/analytics/monthly-trends?"),
     )?.[0];
 
-    await user.click(screen.getAllByRole("combobox")[0]);
-    await user.click(screen.getByRole("option", { name: "Last 3 months" }));
+    fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "ArrowDown" });
+    await user.click(await screen.findByRole("option", { name: "Last 3 months" }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
     const monthlyRequests = mocks.apiRequest.mock.calls
