@@ -73,7 +73,7 @@ describe("IncomeManagement", () => {
     await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
     await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "83.25");
 
-    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: /^Add Income$/ }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/income",
@@ -104,7 +104,7 @@ describe("IncomeManagement", () => {
     await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
     await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "0");
 
-    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: /^Add Income$/ }));
 
     expect(await screen.findByText(/valid USD\/INR reference rate/i)).toBeInTheDocument();
     expect(mocks.apiRequest).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe("IncomeManagement", () => {
     await user.type(within(dialog).getByLabelText("Amount *"), "2500");
     await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
     await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "83.25");
-    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: /^Add Income$/ }));
 
     expect(await screen.findByText("Income amount exceeds the allowed limit.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
