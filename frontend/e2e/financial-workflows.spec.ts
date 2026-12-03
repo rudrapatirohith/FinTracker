@@ -205,6 +205,11 @@ test(
     await inrButton.click();
     await expect(inrButton).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: /USD/ })).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => page.evaluate(() =>
+      Object.entries(window.localStorage).some(([key, value]) =>
+        key.startsWith("fintracker:display-currency:") && value === "INR",
+      ),
+    )).toBe(true);
 
     await page.reload();
     await expect(page.getByRole("button", { name: "INR", exact: true })).toHaveAttribute("aria-pressed", "true");
