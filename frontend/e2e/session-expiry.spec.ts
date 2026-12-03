@@ -19,7 +19,7 @@ async function registerAndSignIn(page: Page): Promise<void> {
   await page.locator("#signin-email").fill(email);
   await page.locator("#signin-password").fill(password);
   await page.getByRole("button", { name: "Sign In" }).click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await expect(page).toHaveURL(/dashboard/, { timeout: 30_000 });
 }
 
 test(
