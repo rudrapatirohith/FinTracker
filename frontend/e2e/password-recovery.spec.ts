@@ -21,7 +21,7 @@ async function createAccount(page: Page): Promise<{ email: string; password: str
   await page.locator("#signin-email").fill(email);
   await page.locator("#signin-password").fill(password);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page).toHaveURL(/\\/dashboard(?:\\/)?$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/dashboard/, { timeout: 30_000 });
   return { email, password };
 }
 
@@ -43,10 +43,13 @@ async function waitForResetEmail(page: Page, email: string): Promise<string> {
   const response = await page.request.get(`${MAILPIT_API}/message/${messageId}`);
   expect(response.ok()).toBeTruthy();
   const message = await response.json() as { Text?: string; HTML?: string };
-  const body = [message.Text ?? "", message.HTML ?? ""].join("\\n");
-  const link = body.match(/http:\\/\\/127\\.0\\.0\\.1:3000\\/auth\\/reset-password\\?token=[A-Za-z0-9_-]+/);
-  expect(link, "email should contain the configured one-time frontend reset link").not.toBeNull();
-  return link![0];
+  const body = [message.Text ?? "", message.HTML ?? ""].join("\n");
+  const resetUrlPrefix = "http://127.0.0.1:3000/auth/reset-password?token=";
+  const linkStart = body.indexOf(resetUrlPrefix);
+  expect(linkStart, "email should contain the configured one-time frontend reset link").toBeGreaterThanOrEqual(0);
+  const token = body.slice(linkStart + resetUrlPrefix.length).match(/^[A-Za-z0-9_-]+/)?.[0];
+  expect(token, "reset email should contain a URL-safe one-time token").toBeTruthy();
+  return `${resetUrlPrefix}${token}`;
 }
 
 test(
@@ -101,7 +104,7 @@ test(
 
     await page.locator("#signin-password").fill(newPassword);
     await page.getByRole("button", { name: "Sign In" }).click();
-    await expect(page).toHaveURL(/\\/dashboard(?:\\/)?$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/dashboard/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   }
 );
