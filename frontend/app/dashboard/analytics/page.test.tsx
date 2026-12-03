@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import type { ChangeEvent, ReactElement, ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AnalyticsPage from "@/app/dashboard/analytics/page";
@@ -15,6 +15,46 @@ vi.mock("@/components/auth/auth-provider", () => ({
 vi.mock("@/components/dashboard/currency-display-provider", () => ({
   useDisplayCurrency: () => ({ displayCurrency: "USD", setDisplayCurrency: vi.fn() }),
 }));
+
+
+vi.mock("@/components/ui/select", async () => {
+  const React = await import("react");
+  function SelectTrigger() { return null; }
+  function SelectValue() { return null; }
+  function SelectContent({ children }: { children: ReactNode }) {
+    return React.createElement(React.Fragment, null, children);
+  }
+  function SelectItem({ value, children }: { value: string; children: ReactNode }) {
+    return React.createElement("option", { value }, children);
+  }
+  function Select({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    children: ReactNode;
+  }) {
+    const childNodes = React.Children.toArray(children);
+    const content = childNodes.find(
+      (child) => React.isValidElement(child) && child.type === SelectContent,
+    ) as ReactElement<{ children: ReactNode }> | undefined;
+    const trigger = childNodes.find(
+      (child) => React.isValidElement(child) && child.type === SelectTrigger,
+    ) as ReactElement<{ "aria-label"?: string }> | undefined;
+    return React.createElement(
+      "select",
+      {
+        value,
+        "aria-label": trigger?.props["aria-label"],
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => onValueChange(event.target.value),
+      },
+      content?.props.children,
+    );
+  }
+  return { Select, SelectTrigger, SelectValue, SelectContent, SelectItem };
+});
 
 vi.mock("@/lib/api", () => ({
   API: {
@@ -86,10 +126,7 @@ describe("AnalyticsPage", () => {
       String(path).startsWith("/api/v1/analytics/monthly-trends?"),
     )?.[0];
 
-    fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "ArrowDown" });
-    const threeMonthOption = await screen.findByRole("option", { name: "Last 3 months" });
-    fireEvent.pointerDown(threeMonthOption, { button: 0, pointerType: "mouse" });
-    fireEvent.pointerUp(threeMonthOption, { button: 0, pointerType: "mouse" });
+    await user.selectOptions(screen.getAllByRole("combobox")[0], "3months");
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
     const monthlyRequests = mocks.apiRequest.mock.calls
