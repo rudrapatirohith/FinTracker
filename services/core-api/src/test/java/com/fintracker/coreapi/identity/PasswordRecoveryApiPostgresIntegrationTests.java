@@ -224,7 +224,6 @@ class PasswordRecoveryApiPostgresIntegrationTests {
         return HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
-}
 
     @Test
     void sessionRevocationFailureRollsBackPasswordAndResetTokenChanges() throws Exception {
@@ -258,4 +257,4 @@ class PasswordRecoveryApiPostgresIntegrationTests {
                 "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL",
                 Integer.class, user.getId())).isEqualTo(1);
     }
-
+}
