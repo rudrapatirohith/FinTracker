@@ -15,10 +15,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * Verifies an in-place Flyway upgrade rather than only a fresh database install.
  *
- * The test deliberately stops after V1, inserts a real customer and profile
- * using the old schema, then runs every remaining migration. The final checks
- * prove the existing rows survive and the later identity, financial, and
- * password-recovery schema is available after the upgrade.
+ * The test stops after V1 to seed a pre-existing customer/profile, advances
+ * through V4 to seed representative financial records, and then applies the
+ * remaining migrations. The final checks prove both identity and ledger data
+ * survive and the complete later schema is available after the upgrade.
  */
 @Testcontainers
 class FlywayUpgradePostgresIntegrationTests {
