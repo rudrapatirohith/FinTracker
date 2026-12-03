@@ -14,6 +14,12 @@ import com.fintracker.coreapi.identity.repository.AppUserRepository;
 import com.fintracker.coreapi.identity.repository.UserSessionRepository;
 import com.fintracker.coreapi.identity.service.OAuthLoginHandoffService;
 import com.fintracker.coreapi.identity.service.RegistrationService;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,6 +100,47 @@ class OAuthLoginExchangeIntegrationTests {
                 .contains("Path=/api/v1/auth");
 
         assertThat(userSessionRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentExchangeRequestsCanConsumeOneHandoffOnlyOnce() throws Exception {
+        String code = createHandoffCode();
+        String requestBody = objectMapper.writeValueAsString(new OAuthExchangeRequest(code));
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var request = (java.util.concurrent.Callable<Integer>) () -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting for concurrent exchange start.");
+                }
+                return mockMvc.perform(post("/api/v1/auth/oauth/exchange")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(requestBody))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            };
+
+            Future<Integer> first = executor.submit(request);
+            Future<Integer> second = executor.submit(request);
+            assertThat(ready.await(10, TimeUnit.SECONDS))
+                    .as("both requests should reach the exchange barrier")
+                    .isTrue();
+            start.countDown();
+
+            List<Integer> statuses = List.of(
+                    first.get(15, TimeUnit.SECONDS),
+                    second.get(15, TimeUnit.SECONDS));
+            assertThat(statuses).containsExactlyInAnyOrder(200, 401);
+            assertThat(userSessionRepository.count()).isEqualTo(1);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 
     @Test

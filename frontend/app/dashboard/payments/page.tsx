@@ -434,10 +434,12 @@ export default function ScheduledPaymentsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Due Date</Label>
+                    <Label htmlFor="payment-due-date">Due Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
+                          id="payment-due-date"
+                          data-testid="payment-due-date-trigger"
                           variant="outline"
                           className={cn(
                             "w-full justify-start text-left font-normal",

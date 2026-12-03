@@ -98,14 +98,16 @@ public class PasswordRecoveryService {
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ExpiredResetTokenException.class)
     public void resetPassword(ResetPasswordRequest request) {
         PasswordResetToken token = tokens.findByTokenHashForUpdate(sha256(request.token()))
                 .orElseThrow(PasswordRecoveryService::invalidResetToken);
 
         if (!token.getExpiresAt().isAfter(Instant.now())) {
+            // Commit token cleanup even though the API responds with a 400.
+            // A normal runtime exception would roll back this deletion.
             tokens.deleteAllByUserId(token.getUserId());
-            throw invalidResetToken();
+            throw new ExpiredResetTokenException();
         }
 
         AppUser user = users.findById(token.getUserId())
@@ -155,6 +157,12 @@ public class PasswordRecoveryService {
                     MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is not available.", exception);
+        }
+    }
+
+    private static final class ExpiredResetTokenException extends ResponseStatusException {
+        private ExpiredResetTokenException() {
+            super(HttpStatus.BAD_REQUEST, "This password reset link is invalid or has expired.");
         }
     }
 
