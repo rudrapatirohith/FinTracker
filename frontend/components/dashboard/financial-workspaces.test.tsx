@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MonthlyExpenseTracker from "@/components/dashboard/monthly-expense-tracker";
 import LoanTracker from "@/components/dashboard/loan-tracker";
@@ -99,7 +100,7 @@ describe("financial workspace components", () => {
   });
 
   it("creates an INR expense and sends its amount as the historical INR equivalent", async () => {
-    const user = (await import("@testing-library/user-event")).default.setup();
+    const user = userEvent.setup();
     render(<MonthlyExpenseTracker />);
 
     await screen.findByText("No expenses recorded");
