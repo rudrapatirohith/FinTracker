@@ -135,12 +135,9 @@ class GoogleOidcCallbackPostgresIntegrationTests {
             Map<String, String> values = parameters(form);
             String verifier = values.get("code_verifier");
             CODE_VERIFIER.set(verifier);
-            String challenge = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(MessageDigest.getInstance("SHA-256")
-                            .digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+            String challenge = pkceChallenge(verifier);
             if (!challenge.equals(CODE_CHALLENGE.get())
-                    || !"local-authorization-code".equals(values.get("code"))
-                    ) {
+                    || !"local-authorization-code".equals(values.get("code"))) {
                 respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
                 return;
             }
@@ -155,23 +152,36 @@ class GoogleOidcCallbackPostgresIntegrationTests {
         provider.start();
     }
 
-    private static String createIdToken() throws Exception {
-        Instant now = Instant.now();
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer(issuer)
-                .subject(SUBJECT)
-                .audience(CLIENT_ID)
-                .issueTime(Date.from(now))
-                .expirationTime(Date.from(now.plusSeconds(300)))
-                .claim("nonce", NONCE.get())
-                .claim("email", EMAIL)
-                .claim("email_verified", true)
-                .claim("name", "OIDC Test Customer")
-                .build();
-        SignedJWT jwt = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);
-        jwt.sign(new RSASSASigner(signingKey));
-        return jwt.serialize();
+    private static String createIdToken() {
+        try {
+            Instant now = Instant.now();
+            JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                    .issuer(issuer)
+                    .subject(SUBJECT)
+                    .audience(CLIENT_ID)
+                    .issueTime(Date.from(now))
+                    .expirationTime(Date.from(now.plusSeconds(300)))
+                    .claim("nonce", NONCE.get())
+                    .claim("email", EMAIL)
+                    .claim("email_verified", true)
+                    .claim("name", "OIDC Test Customer")
+                    .build();
+            SignedJWT jwt = new SignedJWT(
+                    new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);
+            jwt.sign(new RSASSASigner(signingKey));
+            return jwt.serialize();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not sign the local OIDC test token.", exception);
+        }
+    }
+
+    private static String pkceChallenge(String verifier) {
+        try {
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not calculate the local PKCE challenge.", exception);
+        }
     }
 
     private static Map<String, String> parameters(String raw) {
