@@ -127,4 +127,56 @@ describe("IncomeManagement", () => {
     expect(await screen.findByText("Income amount exceeds the allowed limit.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("updates an existing income record and preserves its saved conversion", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "income-edit-1", source: "Salary", amount: 2500, currency: "USD",
+      category: "Salary", description: "Monthly pay", date: "2026-12-01",
+      recurring: true, recurringFrequency: "monthly", exchangeRate: 83.25,
+      inrEquivalent: 208125,
+    }]);
+    render(<IncomeManagement />);
+
+    const row = await screen.findByRole("row", { name: /Salary/ });
+    await user.click(within(row).getAllByRole("button")[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit Income" })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Income Source *"));
+    await user.type(within(dialog).getByLabelText("Income Source *"), "Updated salary");
+    await user.clear(within(dialog).getByLabelText("Amount *"));
+    await user.type(within(dialog).getByLabelText("Amount *"), "3000");
+    await user.click(within(dialog).getByRole("button", { name: "Update Income" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/income/income-edit-1", "component-test-token",
+      expect.objectContaining({ method: "PUT" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      source: "Updated salary", amount: 3000, currency: "USD",
+      exchangeRate: 83.25, inrEquivalent: 249750,
+      recurring: true, recurringFrequency: "monthly",
+    });
+    expect(await screen.findByText("Income updated successfully!")).toBeInTheDocument();
+  });
+
+  it("deletes an income record and reloads the income collection", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "income-delete-1", source: "One-time bonus", amount: 500, currency: "USD",
+      category: "Bonus", description: null, date: "2026-12-01", recurring: false,
+      recurringFrequency: null, exchangeRate: 83.25, inrEquivalent: 41625,
+    }]);
+    render(<IncomeManagement />);
+
+    const row = await screen.findByRole("row", { name: /One-time bonus/ });
+    await user.click(within(row).getAllByRole("button")[1]);
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/income/income-delete-1", "component-test-token", { method: "DELETE" },
+    ));
+    expect(await screen.findByText("Income deleted successfully!")).toBeInTheDocument();
+    expect(await screen.findByText("No income recorded")).toBeInTheDocument();
+  });
+
 });
