@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AuthForm from "@/components/auth/auth-form";
@@ -53,9 +53,9 @@ describe("AuthForm", () => {
     mocks.fetchWithCsrf.mockResolvedValueOnce(jsonResponse(session));
 
     render(<AuthForm initialTab="signin" />);
-    await user.type(screen.getByLabelText("Email"), "  customer@example.test  ");
+    await user.type(screen.getByLabelText("Email", { selector: "#signin-email" }), "  customer@example.test  ");
     await user.type(screen.getByLabelText("Password"), "StrongPassword123!");
-    await user.click(screen.getByRole("button", { name: "Sign In", exact: true }));
+    await user.click(within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!).getByRole("button", { name: "Sign In", exact: true }));
 
     await waitFor(() => expect(mocks.fetchWithCsrf).toHaveBeenCalledWith(
       "/api/v1/auth/login",
@@ -77,7 +77,7 @@ describe("AuthForm", () => {
     }, 401));
 
     render(<AuthForm initialTab="signin" />);
-    await user.type(screen.getByLabelText("Email"), "wrong@example.test");
+    await user.type(screen.getByLabelText("Email", { selector: "#signup-email" }), "wrong@example.test");
     await user.type(screen.getByLabelText("Password"), "IncorrectPassword123!");
     await user.click(screen.getByRole("button", { name: "Sign In", exact: true }));
 
@@ -94,7 +94,7 @@ describe("AuthForm", () => {
     await user.type(screen.getByLabelText("Email"), "new@example.test");
     await user.type(screen.getByLabelText("Password"), "StrongPassword123!");
     await user.type(screen.getByLabelText("Confirm Password"), "DifferentPassword123!");
-    await user.click(screen.getByRole("button", { name: "Create Account", exact: true }));
+    await user.click(within(screen.getByLabelText("Email", { selector: "#signup-email" }).closest("form")!).getByRole("button", { name: "Create Account", exact: true }));
 
     expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
