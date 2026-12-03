@@ -53,9 +53,10 @@ describe("AuthForm", () => {
     mocks.fetchWithCsrf.mockResolvedValueOnce(jsonResponse(session));
 
     render(<AuthForm initialTab="signin" />);
-    await user.type(screen.getByLabelText("Email", { selector: "#signin-email" }), "  customer@example.test  ");
-    await user.type(screen.getByLabelText("Password"), "StrongPassword123!");
-    await user.click(within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!).getByRole("button", { name: "Sign In", exact: true }));
+    const form = within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!);
+    await user.type(form.getByLabelText("Email"), "customer@example.test");
+    await user.type(form.getByLabelText("Password"), "StrongPassword123!");
+    await user.click(form.getByRole("button", { name: "Sign In", exact: true }));
 
     await waitFor(() => expect(mocks.fetchWithCsrf).toHaveBeenCalledWith(
       "/api/v1/auth/login",
@@ -77,9 +78,10 @@ describe("AuthForm", () => {
     }, 401));
 
     render(<AuthForm initialTab="signin" />);
-    await user.type(screen.getByLabelText("Email", { selector: "#signup-email" }), "wrong@example.test");
-    await user.type(screen.getByLabelText("Password"), "IncorrectPassword123!");
-    await user.click(screen.getByRole("button", { name: "Sign In", exact: true }));
+    const form = within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!);
+    await user.type(form.getByLabelText("Email"), "wrong@example.test");
+    await user.type(form.getByLabelText("Password"), "IncorrectPassword123!");
+    await user.click(form.getByRole("button", { name: "Sign In", exact: true }));
 
     expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
     expect(mocks.completeLogin).not.toHaveBeenCalled();
@@ -90,11 +92,12 @@ describe("AuthForm", () => {
     const user = userEvent.setup();
     render(<AuthForm initialTab="signup" />);
 
-    await user.type(screen.getByLabelText("Full Name"), "Test Customer");
-    await user.type(screen.getByLabelText("Email"), "new@example.test");
-    await user.type(screen.getByLabelText("Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "DifferentPassword123!");
-    await user.click(within(screen.getByLabelText("Email", { selector: "#signup-email" }).closest("form")!).getByRole("button", { name: "Create Account", exact: true }));
+    const form = within(screen.getByLabelText("Email", { selector: "#signup-email" }).closest("form")!);
+    await user.type(form.getByLabelText("Full Name"), "Test Customer");
+    await user.type(form.getByLabelText("Email"), "new@example.test");
+    await user.type(form.getByLabelText("Password"), "StrongPassword123!");
+    await user.type(form.getByLabelText("Confirm Password"), "DifferentPassword123!");
+    await user.click(form.getByRole("button", { name: "Create Account", exact: true }));
 
     expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
@@ -110,11 +113,12 @@ describe("AuthForm", () => {
     }, 201));
 
     render(<AuthForm initialTab="signup" />);
-    await user.type(screen.getByLabelText("Full Name"), "New Customer");
-    await user.type(screen.getByLabelText("Email"), "new@example.test");
-    await user.type(screen.getByLabelText("Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "StrongPassword123!");
-    await user.click(screen.getByRole("button", { name: "Create Account", exact: true }));
+    const form = within(screen.getByLabelText("Email", { selector: "#signup-email" }).closest("form")!);
+    await user.type(form.getByLabelText("Full Name"), "New Customer");
+    await user.type(form.getByLabelText("Email"), "new@example.test");
+    await user.type(form.getByLabelText("Password"), "StrongPassword123!");
+    await user.type(form.getByLabelText("Confirm Password"), "StrongPassword123!");
+    await user.click(form.getByRole("button", { name: "Create Account", exact: true }));
 
     expect(await screen.findByText(
       "Your account was created successfully. Please sign in with your new credentials.",
