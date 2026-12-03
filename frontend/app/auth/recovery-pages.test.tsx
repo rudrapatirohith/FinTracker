@@ -75,27 +75,24 @@ describe("password recovery pages", () => {
     mocks.searchParams = new URLSearchParams();
     const { rerender } = render(<ResetPasswordPage />);
 
-    await user.type(screen.getByLabelText("New Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "StrongPassword123!");
-    await user.click(screen.getByRole("button", { name: "Update Password" }));
-    expect(await screen.findByText(/missing its token/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update password" })).toBeDisabled();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
 
     mocks.searchParams = new URLSearchParams("token=one-time-token");
     rerender(<ResetPasswordPage />);
-    await user.clear(screen.getByLabelText("New Password"));
-    await user.clear(screen.getByLabelText("Confirm Password"));
-    await user.type(screen.getByLabelText("New Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "DifferentPassword123!");
-    await user.click(screen.getByRole("button", { name: "Update Password" }));
+    await user.clear(screen.getByLabelText("New password"));
+    await user.clear(screen.getByLabelText("Confirm password"));
+    await user.type(screen.getByLabelText("New password"), "StrongPassword123!");
+    await user.type(screen.getByLabelText("Confirm password"), "DifferentPassword123!");
+    await user.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByText("The passwords do not match.")).toBeInTheDocument();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
 
-    await user.clear(screen.getByLabelText("New Password"));
-    await user.clear(screen.getByLabelText("Confirm Password"));
-    await user.type(screen.getByLabelText("New Password"), "short");
-    await user.type(screen.getByLabelText("Confirm Password"), "short");
-    await user.click(screen.getByRole("button", { name: "Update Password" }));
+    await user.clear(screen.getByLabelText("New password"));
+    await user.clear(screen.getByLabelText("Confirm password"));
+    await user.type(screen.getByLabelText("New password"), "short");
+    await user.type(screen.getByLabelText("Confirm password"), "short");
+    await user.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByText("Password must contain between 12 and 128 characters.")).toBeInTheDocument();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
   });
@@ -105,9 +102,9 @@ describe("password recovery pages", () => {
     mocks.fetchWithCsrf.mockResolvedValueOnce(jsonResponse({}, 204));
     render(<ResetPasswordPage />);
 
-    await user.type(screen.getByLabelText("New Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "StrongPassword123!");
-    await user.click(screen.getByRole("button", { name: "Update Password" }));
+    await user.type(screen.getByLabelText("New password"), "StrongPassword123!");
+    await user.type(screen.getByLabelText("Confirm password"), "StrongPassword123!");
+    await user.click(screen.getByRole("button", { name: "Update password" }));
 
     await waitFor(() => expect(mocks.fetchWithCsrf).toHaveBeenCalledWith(
       "/api/v1/auth/password/reset",
@@ -126,11 +123,11 @@ describe("password recovery pages", () => {
     }, 400));
     render(<ResetPasswordPage />);
 
-    await user.type(screen.getByLabelText("New Password"), "StrongPassword123!");
-    await user.type(screen.getByLabelText("Confirm Password"), "StrongPassword123!");
-    await user.click(screen.getByRole("button", { name: "Update Password" }));
+    await user.type(screen.getByLabelText("New password"), "StrongPassword123!");
+    await user.type(screen.getByLabelText("Confirm password"), "StrongPassword123!");
+    await user.click(screen.getByRole("button", { name: "Update password" }));
 
     expect(await screen.findByText("This password reset link is invalid or has expired.")).toBeInTheDocument();
-    expect(screen.getByLabelText("New Password")).toHaveValue("StrongPassword123!");
+    expect(screen.getByLabelText("New password")).toHaveValue("StrongPassword123!");
   });
 });
