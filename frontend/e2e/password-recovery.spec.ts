@@ -96,7 +96,7 @@ test(
     expect(refreshStatus).toBe(401);
 
     // The old password no longer authenticates; the newly selected password does.
-    await page.goto("/");
+    await page.goto("/login");
     await page.locator("#signin-email").fill(email);
     await page.locator("#signin-password").fill(oldPassword);
     await page.getByRole("button", { name: "Sign In" }).click();
