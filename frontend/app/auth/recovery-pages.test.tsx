@@ -99,7 +99,7 @@ describe("password recovery pages", () => {
 
   it("submits the one-time token and new password, then confirms success", async () => {
     const user = userEvent.setup();
-    mocks.fetchWithCsrf.mockResolvedValueOnce(jsonResponse({}, 204));
+    mocks.fetchWithCsrf.mockResolvedValueOnce(new Response(null, { status: 204 }));
     render(<ResetPasswordPage />);
 
     await user.type(screen.getByLabelText("New password"), "StrongPassword123!");
