@@ -122,4 +122,4 @@ Core API:
 ./mvnw --batch-mode --no-transfer-progress -Ppostgres-integration clean verify
 ```
 
-The exact CI commands and Maven test separation should follow the repository's CI lifecycle workflow once that workflow PR is merged.
+The GitHub Actions workflows execute the frontend quality gate, full-stack browser journeys (including the dedicated short-TTL session-expiry job), Core API unit suite, and PostgreSQL-backed integration suite on pull requests. The commands above are the corresponding local checks.
