@@ -56,7 +56,7 @@ describe("AuthForm", () => {
     const form = within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!);
     await user.type(form.getByLabelText("Email"), "customer@example.test");
     await user.type(form.getByLabelText("Password"), "StrongPassword123!");
-    await user.click(form.getByRole("button", { name: "Sign In", exact: true }));
+    await user.click(form.getByRole("button", { name: /^Sign In$/ }));
 
     await waitFor(() => expect(mocks.fetchWithCsrf).toHaveBeenCalledWith(
       "/api/v1/auth/login",
@@ -81,7 +81,7 @@ describe("AuthForm", () => {
     const form = within(screen.getByLabelText("Email", { selector: "#signin-email" }).closest("form")!);
     await user.type(form.getByLabelText("Email"), "wrong@example.test");
     await user.type(form.getByLabelText("Password"), "IncorrectPassword123!");
-    await user.click(form.getByRole("button", { name: "Sign In", exact: true }));
+    await user.click(form.getByRole("button", { name: /^Sign In$/ }));
 
     expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
     expect(mocks.completeLogin).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("AuthForm", () => {
     await user.type(form.getByLabelText("Email"), "new@example.test");
     await user.type(form.getByLabelText("Password"), "StrongPassword123!");
     await user.type(form.getByLabelText("Confirm Password"), "DifferentPassword123!");
-    await user.click(form.getByRole("button", { name: "Create Account", exact: true }));
+    await user.click(form.getByRole("button", { name: /^Create Account$/ }));
 
     expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
     expect(mocks.fetchWithCsrf).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe("AuthForm", () => {
     await user.type(form.getByLabelText("Email"), "new@example.test");
     await user.type(form.getByLabelText("Password"), "StrongPassword123!");
     await user.type(form.getByLabelText("Confirm Password"), "StrongPassword123!");
-    await user.click(form.getByRole("button", { name: "Create Account", exact: true }));
+    await user.click(form.getByRole("button", { name: /^Create Account$/ }));
 
     expect(await screen.findByText(
       "Your account was created successfully. Please sign in with your new credentials.",
