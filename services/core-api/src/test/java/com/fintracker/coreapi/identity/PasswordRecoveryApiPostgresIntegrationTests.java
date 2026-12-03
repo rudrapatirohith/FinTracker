@@ -1,6 +1,7 @@
 package com.fintracker.coreapi.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -13,6 +14,7 @@ import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
 import com.fintracker.coreapi.identity.service.RefreshSessionService;
 import jakarta.mail.Session;
+import jakarta.servlet.ServletException;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -241,11 +243,10 @@ class PasswordRecoveryApiPostgresIntegrationTests {
         doThrow(new IllegalStateException("Injected session revocation failure"))
                 .when(refreshSessionService).revokeAllSessionsForUser(user.getId());
 
-        mockMvc.perform(post("/api/v1/auth/password/reset")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(resetJson(rawToken)))
-                .andExpect(status().is5xxServerError());
+        assertThrows(ServletException.class, () -> mockMvc.perform(post("/api/v1/auth/password/reset")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(resetJson(rawToken))));
 
         AppUser unchanged = users.findById(user.getId()).orElseThrow();
         assertThat(unchanged.getPasswordHash()).isEqualTo("$argon2id$old-hash");
