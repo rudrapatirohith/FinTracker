@@ -4,10 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import com.fintracker.coreapi.identity.entity.UserProfile;
+import com.fintracker.coreapi.identity.repository.UserProfileRepository;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -62,6 +68,9 @@ class RegistrationPostgresIntegrationTests {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @MockitoSpyBean
+    private UserProfileRepository userProfileRepository;
 
     /**
      * Each test starts with an empty application-user table.
@@ -192,3 +201,34 @@ class RegistrationPostgresIntegrationTests {
         assertThat(userCount).isZero();
     }
 }
+
+    @Test
+    void registrationRollsBackTheUserWhenProfilePersistenceFails() throws Exception {
+
+        // Registration creates the account and profile in one transaction.
+        // Simulate a database failure on the second write and prove the first
+        // write is rolled back instead of leaving an account without a profile.
+        doThrow(new DataIntegrityViolationException("Injected profile persistence failure"))
+                .when(userProfileRepository).save(any(UserProfile.class));
+
+        String requestBody = """
+            {
+                "email": "registration.rollback@example.test",
+                "password": "TestPassword123!",
+                "fullName": "Rollback Customer"
+            }
+            """;
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().is5xxServerError());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM app_users WHERE email_normalized = ?",
+                Integer.class, "registration.rollback@example.test")).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_profiles WHERE full_name = ?",
+                Integer.class, "Rollback Customer")).isZero();
+    }
+
