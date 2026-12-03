@@ -26,7 +26,7 @@ Legend:
 
 | Feature | Frontend component | Backend unit | PostgreSQL/API integration | Browser E2E |
 |---|---|---|---|---|
-| Auth form | Added: login, signup, mismatch, backend errors | Existing: JWT and refresh-token primitives | Existing: registration, login, refresh, OAuth exchange | Existing: signup/login journey |
+| Auth form | Added: login, signup, mismatch, backend errors | Existing: JWT and refresh-token primitives | Added: forgot/reset token lifecycle, expiry, replay, SMTP failure; existing: registration, login, refresh, OAuth exchange | Existing: signup/login journey |
 | Auth provider / API transport | Added: session restore, logout, 401 refresh, concurrent refresh coalescing | Existing: token services | Existing: refresh rotation, reuse detection, cookie/CSRF, OAuth handoff | Existing: auth/dashboard journey |
 | Income | Added: create, exchange-rate validation, backend failure | Added: owner/default mapping | Added: HTTP CRUD, validation, CSRF, cross-user privacy; existing service CRUD | Existing: income CRUD |
 | Monthly expenses | Added: create, loading failure, empty state | Added: default/normalization rules | Added: HTTP CRUD; existing ownership/service coverage | Added: create/edit/delete |
@@ -35,11 +35,11 @@ Legend:
 | International transfers | Added: invalid-rate rejection, loading failure | Added: conversion and normalization rules | Added: HTTP CRUD and conversion persistence; existing ownership tests | Added: create/edit/delete |
 | Scheduled payments | Existing/partial component coverage | Added: defaults and status normalization | Added: HTTP CRUD and status transition; existing ownership tests | Added: create, settle, edit, delete |
 | Transactions/history | Added: multi-source history merge and search | Added: canonical-reference ownership and preservation | Added: HTTP CRUD; existing PostgreSQL reference/ownership tests | Partial: history route smoke/navigation |
-| Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Existing: reporting repository SQL tests | Existing: dashboard customer journey |
+| Dashboard | Added: monthly totals, completed transfer filter, active debt, navigation | Existing: reporting service tests | Existing: reporting repository SQL tests | Added: expense/transfer/scheduled-payment and reporting/settings browser journeys; existing: dashboard/income/loan customer journey |
 | Analytics | Added: API loading and retry | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: route navigation smoke |
 | Reports | Added: aggregation and CSV download behavior | Existing: reporting service tests | Existing: PostgreSQL reporting SQL | Added: report export/download |
-| Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Gap: profile HTTP contract and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence |
-| AI assistant | Added: prompt, response, provider failure, voice fallback | Existing: credential guard; further provider response tests needed | Gap: full AI API contract with a deterministic local fake provider | Gap: full browser AI journey |
+| Settings/profile | Added: profile save, password recovery confirmation, failure state | Added: profile normalization/ownership | Added: profile HTTP persistence/validation and password-reset HTTP/PostgreSQL lifecycle | Added: profile persistence |
+| AI assistant | Added: prompt, response, provider failure, voice fallback | Added: provider success, empty response, rate-limit, timeout; existing: server credential guard | Gap: full AI API contract with a deterministic local fake provider | Gap: full browser AI journey |
 
 ## High-risk financial invariants
 
@@ -74,10 +74,10 @@ This PR is a coverage expansion, not a declaration that every possible scenario 
 
 - Complete component-level edit/delete/error/empty/pagination coverage for every financial screen and all filter combinations.
 - Complete HTTP-level cross-user access tests for every financial resource, not only service-level ownership tests.
-- Profile HTTP integration and password-recovery HTTP/PostgreSQL integration.
+- OAuth concurrency and inactive-account integration cases.
 - OAuth concurrency and inactive-account integration cases.
 - Transaction rollback tests for injected persistence failures.
-- More comprehensive AI provider response, timeout, malformed-response, and rate-limit tests.
+- AI malformed-response, provider quota/backoff, and token-budget boundary tests.
 - Browser journeys for currency switching, filter combinations, password reset, session expiry/recovery, and AI assistant.
 - A scheduled/nightly extended regression run and mutation testing evaluation.
 
