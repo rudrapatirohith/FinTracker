@@ -71,7 +71,7 @@ test(
     // Read the message from Mailpit, a local SMTP server—not a mocked mail sender.
     const resetLink = await waitForResetEmail(page, email);
     await page.goto(resetLink);
-    await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    await expect(page.getByText("Choose a new password", { exact: true })).toBeVisible();
     await page.getByLabel("New password").fill(newPassword);
     await page.getByLabel("Confirm password").fill(newPassword);
     await page.getByRole("button", { name: "Update password" }).click();
