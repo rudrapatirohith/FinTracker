@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiGetAllPages, apiRequest, AUTH_API } from "@/lib/api";
+import { ApiError, apiGetAllPages, apiRequest, AUTH_API, registerAccessTokenRefreshListener } from "@/lib/api";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -84,6 +84,40 @@ describe("Core API transport", () => {
   it("rejects CSRF responses that omit the token or header name", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ token: "", headerName: "" }));
     await expect(apiRequest(AUTH_API.logout, "access-token", { method: "POST" })).rejects.toThrow(/invalid CSRF/i);
+  });
+
+  it("rotates an expired access token, validates the user, and retries the original request once", async () => {
+    const updatedSession = {
+      accessToken: "rotated-access-token",
+      tokenType: "Bearer",
+      expiresInSeconds: 900,
+      userId: "user-123",
+      email: "customer@example.test",
+    };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ detail: "Expired" }, 401))
+      .mockResolvedValueOnce(jsonResponse({ token: "csrf-value", headerName: "X-XSRF-TOKEN" }))
+      .mockResolvedValueOnce(jsonResponse(updatedSession))
+      .mockResolvedValueOnce(jsonResponse({ userId: "user-123" }))
+      .mockResolvedValueOnce(jsonResponse({ content: [] }));
+
+    const listener = vi.fn();
+    const unregister = registerAccessTokenRefreshListener(listener);
+    try {
+      await expect(apiRequest("/api/v1/income", "expired-access-token")).resolves.toEqual({ content: [] });
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      const retryOptions = fetchMock.mock.calls[4][1] as RequestInit;
+      expect(new Headers(retryOptions.headers).get("Authorization")).toBe("Bearer rotated-access-token");
+      expect(listener).toHaveBeenCalledWith(updatedSession);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("does not attempt refresh for authentication endpoints", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: "Invalid credentials" }, 401));
+    await expect(apiRequest(AUTH_API.login, "access-token")).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
