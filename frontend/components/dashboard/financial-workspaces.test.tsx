@@ -230,7 +230,7 @@ describe("financial workspace components", () => {
     await user.click(screen.getByRole("button", { name: "Add Loan" }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Loan Name"), "Component test loan");
-    await user.type(within(dialog).getByLabelText("Principal Amount"), "1000");
+    await user.type(within(dialog).getByLabelText(/Principal Amount/), "1000");
     await user.type(within(dialog).getByLabelText("Interest Rate (%)"), "5");
 
     await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this loan")).toHaveValue(83.25));
@@ -348,7 +348,7 @@ describe("financial workspace components", () => {
     expect(within(dialog).getByRole("heading", { name: "Edit Payment" })).toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText("Principal Amount"));
     await user.type(within(dialog).getByLabelText("Principal Amount"), "250");
-    await user.clear(within(dialog).getByLabelText("Interest Amount"));
+    await user.clear(within(dialog).getByLabelText(/Interest Amount/));
     await user.type(within(dialog).getByLabelText("Interest Amount"), "35");
     await user.click(within(dialog).getByRole("button", { name: "Update Payment" }));
 
