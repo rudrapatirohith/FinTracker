@@ -92,12 +92,6 @@ class LoanApiServiceTest {
     }
 
     @Test
-    void updateRejectsPrincipalBalanceOrCurrencyChangesAfterPaymentsExist() {
-        Loan loan = loan("1000.00", "900.00", "INR");
-        when(loans.findByIdAndUserIdForUpdate(UUID.randomUUID(), userId)).thenReturn(Optional.of(loan));
-    }
-
-    @Test
     void updateRejectsFinancialTermChangesWhenPaymentHistoryExists() {
         UUID loanId = UUID.randomUUID();
         Loan loan = loan("1000.00", "900.00", "INR");
