@@ -1,6 +1,7 @@
 package com.fintracker.coreapi.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fintracker.coreapi.identity.entity.AppUser;
 import com.fintracker.coreapi.identity.repository.AppUserRepository;
+import com.fintracker.coreapi.identity.service.RefreshSessionService;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +37,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -79,6 +82,7 @@ class PasswordRecoveryApiPostgresIntegrationTests {
     @Autowired private PasswordEncoder passwordEncoder;
 
     @MockitoBean private JavaMailSender mailSender;
+    @MockitoSpyBean private RefreshSessionService refreshSessionService;
 
     @BeforeEach
     void cleanDatabaseAndPrepareMailTransport() throws Exception {
@@ -221,3 +225,37 @@ class PasswordRecoveryApiPostgresIntegrationTests {
                 MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 }
+
+    @Test
+    void sessionRevocationFailureRollsBackPasswordAndResetTokenChanges() throws Exception {
+        AppUser user = createUser("recovery.rollback@example.test");
+        refreshSessionService.createSessionForAuthenticatedUser(user);
+        String rawToken = requestResetAndReadToken("recovery.rollback@example.test");
+
+        Integer activeSessionsBefore = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class, user.getId());
+        assertThat(activeSessionsBefore).isEqualTo(1);
+
+        // Password update, session revocation, and reset-token deletion share
+        // one transaction. A failure during revocation must undo the earlier
+        // password write and keep the one-time token available for a safe retry.
+        doThrow(new IllegalStateException("Injected session revocation failure"))
+                .when(refreshSessionService).revokeAllSessionsForUser(user.getId());
+
+        mockMvc.perform(post("/api/v1/auth/password/reset")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(rawToken)))
+                .andExpect(status().is5xxServerError());
+
+        AppUser unchanged = users.findById(user.getId()).orElseThrow();
+        assertThat(unchanged.getPasswordHash()).isEqualTo("$argon2id$old-hash");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM password_reset_tokens WHERE user_id = ?",
+                Integer.class, user.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL",
+                Integer.class, user.getId())).isEqualTo(1);
+    }
+
