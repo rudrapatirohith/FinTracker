@@ -48,7 +48,7 @@ describe("AnalyticsPage", () => {
   it("loads monthly, weekly, and category analytics through the Core API", async () => {
     render(<AnalyticsPage />);
 
-    expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
     expect(mocks.apiRequest).toHaveBeenCalledWith(
       expect.stringMatching(/^\/api\/v1\/analytics\/monthly-trends\?from=/),
@@ -73,6 +73,6 @@ describe("AnalyticsPage", () => {
     await user.click(screen.getByRole("button", { name: /retry/i }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
-    expect(screen.getByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
   });
 });
