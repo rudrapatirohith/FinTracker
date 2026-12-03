@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3000";
+const useProductionServer = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,11 +22,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm exec next dev --webpack --hostname 127.0.0.1",
+    command: useProductionServer
+      ? "pnpm run build && pnpm start"
+      : "pnpm exec next dev --webpack --hostname 127.0.0.1",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
+      CORE_API_URL: process.env.CORE_API_URL ?? "http://127.0.0.1:8080",
       NEXT_PUBLIC_CORE_API_URL:
         process.env.NEXT_PUBLIC_CORE_API_URL ?? "http://127.0.0.1:8080",
     },
