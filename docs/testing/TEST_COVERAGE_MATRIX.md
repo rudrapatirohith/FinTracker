@@ -74,7 +74,7 @@ This PR is a coverage expansion, not a declaration that every possible scenario 
 
 - Complete component-level edit/delete/error/empty/pagination coverage for every financial screen and all filter combinations.
 - Add HTTP collection/list tenant-isolation assertions for each resource; repository-level tenant filtering is already covered.
-- OAuth concurrency and inactive-account integration cases.
+- Inactive-account authentication and OAuth exchange integration cases.
 - Extend injected-failure rollback tests to other multi-write financial workflows beyond loan payments.
 - AI malformed-response, provider quota/backoff, and token-budget boundary tests.
 - Browser journeys for history/analytics filter combinations, password reset, session expiry/recovery, and AI assistant.
