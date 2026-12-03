@@ -116,4 +116,21 @@ describe("TransactionHistoryPage", () => {
     expect(screen.queryByText("Monthly salary")).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(initialCalls));
   });
+
+  it("filters the merged history by category without refetching financial sources", async () => {
+    const user = userEvent.setup();
+    render(<TransactionHistoryPage />);
+
+    await screen.findByText("Monthly salary");
+    const initialCalls = mocks.apiGetAllPages.mock.calls.length;
+    const categoryFilter = screen.getAllByRole("combobox")[1];
+    await user.click(categoryFilter);
+    await user.click(screen.getByRole("option", { name: "Food" }));
+
+    expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
+    expect(screen.queryByText("Monthly salary")).not.toBeInTheDocument();
+    expect(screen.queryByText("Transfer to Family in India")).not.toBeInTheDocument();
+    expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(initialCalls);
+  });
+
 });

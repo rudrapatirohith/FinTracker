@@ -149,4 +149,154 @@ describe("financial workspace components", () => {
     await waitFor(() => expect(screen.getAllByText(/Please enter a valid exchange rate/).length).toBeGreaterThan(0));
     expect(mocks.apiRequest).not.toHaveBeenCalled();
   });
+
+  it("edits an existing expense and preserves its INR accounting fields", async () => {
+    const user = userEvent.setup();
+    const expense = {
+      id: "expense-edit-1",
+      expenseName: "Groceries",
+      amount: 120,
+      currency: "INR",
+      exchangeRate: null,
+      inrEquivalent: 120,
+      category: "Food",
+      expenseDate: "2026-11-04",
+      paymentMethod: "card",
+      notes: "Weekly groceries",
+    };
+    mocks.apiGetAllPages.mockResolvedValueOnce([expense]);
+    render(<MonthlyExpenseTracker />);
+
+    const row = await screen.findByRole("row", { name: /Groceries/ });
+    await user.click(within(row).getAllByRole("button")[0]);
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit Expense" })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Expense Name *"));
+    await user.type(within(dialog).getByLabelText("Expense Name *"), "Updated groceries");
+    await user.clear(within(dialog).getByLabelText("Amount *"));
+    await user.type(within(dialog).getByLabelText("Amount *"), "175");
+
+    await user.click(within(dialog).getByRole("button", { name: "Update Expense" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/monthly-expenses/expense-edit-1",
+      "workspace-test-token",
+      expect.objectContaining({ method: "PUT" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      expenseName: "Updated groceries",
+      amount: 175,
+      currency: "INR",
+      inrEquivalent: 175,
+      category: "Food",
+    });
+  });
+
+  it("deletes an expense through the Core API and refreshes the ledger", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "expense-delete-1",
+      expenseName: "One-time expense",
+      amount: 40,
+      currency: "INR",
+      exchangeRate: null,
+      inrEquivalent: 40,
+      category: "Other",
+      expenseDate: "2026-11-04",
+      paymentMethod: "cash",
+      notes: null,
+    }]);
+    render(<MonthlyExpenseTracker />);
+
+    const row = await screen.findByRole("row", { name: /One-time expense/ });
+    await user.click(within(row).getAllByRole("button")[1]);
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/monthly-expenses/expense-delete-1",
+      "workspace-test-token",
+      { method: "DELETE" },
+    ));
+    expect(await screen.findByText("Expense deleted successfully!")).toBeInTheDocument();
+    expect(await screen.findByText("No expenses recorded")).toBeInTheDocument();
+  });
+
+  it("creates a loan with a validated saved USD/INR reference rate", async () => {
+    const user = userEvent.setup();
+    render(<LoanTracker />);
+
+    await screen.findByRole("heading", { name: "Loan Management" });
+    await user.click(screen.getByRole("button", { name: "Add Loan" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Loan Name"), "Component test loan");
+    await user.type(within(dialog).getByLabelText("Principal Amount"), "1000");
+    await user.type(within(dialog).getByLabelText("Interest Rate (%)"), "5");
+
+    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this loan")).toHaveValue("83.25"));
+    await user.click(within(dialog).getByRole("button", { name: "Add Loan" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/loans",
+      "workspace-test-token",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      loanName: "Component test loan",
+      principalAmount: 1000,
+      currentBalance: 1000,
+      interestRate: 5,
+      currency: "INR",
+      exchangeRate: 83.25,
+      status: "active",
+    });
+    expect(await screen.findByText("Loan added successfully!")).toBeInTheDocument();
+  });
+
+  it("edits a transfer without replacing its saved historical USD/INR rate", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "transfer-edit-1",
+      recipientName: "Family",
+      recipientCountry: "India",
+      amountSent: 100,
+      currencySent: "USD",
+      amountReceived: 8300,
+      currencyReceived: "INR",
+      exchangeRate: 83,
+      transferFee: 2,
+      transferMethod: "bank",
+      purpose: "family support",
+      status: "pending",
+      transferDate: "2026-11-05",
+      completionDate: null,
+      referenceNumber: "REF-EDIT-1",
+      usdToInrRate: 83.25,
+      inrEquivalent: 8325,
+    }]);
+    render(<InternationalTransfers />);
+
+    const row = await screen.findByRole("row", { name: /Family/ });
+    await user.click(within(row).getAllByRole("button")[0]);
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit Transfer" })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Recipient Name *"));
+    await user.type(within(dialog).getByLabelText("Recipient Name *"), "Updated family recipient");
+    await user.click(within(dialog).getByRole("button", { name: "Update Transfer" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/international-transfers/transfer-edit-1",
+      "workspace-test-token",
+      expect.objectContaining({ method: "PUT" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      recipientName: "Updated family recipient",
+      usdToInrRate: 83.25,
+      inrEquivalent: 8325,
+    });
+  });
+
 });

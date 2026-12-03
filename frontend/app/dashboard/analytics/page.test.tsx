@@ -75,4 +75,26 @@ describe("AnalyticsPage", () => {
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
     expect(screen.getByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
   });
+
+  it("refetches the reporting windows when the selected period changes", async () => {
+    const user = userEvent.setup();
+    render(<AnalyticsPage />);
+
+    await screen.findByRole("heading", { name: "See the shape of your money." });
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
+    const firstMonthlyRequest = mocks.apiRequest.mock.calls.find(([path]) =>
+      String(path).startsWith("/api/v1/analytics/monthly-trends?"),
+    )?.[0];
+
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(screen.getByRole("option", { name: "Last 3 months" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
+    const monthlyRequests = mocks.apiRequest.mock.calls
+      .filter(([path]) => String(path).startsWith("/api/v1/analytics/monthly-trends?"))
+      .map(([path]) => path);
+    expect(monthlyRequests).toHaveLength(2);
+    expect(monthlyRequests[1]).not.toBe(firstMonthlyRequest);
+  });
+
 });
