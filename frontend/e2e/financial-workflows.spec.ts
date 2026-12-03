@@ -147,3 +147,38 @@ test(
     await expect(page.locator("tr").filter({ hasText: paymentName })).toHaveCount(0);
   }
 );
+
+
+test(
+  "customer can navigate reporting workspaces, export a report, and update profile settings",
+  { tag: "@full-stack" },
+  async ({ page }) => {
+    test.setTimeout(120_000);
+    await registerAndSignIn(page);
+    await stubExchangeRateProviders(page);
+
+    await page.getByRole("link", { name: "Transaction History", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Transaction History" })).toBeVisible();
+    await expect(page.getByText("No transactions found")).toBeVisible();
+
+    await page.getByRole("link", { name: "Analytics", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible();
+    await expect(page.getByText("Where your money moves")).toBeVisible();
+
+    await page.getByRole("link", { name: "Reports", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Export Reports" })).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export Report", exact: true }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^fintracker-report-\\d{4}-\\d{2}-\\d{2}\\.csv$/);
+
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    const fullName = page.getByLabel("Full Name");
+    await fullName.fill("Updated E2E Customer");
+    await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await expect(page.getByText("Profile settings saved successfully!")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Full Name")).toHaveValue("Updated E2E Customer");
+  }
+);
