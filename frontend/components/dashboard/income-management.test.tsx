@@ -1,0 +1,129 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import IncomeManagement from "@/components/dashboard/income-management";
+
+const mocks = vi.hoisted(() => ({
+  apiGetAllPages: vi.fn(),
+  apiRequest: vi.fn(),
+  getCurrentExchangeRate: vi.fn(),
+}));
+
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ accessToken: "component-test-token" }),
+}));
+
+vi.mock("@/components/dashboard/currency-display-provider", () => ({
+  useDisplayCurrency: () => ({ displayCurrency: "USD", setDisplayCurrency: vi.fn() }),
+}));
+
+vi.mock("@/lib/api", () => ({
+  API: { income: "/api/v1/income" },
+  apiGetAllPages: mocks.apiGetAllPages,
+  apiRequest: mocks.apiRequest,
+}));
+
+vi.mock("@/lib/utils", () => ({
+  formatUSD: (amount: number) => `$${amount.toFixed(2)}`,
+  formatINR: (amount: number) => `₹${amount.toFixed(2)}`,
+  calculateINREquivalent: (amount: number, rate: number) => Math.round(amount * rate * 100) / 100,
+  getCurrentExchangeRate: mocks.getCurrentExchangeRate,
+  isValidExchangeRate: (rate: number) => Number.isFinite(rate) && rate > 1 && rate < 200,
+  formatCurrencyAmount: (amount: number) => `$${amount.toFixed(2)}`,
+  formatFinancialAmount: (record: { amount: number }) => `$${record.amount.toFixed(2)}`,
+  aggregateFinancialAmounts: (records: Array<{ amount: number }>) => ({
+    total: records.reduce((total, record) => total + record.amount, 0),
+    convertedCount: records.length,
+    unavailableCount: 0,
+  }),
+}));
+
+describe("IncomeManagement", () => {
+  beforeEach(() => {
+    mocks.apiGetAllPages.mockReset();
+    mocks.apiRequest.mockReset();
+    mocks.getCurrentExchangeRate.mockReset();
+    mocks.apiGetAllPages.mockResolvedValue([]);
+    mocks.apiRequest.mockResolvedValue({});
+    mocks.getCurrentExchangeRate.mockResolvedValue(83.25);
+  });
+
+  it("loads the income workspace and shows the empty state", async () => {
+    render(<IncomeManagement />);
+
+    expect(await screen.findByRole("heading", { name: "Income Management" })).toBeInTheDocument();
+    expect(screen.getByText("No income recorded")).toBeInTheDocument();
+    expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
+      "/api/v1/income?sort=date,desc",
+      "component-test-token",
+    );
+  });
+
+  it("submits a new income record with its saved exchange rate", async () => {
+    const user = userEvent.setup();
+    render(<IncomeManagement />);
+
+    await screen.findByRole("heading", { name: "Income Management" });
+    await user.click(screen.getByRole("button", { name: "Add Income" }));
+
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Income Source *"), "Salary");
+    await user.type(within(dialog).getByLabelText("Amount *"), "2500");
+    await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
+    await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "83.25");
+
+    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/income",
+      "component-test-token",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    const payload = JSON.parse(request.body);
+    expect(payload).toMatchObject({
+      source: "Salary",
+      amount: 2500,
+      currency: "USD",
+      exchangeRate: 83.25,
+      inrEquivalent: 208125,
+    });
+    expect(await screen.findByText("Income added successfully!")).toBeInTheDocument();
+  });
+
+  it("rejects an invalid historical exchange rate before sending a financial mutation", async () => {
+    const user = userEvent.setup();
+    render(<IncomeManagement />);
+
+    await screen.findByRole("heading", { name: "Income Management" });
+    await user.click(screen.getByRole("button", { name: "Add Income" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Income Source *"), "Salary");
+    await user.type(within(dialog).getByLabelText("Amount *"), "2500");
+    await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
+    await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "0");
+
+    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+
+    expect(await screen.findByText(/valid USD\/INR reference rate/i)).toBeInTheDocument();
+    expect(mocks.apiRequest).not.toHaveBeenCalled();
+  });
+
+  it("keeps the form open and displays the backend error when saving fails", async () => {
+    const user = userEvent.setup();
+    mocks.apiRequest.mockRejectedValueOnce(new Error("Income amount exceeds the allowed limit."));
+    render(<IncomeManagement />);
+
+    await screen.findByRole("heading", { name: "Income Management" });
+    await user.click(screen.getByRole("button", { name: "Add Income" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Income Source *"), "Salary");
+    await user.type(within(dialog).getByLabelText("Amount *"), "2500");
+    await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
+    await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "83.25");
+    await user.click(within(dialog).getByRole("button", { name: "Add Income", exact: true }));
+
+    expect(await screen.findByText("Income amount exceeds the allowed limit.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
