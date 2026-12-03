@@ -13,12 +13,12 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Verifies an in-place Flyway upgrade rather than only a fresh database install.
+ * Verifies a populated PostgreSQL database can advance from V1 to the current V9 schema.
  *
- * The test stops after V1 to seed a pre-existing customer/profile, advances
- * through V4 to seed representative financial records, and then applies the
- * remaining migrations. The final checks prove both identity and ledger data
- * survive and the complete later schema is available after the upgrade.
+ * The test seeds an existing customer/profile after V1, advances through V4,
+ * seeds financial and OAuth handoff records, and then applies V5-V9. The final
+ * checks prove identity and ledger data survive, legacy handoffs remain usable,
+ * and the later historical-rate and cookie-independent schema changes are present.
  */
 @Testcontainers
 class FlywayUpgradePostgresIntegrationTests {
@@ -29,17 +29,12 @@ class FlywayUpgradePostgresIntegrationTests {
             .withPassword("test_password");
 
     @Test
-    void upgradesV1DatabaseWithExistingCustomerDataToLatestSchemaWithoutLosingRows() throws Exception {
-        Flyway v1 = Flyway.configure()
-                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("1"))
-                .load();
+    void upgradesPopulatedV1DatabaseThroughV9WithoutLosingCustomerFinancialOrHandoffData() throws Exception {
+        Flyway v1 = flywayAt("1");
         v1.migrate();
 
         UUID userId = UUID.randomUUID();
-        try (Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        try (Connection connection = connection();
                 var user = connection.prepareStatement("""
                         INSERT INTO app_users (id, email, email_normalized, password_hash)
                         VALUES (?, ?, ?, ?)
@@ -61,18 +56,13 @@ class FlywayUpgradePostgresIntegrationTests {
             profile.executeUpdate();
         }
 
-        // Advance through the original financial schema before adding representative
-        // financial rows. The final upgrade must preserve both identity and ledger data.
-        Flyway v4 = Flyway.configure()
-                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("4"))
-                .load();
-        v4.migrate();
+        // V4 is the first version that contains the financial domain tables.
+        flywayAt("4").migrate();
 
         UUID loanId = UUID.randomUUID();
-        try (Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        UUID handoffId = UUID.randomUUID();
+        String handoffCodeHash = "a".repeat(64);
+        try (Connection connection = connection();
                 var income = connection.prepareStatement("""
                         INSERT INTO income (user_id, source, amount, currency, date)
                         VALUES (?, 'Existing salary', 4200.00, 'USD', DATE '2026-01-15')
@@ -91,6 +81,16 @@ class FlywayUpgradePostgresIntegrationTests {
                         INSERT INTO loan_payments
                             (loan_id, user_id, amount, principal_amount, interest_amount, payment_date, currency)
                         VALUES (?, ?, 500.00, 450.00, 50.00, DATE '2026-01-20', 'USD')
+                        """);
+                var scheduled = connection.prepareStatement("""
+                        INSERT INTO scheduled_payments
+                            (user_id, payment_name, amount, currency, due_date, frequency, is_recurring)
+                        VALUES (?, 'Existing scheduled bill', 80.00, 'USD', DATE '2026-02-01', 'monthly', TRUE)
+                        """);
+                var handoff = connection.prepareStatement("""
+                        INSERT INTO oauth_login_handoffs
+                            (id, code_hash, user_id, refresh_token_hash, created_at, expires_at)
+                        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '1 minute')
                         """)) {
             income.setObject(1, userId);
             income.executeUpdate();
@@ -102,16 +102,23 @@ class FlywayUpgradePostgresIntegrationTests {
             payment.setObject(1, loanId);
             payment.setObject(2, userId);
             payment.executeUpdate();
+            scheduled.setObject(1, userId);
+            scheduled.executeUpdate();
+            handoff.setObject(1, handoffId);
+            handoff.setString(2, handoffCodeHash);
+            handoff.setObject(3, userId);
+            handoff.setString(4, "b".repeat(64));
+            handoff.executeUpdate();
         }
 
-        Flyway latest = Flyway.configure()
+        // Apply the remaining production migrations, including V8 and V9.
+        Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations("classpath:db/migration")
-                .load();
-        latest.migrate();
+                .load()
+                .migrate();
 
-        try (Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        try (Connection connection = connection();
                 var customer = connection.prepareStatement("""
                         SELECT u.email_normalized, u.password_hash, p.full_name,
                                p.currency_preference, p.timezone
@@ -120,8 +127,17 @@ class FlywayUpgradePostgresIntegrationTests {
                         WHERE u.id = ?
                         """);
                 var history = connection.prepareStatement("""
-                        SELECT COUNT(*) FROM flyway_schema_history
+                        SELECT COUNT(*), MAX(version) FROM flyway_schema_history
                         WHERE success = TRUE AND version IS NOT NULL
+                        """);
+                var loan = connection.prepareStatement("SELECT exchange_rate FROM loans WHERE id = ?");
+                var scheduled = connection.prepareStatement("""
+                        SELECT exchange_rate, inr_equivalent
+                        FROM scheduled_payments WHERE user_id = ?
+                        """);
+                var handoff = connection.prepareStatement("""
+                        SELECT code_hash, consumed_at
+                        FROM oauth_login_handoffs WHERE id = ?
                         """)) {
             customer.setObject(1, userId);
             try (var rows = customer.executeQuery()) {
@@ -136,29 +152,84 @@ class FlywayUpgradePostgresIntegrationTests {
 
             try (var rows = history.executeQuery()) {
                 assertThat(rows.next()).isTrue();
-                assertThat(rows.getInt(1)).isGreaterThanOrEqualTo(7);
+                assertThat(rows.getInt(1)).isEqualTo(9);
+                assertThat(rows.getString(2)).isEqualTo("9");
             }
 
             assertThat(countForUser(connection, "income", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "loans", userId)).isEqualTo(1);
+            assertThat(countForUser(connection, "scheduled_payments", userId)).isEqualTo(1);
             assertThat(countForLoan(connection, loanId)).isEqualTo(1);
+
+            loan.setObject(1, loanId);
+            try (var rows = loan.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                // V8 must not fabricate historical FX rates for pre-existing rows.
+                assertThat(rows.getBigDecimal("exchange_rate")).isNull();
+            }
+
+            scheduled.setObject(1, userId);
+            try (var rows = scheduled.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getBigDecimal("exchange_rate")).isNull();
+                assertThat(rows.getBigDecimal("inr_equivalent")).isNull();
+            }
+
+            handoff.setObject(1, handoffId);
+            try (var rows = handoff.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString("code_hash")).isEqualTo(handoffCodeHash);
+                assertThat(rows.getTimestamp("consumed_at")).isNull();
+            }
         }
 
-        try (Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var schema = connection.prepareStatement("""
+        try (Connection connection = connection();
+                var tables = connection.prepareStatement("""
                         SELECT COUNT(*) FROM information_schema.tables
                         WHERE table_schema = 'public'
                           AND table_name IN ('oauth_login_handoffs', 'income', 'monthly_expenses',
                                              'loans', 'loan_payments', 'international_transfers',
                                              'scheduled_payments', 'transactions', 'password_reset_tokens')
+                        """);
+                var historicalRateColumns = connection.prepareStatement("""
+                        SELECT COUNT(*) FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND ((table_name = 'loans' AND column_name = 'exchange_rate')
+                            OR (table_name = 'scheduled_payments'
+                                AND column_name IN ('exchange_rate', 'inr_equivalent')))
+                        """);
+                var removedLegacyColumn = connection.prepareStatement("""
+                        SELECT COUNT(*) FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'oauth_login_handoffs'
+                          AND column_name = 'refresh_token_hash'
                         """)) {
-            try (var rows = schema.executeQuery()) {
+            try (var rows = tables.executeQuery()) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getInt(1)).isEqualTo(9);
             }
+            try (var rows = historicalRateColumns.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).isEqualTo(3);
+            }
+            try (var rows = removedLegacyColumn.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).isZero();
+            }
         }
+    }
+
+    private static Flyway flywayAt(String targetVersion) {
+        return Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration")
+                .target(MigrationVersion.fromVersion(targetVersion))
+                .load();
+    }
+
+    private static Connection connection() throws Exception {
+        return DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
     private static int countForLoan(Connection connection, UUID loanId) throws Exception {
