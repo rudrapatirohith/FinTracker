@@ -200,7 +200,6 @@ class RegistrationPostgresIntegrationTests {
 
         assertThat(userCount).isZero();
     }
-}
 
     @Test
     void registrationRollsBackTheUserWhenProfilePersistenceFails() throws Exception {
@@ -231,4 +230,4 @@ class RegistrationPostgresIntegrationTests {
                 "SELECT COUNT(*) FROM user_profiles WHERE full_name = ?",
                 Integer.class, "Rollback Customer")).isZero();
     }
-
+}
