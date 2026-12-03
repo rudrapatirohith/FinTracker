@@ -24,7 +24,7 @@ async function registerAndSignIn(page: Page): Promise<void> {
 
 test(
   "expired refresh session restores the browser to the signed-out state",
-  { tag: "@full-stack" },
+  { tag: ["@full-stack", "@session-expiry"] },
   async ({ page }) => {
     test.setTimeout(60_000);
     await registerAndSignIn(page);
