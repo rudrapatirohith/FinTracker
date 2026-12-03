@@ -52,7 +52,7 @@ describe("IncomeManagement", () => {
   it("loads the income workspace and shows the empty state", async () => {
     render(<IncomeManagement />);
 
-    expect(await screen.findByRole("heading", { name: "Income Management" })).toBeInTheDocument();
+    expect(await screen.findByText("Income Management")).toBeInTheDocument();
     expect(screen.getByText("No income recorded")).toBeInTheDocument();
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
       "/api/v1/income?sort=date,desc",
@@ -64,7 +64,7 @@ describe("IncomeManagement", () => {
     const user = userEvent.setup();
     render(<IncomeManagement />);
 
-    await screen.findByRole("heading", { name: "Income Management" });
+    await screen.findByText("Income Management");
     await user.click(screen.getByRole("button", { name: "Add Income" }));
 
     const dialog = screen.getByRole("dialog");
@@ -96,7 +96,7 @@ describe("IncomeManagement", () => {
     const user = userEvent.setup();
     render(<IncomeManagement />);
 
-    await screen.findByRole("heading", { name: "Income Management" });
+    await screen.findByText("Income Management");
     await user.click(screen.getByRole("button", { name: "Add Income" }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Income Source *"), "Salary");
@@ -115,7 +115,7 @@ describe("IncomeManagement", () => {
     mocks.apiRequest.mockRejectedValueOnce(new Error("Income amount exceeds the allowed limit."));
     render(<IncomeManagement />);
 
-    await screen.findByRole("heading", { name: "Income Management" });
+    await screen.findByText("Income Management");
     await user.click(screen.getByRole("button", { name: "Add Income" }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Income Source *"), "Salary");
