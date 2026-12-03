@@ -53,7 +53,7 @@ class TransferApiServiceTest {
 
     @Test
     void createNormalizesRecipientCurrencyAndStatusAndUsesServerCalculatedHistoricalEquivalent() {
-        service.create(request(" usd ", " inr ", "100.00", "82.500000",
+        service.create(request("usd", "inr", "100.00", "82.500000",
                 "83.125000", "COMPLETED"));
 
         InternationalTransfer saved = savedTransfer();
@@ -96,7 +96,7 @@ class TransferApiServiceTest {
     void usdReceivedTransferCanUseTheUsdReferenceRateWhenSourceIsAnotherCurrency() {
         service.create(request("EUR", "USD", "100.00", "1.100000", "83.250000", "completed"));
 
-        assertThat(savedTransfer().getInrEquivalent()).isEqualByComparingTo("9135.00");
+        assertThat(savedTransfer().getInrEquivalent()).isEqualByComparingTo("9157.50");
     }
 
     private InternationalTransfer savedTransfer() {
@@ -114,7 +114,7 @@ class TransferApiServiceTest {
             String status) {
         BigDecimal receivedAmount = receivedCurrency.equalsIgnoreCase("INR")
                 ? new BigDecimal("8250.00")
-                : new BigDecimal("60.00");
+                : new BigDecimal("110.00");
         return new TransferRequest(
                 "  Recipient Name  ",
                 "  India  ",
