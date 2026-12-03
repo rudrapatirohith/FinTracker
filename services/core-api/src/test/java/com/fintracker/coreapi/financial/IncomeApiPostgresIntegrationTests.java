@@ -167,6 +167,36 @@ class IncomeApiPostgresIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void everyFinancialCreateEndpointRejectsInvalidDtosBeforePersistence() throws Exception {
+        AppUser owner = user("financial.api.validation@example.test");
+        var principal = jwt().jwt(token -> token.subject(owner.getId().toString()));
+
+        assertInvalidCreate("/api/v1/monthly-expenses", principal);
+        assertInvalidCreate("/api/v1/loans", principal);
+        assertInvalidCreate("/api/v1/loans/" + UUID.randomUUID() + "/payments", principal);
+        assertInvalidCreate("/api/v1/international-transfers", principal);
+        assertInvalidCreate("/api/v1/scheduled-payments", principal);
+        assertInvalidCreate("/api/v1/transactions", principal);
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM monthly_expenses", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM loans", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM loan_payments", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM international_transfers", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scheduled_payments", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM transactions", Integer.class)).isZero();
+    }
+
+    private void assertInvalidCreate(String path, org.springframework.test.web.servlet.request.RequestPostProcessor principal)
+            throws Exception {
+        mockMvc.perform(post(path)
+                        .with(principal)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
     private AppUser user(String email) {
         return users.save(new AppUser(UUID.randomUUID(), email, null));
     }
