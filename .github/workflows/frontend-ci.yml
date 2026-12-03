@@ -110,10 +110,10 @@ jobs:
           FRONTEND_ORIGIN: http://127.0.0.1:3000
           FRONTEND_OAUTH_CALLBACK_URL: http://127.0.0.1:3000/auth/callback
           FRONTEND_PASSWORD_RESET_URL: http://127.0.0.1:3000/auth/reset-password
-          SPRING_MAIL_HOST: 127.0.0.1
-          SPRING_MAIL_PORT: 1025
-          SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
-          SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+          MAIL_HOST: 127.0.0.1
+          MAIL_PORT: 1025
+          MAIL_SMTP_AUTH: "false"
+          MAIL_SMTP_STARTTLS: "false"
           REFRESH_COOKIE_SECURE: "false"
           REFRESH_COOKIE_SAME_SITE: Lax
           SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATION_URI: https://accounts.google.com/o/oauth2/v2/auth
