@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.fintracker.coreapi.identity.entity.AppUser;
@@ -32,9 +33,9 @@ class OAuthLoginHandoffServiceTest {
     @BeforeEach
     void setUp() {
         service = new OAuthLoginHandoffService(handoffs, tokens, ttl);
-        when(tokens.generateToken()).thenReturn("high-entropy-raw-handoff-code");
-        when(tokens.hashToken("high-entropy-raw-handoff-code")).thenReturn("a".repeat(64));
-        when(handoffs.save(any(OAuthLoginHandoff.class)))
+        lenient().when(tokens.generateToken()).thenReturn("high-entropy-raw-handoff-code");
+        lenient().when(tokens.hashToken("high-entropy-raw-handoff-code")).thenReturn("a".repeat(64));
+        lenient().when(handoffs.save(any(OAuthLoginHandoff.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
