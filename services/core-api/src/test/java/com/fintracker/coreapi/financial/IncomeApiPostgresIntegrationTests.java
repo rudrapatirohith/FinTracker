@@ -152,7 +152,7 @@ class IncomeApiPostgresIntegrationTests {
     }
 
     @Test
-    void incomeMutationRequiresAuthenticationAndCsrfProtection() throws Exception {
+    void incomeMutationRequiresAuthenticationAndUsesBearerTokenSecuritySemantics() throws Exception {
         mockMvc.perform(post("/api/v1/income")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -160,11 +160,16 @@ class IncomeApiPostgresIntegrationTests {
                 .andExpect(status().isUnauthorized());
 
         AppUser owner = user("income.api.csrf@example.test");
+        // Bearer-authenticated mutations are not cookie-authenticated browser actions.
+        // Refresh/logout remain CSRF-protected because they authenticate with an HttpOnly cookie.
         mockMvc.perform(post("/api/v1/income")
                         .with(jwt().jwt(token -> token.subject(owner.getId().toString())))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(incomeJson("Missing CSRF", "100.00")))
-                .andExpect(status().isForbidden());
+                        .content(incomeJson("Bearer mutation", "100.00")))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM income WHERE user_id = ?", Integer.class, owner.getId())).isEqualTo(1);
     }
 
     @Test
