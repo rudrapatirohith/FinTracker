@@ -24,6 +24,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("@/lib/utils", () => ({
+  cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatUSD: (amount: number) => `$${amount.toFixed(2)}`,
   formatINR: (amount: number) => `₹${amount.toFixed(2)}`,
   calculateINREquivalent: (amount: number, rate: number) => Math.round(amount * rate * 100) / 100,
