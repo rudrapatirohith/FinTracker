@@ -195,7 +195,7 @@ test(
     page.on("request", (request) => {
       const method = request.method();
       const url = request.url();
-      if (["POST", "PUT", "PATCH", "DELETE"].includes(method)
+        && /\/api\/v1\/(income|monthly-expenses|loans|loan-payments|international-transfers|scheduled-payments|transactions)/.test(url)) {
         && /\\/api\\/v1\\/(income|monthly-expenses|loans|loan-payments|international-transfers|scheduled-payments|transactions)/.test(url)) {
         financialMutations.push(`${method} ${url}`);
       }
