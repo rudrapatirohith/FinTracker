@@ -4,15 +4,9 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - "services/ai-service/**"
-      - ".github/workflows/ai-service-ci.yml"
   push:
     branches:
       - main
-    paths:
-      - "services/ai-service/**"
-      - ".github/workflows/ai-service-ci.yml"
 
 permissions:
   contents: read
