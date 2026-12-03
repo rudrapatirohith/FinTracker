@@ -261,5 +261,11 @@ test(
 
     await page.getByRole("button", { name: "Clear Filters" }).click();
     await expect(page.locator("tr").filter({ hasText: searchableNote })).toBeVisible();
+
+    // Analytics must aggregate the same persisted expense into its category view.
+    await page.getByRole("link", { name: "Analytics", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "See the shape of your money." })).toBeVisible();
+    await expect(page.getByText("Food & Dining", { exact: true })).toBeVisible();
+    await expect(page.getByText(/1 record/)).toBeVisible();
   }
 );
