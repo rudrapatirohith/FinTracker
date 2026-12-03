@@ -97,10 +97,10 @@ class UserProfileServiceTest {
         when(profiles.save(any(UserProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.updateCurrentProfile(
-                new UserProfileUpdateRequest("New Profile", "EUR", "Europe/Paris"));
+                new UserProfileUpdateRequest("New Profile", "INR", "Europe/Paris"));
 
         assertThat(result.fullName()).isEqualTo("New Profile");
-        assertThat(result.currencyPreference()).isEqualTo("EUR");
+        assertThat(result.currencyPreference()).isEqualTo("INR");
         assertThat(result.timezone()).isEqualTo("Europe/Paris");
 
         ArgumentCaptor<UserProfile> captor = ArgumentCaptor.forClass(UserProfile.class);
