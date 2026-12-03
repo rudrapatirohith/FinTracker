@@ -44,9 +44,14 @@ public class UserProfileService {
     public UserProfileResponse updateCurrentProfile(UserProfileUpdateRequest request) {
         UUID userId = authenticatedUsers.getRequiredUserId();
         AppUser user = requireUser(userId);
+        String currencyPreference = request.currencyPreference().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"USD".equals(currencyPreference) && !"INR".equals(currencyPreference)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "currencyPreference must be USD or INR.");
+        }
         UserProfile profile = profiles.findById(userId)
                 .orElseGet(() -> profiles.save(new UserProfile(user, request.fullName())));
-        profile.updatePreferences(request.fullName(), request.currencyPreference(), request.timezone());
+        profile.updatePreferences(request.fullName(), currencyPreference, request.timezone());
         return UserProfileResponse.from(user, profiles.save(profile));
     }
 
