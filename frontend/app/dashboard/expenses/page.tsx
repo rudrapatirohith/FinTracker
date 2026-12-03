@@ -250,12 +250,12 @@ export default function ExpenseTrackerPage() {
             <div className="space-y-4">
               {/* Category */}
               <div className="space-y-2">
-                <Label>Category</Label>
+                <Label htmlFor="expense-category">Category</Label>
                 <Select
                   value={newExpense.category}
                   onValueChange={(v) => setNewExpense({ ...newExpense, category: v })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="expense-category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -271,8 +271,9 @@ export default function ExpenseTrackerPage() {
               {/* Amount & Currency */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-2">
-                  <Label>Amount</Label>
+                  <Label htmlFor="expense-amount">Amount</Label>
                   <Input
+                    id="expense-amount"
                     type="number"
                     step="0.01"
                     placeholder="0.00"
@@ -281,12 +282,12 @@ export default function ExpenseTrackerPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Currency</Label>
+                  <Label htmlFor="expense-currency">Currency</Label>
                   <Select
                     value={newExpense.currency}
                     onValueChange={(v) => setNewExpense({ ...newExpense, currency: v })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="expense-currency">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -299,8 +300,9 @@ export default function ExpenseTrackerPage() {
 
               {/* Store the rate on every record so either display currency can be selected later. */}
               <div className="space-y-2">
-                  <Label>USD/INR reference rate *</Label>
+                  <Label htmlFor="expense-exchange-rate">USD/INR reference rate *</Label>
                   <Input
+                    id="expense-exchange-rate"
                     type="number"
                     step="0.000001"
                     min="0.000001"
@@ -316,8 +318,9 @@ export default function ExpenseTrackerPage() {
 
               {/* Date */}
               <div className="space-y-2">
-                <Label>Date</Label>
+                <Label htmlFor="expense-date">Date</Label>
                 <Input
+                  id="expense-date"
                   type="date"
                   value={newExpense.date}
                   onChange={(e) => setNewExpense({ ...newExpense, date: e.target.value })}
@@ -326,8 +329,9 @@ export default function ExpenseTrackerPage() {
 
               {/* Description */}
               <div className="space-y-2">
-                <Label>Description (Optional)</Label>
+                <Label htmlFor="expense-description">Description (Optional)</Label>
                 <Textarea
+                  id="expense-description"
                   placeholder="Add notes..."
                   value={newExpense.description}
                   onChange={(e) => setNewExpense({ ...newExpense, description: e.target.value })}
@@ -427,6 +431,7 @@ export default function ExpenseTrackerPage() {
                         size="sm"
                         onClick={() => handleDeleteExpense(expense.id)}
                         className="h-8 w-8 p-0"
+                        aria-label={`Delete expense: ${expense.description || expense.category}`}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
