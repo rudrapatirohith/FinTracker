@@ -98,9 +98,9 @@ For every PR that changes a financial or identity workflow:
 Frontend:
 ```bash
 pnpm lint
-pnpm test -- --run
+pnpm test
 pnpm exec playwright test
-pnpm typecheck
+pnpm exec tsc --noEmit
 pnpm build
 ```
 
