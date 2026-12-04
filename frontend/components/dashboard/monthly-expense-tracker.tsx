@@ -36,7 +36,7 @@ import {
   RefreshCw,
   ShoppingCart,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatDate, formatDateOnly, getTodayDateString } from "@/lib/utils"
 
 interface MonthlyExpense {
   id: string
@@ -86,7 +86,7 @@ export default function MonthlyExpenseTracker() {
     amount: "",
     currency: "INR",
     category: "",
-    expense_date: new Date().toISOString().split("T")[0],
+    expense_date: getTodayDateString(),
     payment_method: "",
     notes: "",
     exchange_rate: "",
@@ -120,8 +120,8 @@ export default function MonthlyExpenseTracker() {
         `${API.monthlyExpenses}?sort=expenseDate,desc`,
         accessToken
       )
-      const start = firstDayOfMonth.toISOString().slice(0, 10)
-      const end = lastDayOfMonth.toISOString().slice(0, 10)
+      const start = formatDateOnly(firstDayOfMonth)
+      const end = formatDateOnly(lastDayOfMonth)
       setExpenses(page.filter((expense) => expense.expenseDate >= start && expense.expenseDate <= end))
     } catch (error) {
       console.error("Error fetching expenses:", error)
@@ -228,7 +228,7 @@ export default function MonthlyExpenseTracker() {
       amount: "",
       currency: "INR",
       category: "",
-      expense_date: new Date().toISOString().split("T")[0],
+      expense_date: getTodayDateString(),
       payment_method: "",
       notes: "",
       exchange_rate: currentExchangeRate.toString(),
@@ -660,7 +660,7 @@ export default function MonthlyExpenseTracker() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell>{new Date(expense.expenseDate).toLocaleDateString()}</TableCell>
+                      <TableCell>{formatDate(expense.expenseDate)}</TableCell>
                       <TableCell>
                         {expense.paymentMethod && <Badge variant="outline">{expense.paymentMethod}</Badge>}
                       </TableCell>

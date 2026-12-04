@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
-import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
@@ -67,7 +67,7 @@ export default function ExpenseTrackerPage() {
     amount: "",
     currency: "USD",
     exchangeRate: "",
-    date: format(new Date(), "yyyy-MM-dd"),
+    date: getTodayDateString(),
     description: "",
   })
 
@@ -169,7 +169,7 @@ export default function ExpenseTrackerPage() {
       })
       setNewExpense({
         category: "Food & Dining", amount: "", currency: "USD",
-        exchangeRate: currentExchangeRate, date: format(new Date(), "yyyy-MM-dd"), description: "",
+        exchangeRate: currentExchangeRate, date: getTodayDateString(), description: "",
       })
       setIsAddDialogOpen(false)
       await fetchExpensesForMonth()
@@ -417,7 +417,7 @@ export default function ExpenseTrackerPage() {
               <TableBody>
                 {visibleExpenses.map((expense) => (
                   <TableRow key={expense.id}>
-                    <TableCell className="font-medium">{formatDate(new Date(expense.date))}</TableCell>
+                    <TableCell className="font-medium">{formatDate(expense.date)}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{expense.category}</Badge>
                     </TableCell>

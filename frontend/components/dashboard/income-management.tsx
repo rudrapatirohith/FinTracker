@@ -35,7 +35,7 @@ import {
   Info,
   RefreshCw,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 
@@ -82,7 +82,7 @@ export default function IncomeManagement() {
     currency: "USD",
     category: "",
     description: "",
-    date: new Date().toISOString().split("T")[0],
+    date: getTodayDateString(),
     is_recurring: false,
     recurring_frequency: "",
     exchange_rate: "",
@@ -226,7 +226,7 @@ export default function IncomeManagement() {
       currency: "USD",
       category: "",
       description: "",
-      date: new Date().toISOString().split("T")[0],
+      date: getTodayDateString(),
       is_recurring: false,
       recurring_frequency: "",
       exchange_rate: currentExchangeRate.toString(),
@@ -563,7 +563,7 @@ export default function IncomeManagement() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell>{new Date(income.date).toLocaleDateString()}</TableCell>
+                      <TableCell>{formatDate(income.date)}</TableCell>
                       <TableCell>
                         {income.recurring ? (
                           <Badge variant="default">

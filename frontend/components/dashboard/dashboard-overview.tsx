@@ -44,7 +44,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { formatCurrency, convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount } from "@/lib/utils";
+import { formatCurrency, convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount, formatDate, formatDateOnly } from "@/lib/utils";
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
@@ -192,16 +192,9 @@ export default function DashboardOverview() {
       const loansData = loanPage;
       const transfersData = transferPage;
       const currentDate = new Date();
-      // Build local calendar dates explicitly. Converting local midnight to ISO
-      // first can shift the date for users in negative UTC offsets.
-      const asLocalDate = (date: Date) => {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const day = String(date.getDate()).padStart(2, "0");
-        return `${year}-${month}-${day}`;
-      };
-      const firstDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
-      const lastDay = asLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0));
+      // Keep reporting boundaries in the user's local calendar, not UTC.
+      const firstDay = formatDateOnly(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
+      const lastDay = formatDateOnly(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0));
       const monthlyIncomeRecords = incomeData.filter((item) => item.date >= firstDay && item.date <= lastDay);
       const monthlyTransferRecords = transfersData.filter(
         (item) => item.status?.toLowerCase() === "completed" && item.transferDate >= firstDay && item.transferDate <= lastDay
@@ -404,7 +397,7 @@ export default function DashboardOverview() {
               <span className={`ft-activity-icon is-${item.kind}`}>
                 {item.kind === "income" ? <TrendingUp /> : item.kind === "expense" ? <ShoppingCart /> : <Send />}
               </span>
-              <span className="ft-activity-copy"><strong>{item.title}</strong><small>{item.detail} · {new Date(`${item.date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</small></span>
+              <span className="ft-activity-copy"><strong>{item.title}</strong><small>{item.detail} · {formatDate(item.date, "MMM d")}</small></span>
               <strong className={`ft-activity-amount is-${item.kind}`}>{item.kind === "income" ? "+" : "−"}{formatFinancialAmount(item, displayCurrency)}</strong>
             </div>
           ))}

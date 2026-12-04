@@ -54,6 +54,8 @@ vi.mock("@/lib/utils", () => ({
   },
   roundCurrencyAmount: (amount: number) => Math.round(amount * 100) / 100,
   formatFinancialAmount: (record: { amount: number; currency: string }) => `ACTIVITY ${record.currency} ${record.amount.toFixed(2)}`,
+  formatDate: (date: string) => date,
+  formatDateOnly: (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
 }));
 
 describe("DashboardOverview", () => {

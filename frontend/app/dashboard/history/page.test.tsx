@@ -70,6 +70,7 @@ vi.mock("@/lib/api", () => ({
 
 vi.mock("@/lib/utils", () => ({
   formatDate: (date: string) => date,
+  formatDateOnly: (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
   formatFinancialAmount: (record: { amount: number }, currency: string) => `${currency} ${record.amount.toFixed(2)}`,
