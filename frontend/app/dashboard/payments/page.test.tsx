@@ -122,4 +122,59 @@ describe("ScheduledPaymentsPage", () => {
       inrEquivalent: 6660,
     });
   });
+
+  it("edits a scheduled payment while preserving recurrence and reminder configuration", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "scheduled-payment-edit-1", paymentName: "Existing rent",
+      amount: 1200, currency: "USD", category: "Housing", recipient: "Landlord",
+      dueDate: "2026-12-15", frequency: "monthly", recurring: true,
+      autoPay: false, status: "paid", exchangeRate: 83.25,
+      inrEquivalent: 99900, reminderDays: 7, notes: "Preserve this note",
+    }]);
+    render(<ScheduledPaymentsPage />);
+
+    const row = await screen.findByRole("row", { name: /Existing rent/ });
+    await user.click(within(row).getAllByRole("button")[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit Payment" })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Payment Name"));
+    await user.type(within(dialog).getByLabelText("Payment Name"), "Updated rent");
+    await user.clear(within(dialog).getByLabelText("Amount"));
+    await user.type(within(dialog).getByLabelText("Amount"), "1250");
+    await user.click(within(dialog).getByRole("button", { name: "Update Payment" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/scheduled-payments/scheduled-payment-edit-1",
+      "payments-test-token", expect.objectContaining({ method: "PUT" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      paymentName: "Updated rent", amount: 1250, status: "paid",
+      recurring: true, frequency: "monthly", reminderDays: 7,
+      notes: "Preserve this note", exchangeRate: 83.25,
+      inrEquivalent: 104062.5,
+    });
+  });
+
+  it("deletes a scheduled payment and reloads the collection", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "scheduled-payment-delete-1", paymentName: "One-time subscription",
+      amount: 25, currency: "USD", category: "Subscriptions", recipient: null,
+      dueDate: "2026-12-15", frequency: "once", recurring: false,
+      autoPay: false, status: "paid", exchangeRate: 83.25,
+      inrEquivalent: 2081.25, reminderDays: 3, notes: null,
+    }]);
+    render(<ScheduledPaymentsPage />);
+
+    const row = await screen.findByRole("row", { name: /One-time subscription/ });
+    await user.click(within(row).getAllByRole("button")[1]);
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/scheduled-payments/scheduled-payment-delete-1",
+      "payments-test-token", { method: "DELETE" },
+    ));
+    expect(await screen.findByText("No payments scheduled")).toBeInTheDocument();
+  });
+
 });

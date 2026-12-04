@@ -230,7 +230,7 @@ describe("financial workspace components", () => {
     await user.click(screen.getByRole("button", { name: "Add Loan" }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("Loan Name"), "Component test loan");
-    await user.type(within(dialog).getByLabelText("Principal Amount"), "1000");
+    await user.type(within(dialog).getByLabelText(/Principal Amount/), "1000");
     await user.type(within(dialog).getByLabelText("Interest Rate (%)"), "5");
 
     await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate saved with this loan")).toHaveValue(83.25));
@@ -297,6 +297,130 @@ describe("financial workspace components", () => {
       usdToInrRate: 83.25,
       inrEquivalent: 8325,
     });
+  });
+
+
+  it("deletes an international transfer and refreshes the transfer ledger", async () => {
+    const user = userEvent.setup();
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "transfer-delete-1", recipientName: "Delete recipient", recipientCountry: "India",
+      amountSent: 100, currencySent: "USD", amountReceived: 8300, currencyReceived: "INR",
+      exchangeRate: 83, transferFee: 0, transferMethod: "Bank Transfer",
+      purpose: "Family support", status: "completed", transferDate: "2026-11-05",
+      completionDate: "2026-11-06", referenceNumber: "REF-DELETE-1",
+      usdToInrRate: 83.25, inrEquivalent: 8325,
+    }]);
+    render(<InternationalTransfers />);
+
+    const row = await screen.findByRole("row", { name: /Delete recipient/ });
+    await user.click(within(row).getAllByRole("button")[1]);
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/international-transfers/transfer-delete-1",
+      "workspace-test-token", { method: "DELETE" },
+    ));
+    expect(await screen.findByText("Transfer deleted successfully!")).toBeInTheDocument();
+    expect(await screen.findByText("No transfers recorded")).toBeInTheDocument();
+  });
+
+  it("edits a loan payment and keeps principal and interest as separate values", async () => {
+    const user = userEvent.setup();
+    const loan = {
+      id: "loan-payment-edit-parent", loanName: "Component test loan",
+      principalAmount: 1000, currentBalance: 700, interestRate: 5,
+      monthlyPayment: null, startDate: "2026-01-01", endDate: null,
+      lender: "Test lender", loanType: "personal", currency: "INR" as const,
+      exchangeRate: 83.25, status: "active",
+    };
+    const payment = {
+      id: "loan-payment-edit-1", loanId: loan.id, amount: 330,
+      principalAmount: 300, interestAmount: 30, paymentDate: "2026-11-15",
+      paymentMethod: "bank", currency: "INR", exchangeRate: 83.25,
+      inrEquivalent: 330, notes: "Original payment",
+    };
+    mocks.apiGetAllPages.mockImplementation(async (path: string) =>
+      path.includes("/payments") ? [payment] : [loan],
+    );
+    render(<LoanTracker />);
+
+    const row = await screen.findByRole("row", { name: /Component test loan/ });
+    await user.click(within(row).getAllByRole("button")[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Edit Payment" })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText(/Principal Amount/));
+    await user.type(within(dialog).getByLabelText(/Principal Amount/), "250");
+    await user.clear(within(dialog).getByLabelText(/Interest Amount/));
+    await user.type(within(dialog).getByLabelText(/Interest Amount/), "35");
+    await user.click(within(dialog).getByRole("button", { name: "Update Payment" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      `/api/v1/loans/${loan.id}/payments/${payment.id}`,
+      "workspace-test-token", expect.objectContaining({ method: "PUT" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({
+      amount: 285, principalAmount: 250, interestAmount: 35,
+      currency: "INR", inrEquivalent: 285,
+      paymentMethod: "bank", notes: "Original payment",
+    });
+    expect(await screen.findByText("Payment updated successfully!")).toBeInTheDocument();
+  });
+
+  it("deletes a loan payment only after confirmation through its nested endpoint", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const loan = {
+      id: "loan-payment-delete-parent", loanName: "Payment deletion loan",
+      principalAmount: 1000, currentBalance: 700, interestRate: 5,
+      monthlyPayment: null, startDate: "2026-01-01", endDate: null,
+      lender: null, loanType: "personal", currency: "INR" as const,
+      exchangeRate: 83.25, status: "active",
+    };
+    const payment = {
+      id: "loan-payment-delete-1", loanId: loan.id, amount: 330,
+      principalAmount: 300, interestAmount: 30, paymentDate: "2026-11-15",
+      paymentMethod: null, currency: "INR", exchangeRate: 83.25,
+      inrEquivalent: 330, notes: null,
+    };
+    mocks.apiGetAllPages.mockImplementation(async (path: string) =>
+      path.includes("/payments") ? [payment] : [loan],
+    );
+    render(<LoanTracker />);
+
+    const row = await screen.findByRole("row", { name: /Payment deletion loan/ });
+    await user.click(within(row).getAllByRole("button")[1]);
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      `/api/v1/loans/${loan.id}/payments/${payment.id}`,
+      "workspace-test-token", { method: "DELETE" },
+    ));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Payment deleted successfully!")).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it("deletes a loan only after confirming its payment-history cascade", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const loan = {
+      id: "loan-delete-1", loanName: "Delete this loan",
+      principalAmount: 1000, currentBalance: 1000, interestRate: 5,
+      monthlyPayment: null, startDate: "2026-01-01", endDate: null,
+      lender: null, loanType: "personal", currency: "INR" as const,
+      exchangeRate: 83.25, status: "active",
+    };
+    mocks.apiGetAllPages.mockResolvedValueOnce([loan]).mockResolvedValueOnce([]);
+    render(<LoanTracker />);
+
+    await screen.findByText("Delete this loan");
+    await user.click(screen.getByRole("button", { name: "Delete Delete this loan" }));
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/loans/loan-delete-1", "workspace-test-token",
+      { method: "DELETE" },
+    ));
+    expect(confirm).toHaveBeenCalledWith(
+      'Permanently delete "Delete this loan" and all payments recorded against it? This cannot be undone.'
+    );
+    expect(await screen.findByText("Loan and its payment history deleted successfully.")).toBeInTheDocument();
+    confirm.mockRestore();
   });
 
 });

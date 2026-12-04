@@ -215,3 +215,59 @@ test(
     expect(financialMutations).toEqual([]);
   }
 );
+
+
+test(
+  "customer can filter real persisted financial records in transaction history",
+  { tag: "@full-stack" },
+  async ({ page }) => {
+    test.setTimeout(120_000);
+    await registerAndSignIn(page);
+    await stubExchangeRateProviders(page);
+
+    const searchableNote = `history-search-${randomUUID()}`;
+    await page.getByRole("link", { name: "Expense Tracker", exact: true }).click();
+    await page.getByRole("button", { name: "Add Expense", exact: true }).click();
+
+    const dialog = page.getByRole("dialog");
+    // Match the actual Expense Management form: category is a Select,
+    // amount is labelled "Amount", and the description is persisted as notes.
+    await dialog.getByLabel("Category").click();
+    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await dialog.getByLabel("Amount").fill("64.50");
+    await dialog.getByLabel("Description (Optional)").fill(searchableNote);
+    await dialog.getByRole("button", { name: "Add Expense", exact: true }).click();
+
+    const expenseRow = page.locator("tr").filter({ hasText: searchableNote });
+    await expect(expenseRow).toBeVisible();
+
+    // History reads the canonical expense row from Core API/PostgreSQL.
+    // This verifies the persisted record crosses the reporting aggregation boundary.
+    await page.getByRole("link", { name: "Transaction History", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Transaction History" })).toBeVisible();
+    const historyRow = page.locator("tr").filter({ hasText: searchableNote });
+    await expect(historyRow).toBeVisible();
+    await expect(historyRow).toContainText("Food & Dining");
+
+    await page.getByLabel("Search").fill(searchableNote);
+    await expect(historyRow).toBeVisible();
+    await expect(page.getByText(/1 matching transaction/)).toBeVisible();
+
+    // Category filtering is applied to the same real record, not a mocked response.
+    await page.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await expect(historyRow).toBeVisible();
+    await expect(page.getByText(/1 matching transaction/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Clear Filters" }).click();
+    await expect(page.locator("tr").filter({ hasText: searchableNote })).toBeVisible();
+
+    // Analytics must aggregate the same persisted expense into its category view.
+    await page.getByRole("link", { name: "Analytics", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "See the shape of your money." })).toBeVisible();
+    await expect(page.getByText("Food & Dining", { exact: true })).toBeVisible();
+    // Match the category breakdown metric exactly; the broader "1 record"
+    // expression also matches the page-level "1 recorded events" summary.
+    await expect(page.getByText("100.0% · 1 record", { exact: true })).toBeVisible();
+  }
+);
