@@ -32,6 +32,8 @@ vi.mock("@/lib/utils", () => ({
   isValidExchangeRate: (rate: number) => Number.isFinite(rate) && rate > 1 && rate < 200,
   formatCurrencyAmount: (amount: number) => `$${amount.toFixed(2)}`,
   formatFinancialAmount: (record: { amount: number }) => `$${record.amount.toFixed(2)}`,
+  formatDate: (date: string) => date,
+  getTodayDateString: () => "2026-12-04",
   aggregateFinancialAmounts: (records: Array<{ amount: number }>) => ({
     total: records.reduce((total, record) => total + record.amount, 0),
     convertedCount: records.length,
@@ -90,6 +92,30 @@ describe("IncomeManagement", () => {
       inrEquivalent: 208125,
     });
     expect(await screen.findByText("Income added successfully!")).toBeInTheDocument();
+  });
+
+  it("submits the exact calendar date selected by the customer", async () => {
+    const user = userEvent.setup();
+    render(<IncomeManagement />);
+
+    await screen.findByText("Income Management");
+    await user.click(screen.getByRole("button", { name: "Add Income" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Income Source *"), "September salary");
+    await user.type(within(dialog).getByLabelText("Amount *"), "2500");
+    await user.clear(within(dialog).getByLabelText("USD/INR reference rate *"));
+    await user.type(within(dialog).getByLabelText("USD/INR reference rate *"), "83.25");
+    await user.clear(within(dialog).getByLabelText("Date *"));
+    await user.type(within(dialog).getByLabelText("Date *"), "2026-09-30");
+    await user.click(within(dialog).getByRole("button", { name: /^Add Income$/ }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/income",
+      "component-test-token",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body).date).toBe("2026-09-30");
   });
 
   it("rejects an invalid historical exchange rate before sending a financial mutation", async () => {

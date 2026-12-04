@@ -22,6 +22,10 @@ The scope is the Next.js frontend and Java Core API backed by PostgreSQL. The se
 | Profile and settings | Profile save and password-recovery presentation | Save profile, reload persisted values, and persist display-currency preference without financial mutations | Profile normalization and ownership | Profile persistence and owner scoping |
 | Schema lifecycle | Not applicable | Not applicable | Not applicable | Upgrade a populated V1 PostgreSQL schema through every later Flyway migration and verify existing identity/profile rows survive |
 
+## Date-only workflow invariant
+
+Financial event dates are calendar days, not timestamps. The API's `YYYY-MM-DD` values remain unchanged from browser input through Java `LocalDate` and PostgreSQL `DATE`, and are rendered from their calendar components in the user's local timezone. Regression coverage exercises multiple timezone offsets, daylight-saving boundaries, a live income create/read journey in America/Los_Angeles, and inclusive history date filters. Audit timestamps remain instant-based.
+
 ## Test execution boundaries
 
 - **Frontend component suite:** Vitest and Testing Library exercise the component's user-visible behavior and API boundary. A mocked API response is not counted as proof of database behavior.

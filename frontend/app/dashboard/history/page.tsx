@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Search, Filter, Download, CalendarIcon, TrendingUp, TrendingDown } from "lucide-react"
-import { formatDate, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, isValidExchangeRate } from "@/lib/utils"
+import { formatDate, formatDateOnly, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, isValidExchangeRate } from "@/lib/utils"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { format } from "date-fns"
@@ -108,10 +108,10 @@ export default function TransactionHistoryPage() {
 
     // Filter by date range
     if (dateFrom) {
-      filtered = filtered.filter((transaction) => new Date(transaction.date) >= dateFrom)
+      filtered = filtered.filter((transaction) => transaction.date >= formatDateOnly(dateFrom))
     }
     if (dateTo) {
-      filtered = filtered.filter((transaction) => new Date(transaction.date) <= dateTo)
+      filtered = filtered.filter((transaction) => transaction.date <= formatDateOnly(dateTo))
     }
 
     setFilteredTransactions(filtered)
@@ -178,7 +178,7 @@ export default function TransactionHistoryPage() {
         date: expense.expenseDate, status: "Paid",
       }))
 
-      allTransactions.sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime())
+      allTransactions.sort((left, right) => right.date.localeCompare(left.date))
 
       // Resolve missing USD/INR reference rates from the transaction's own date.
       // The actual published observation date is retained for transparent UI disclosure.

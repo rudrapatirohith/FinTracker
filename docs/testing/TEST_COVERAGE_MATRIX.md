@@ -63,6 +63,18 @@ These invariants must remain protected by both unit tests and real PostgreSQL te
 11. A failed multi-step financial operation must not leave partial writes.
 12. Report totals must respect currency, date range, and source-type boundaries.
 
+## Date-only financial data contract
+
+Financial event dates (income date, expense date, transfer date, payment date, and scheduled due date) are calendar days, not instants. The Java API uses `LocalDate` and PostgreSQL uses `DATE`; the frontend must preserve the API's `YYYY-MM-DD` value without parsing it as midnight UTC.
+
+- Use `formatDate` for date-only API strings; it parses the calendar components into a local date before formatting.
+- Use `parseDateOnly` and `formatDateOnly` at calendar-picker boundaries.
+- Use `getTodayDateString` for local-date defaults; never derive a user's calendar day by slicing `toISOString()`.
+- Compare normalized date-only strings for inclusive date-range filters and overdue calculations.
+- Keep instant-based timestamps (for example, `createdAt` and `updatedAt`) on the timestamp formatting path.
+
+Regression coverage includes utility tests under America/Los_Angeles, America/New_York, Asia/Kolkata, and UTC; malformed/impossible dates; daylight-saving transitions; timestamp behavior; an income request assertion that the selected value is sent unchanged; and a live browser/API/PostgreSQL journey that creates September 30 in America/Los_Angeles, verifies the API response and both income/history displays, and checks inclusive history-filter boundaries.
+
 ## Required behavior for every new feature
 
 A feature is not complete until the applicable checks exist:

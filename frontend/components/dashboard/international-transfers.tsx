@@ -34,7 +34,7 @@ import {
   IndianRupee,
   Info,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 
@@ -114,7 +114,7 @@ export default function InternationalTransfers() {
     transferMethod: "",
     purpose: "",
     status: "pending",
-    transferDate: new Date().toISOString().split("T")[0],
+    transferDate: getTodayDateString(),
     referenceNumber: "",
     usdToInrRate: "",
   })
@@ -291,7 +291,7 @@ export default function InternationalTransfers() {
       transferMethod: "",
       purpose: "",
       status: "pending",
-      transferDate: new Date().toISOString().split("T")[0],
+      transferDate: getTodayDateString(),
       referenceNumber: "",
       usdToInrRate: currentExchangeRate.toString(),
     })
@@ -785,7 +785,7 @@ export default function InternationalTransfers() {
                             {transfer.status.charAt(0).toUpperCase() + transfer.status.slice(1)}
                           </Badge>
                         </TableCell>
-                        <TableCell>{new Date(transfer.transferDate).toLocaleDateString()}</TableCell>
+                        <TableCell>{formatDate(transfer.transferDate)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end space-x-2">
                             <Button variant="ghost" size="sm" onClick={() => handleEdit(transfer)}>

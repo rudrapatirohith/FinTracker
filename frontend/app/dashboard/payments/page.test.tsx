@@ -27,6 +27,10 @@ vi.mock("@/lib/utils", () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
   formatDate: (date: string) => date,
+  parseDateOnly: (date: string) => new Date(`${date}T12:00:00`),
+  formatDateOnly: (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+  getTodayDateString: () => "2026-12-04",
+  addDaysToDateOnly: (date: string, days: number) => { const value = new Date(`${date}T12:00:00`); value.setDate(value.getDate() + days); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`; },
   formatFinancialAmount: (record: { amount: number; currency: string }) =>
     `${record.currency} ${record.amount.toFixed(2)}`,
   aggregateFinancialAmounts: (records: Array<{ amount: number }>) => ({

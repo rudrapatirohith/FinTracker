@@ -27,11 +27,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { cn } from "@/lib/utils"
-import { format } from "date-fns"
 
 interface ScheduledPayment {
   id: string
@@ -90,7 +89,7 @@ export default function ScheduledPaymentsPage() {
     exchangeRate: "",
     category: "",
     recipient: "",
-    dueDate: new Date().toISOString().split("T")[0],
+    dueDate: getTodayDateString(),
     frequency: "once",
     recurring: false,
     autoPay: false,
@@ -236,7 +235,7 @@ export default function ScheduledPaymentsPage() {
       exchangeRate: currentExchangeRate.toString(),
       category: "",
       recipient: "",
-      dueDate: new Date().toISOString().split("T")[0],
+      dueDate: getTodayDateString(),
       frequency: "once",
       recurring: false,
       autoPay: false,
@@ -249,7 +248,8 @@ export default function ScheduledPaymentsPage() {
 
   const upcomingPayments = payments.filter((p) => p.status === "pending")
   const totalUpcoming = aggregateFinancialAmounts(upcomingPayments, displayCurrency)
-  const overduePayments = payments.filter((p) => p.status === "pending" && new Date(p.dueDate) < new Date()).length
+  const today = getTodayDateString()
+  const overduePayments = payments.filter((p) => p.status === "pending" && p.dueDate < today).length
   const pageCount = Math.max(1, Math.ceil(payments.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visiblePayments = payments.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -447,15 +447,15 @@ export default function ScheduledPaymentsPage() {
                           )}
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
-                          {formData.dueDate ? format(new Date(formData.dueDate), "PPP") : "Pick a date"}
+                          {formData.dueDate ? formatDate(formData.dueDate, "PPP") : "Pick a date"}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
                         <Calendar
                           mode="single"
-                          selected={formData.dueDate ? new Date(formData.dueDate) : undefined}
+                          selected={formData.dueDate ? parseDateOnly(formData.dueDate) : undefined}
                           onSelect={(date) =>
-                            setFormData({ ...formData, dueDate: date?.toISOString().split("T")[0] || "" })
+                            setFormData({ ...formData, dueDate: date ? formatDateOnly(date) : "" })
                           }
                           initialFocus
                         />
@@ -564,9 +564,9 @@ export default function ScheduledPaymentsPage() {
               </TableHeader>
               <TableBody>
                 {visiblePayments.map((payment) => {
-                  const isOverdue = new Date(payment.dueDate) < new Date() && payment.status === "pending"
+                  const isOverdue = payment.dueDate < today && payment.status === "pending"
                   const isDueSoon =
-                    new Date(payment.dueDate) <= new Date(Date.now() + payment.reminderDays * 24 * 60 * 60 * 1000) &&
+                    payment.dueDate <= addDaysToDateOnly(today, payment.reminderDays) &&
                     payment.status === "pending"
 
                   return (

@@ -143,3 +143,52 @@ describe("historical exchange-rate lookup", () => {
     consoleError.mockRestore();
   });
 });
+
+
+describe("date-only utilities", () => {
+  const originalTimeZone = process.env.TZ
+
+  afterEach(() => {
+    vi.useRealTimers()
+    if (originalTimeZone === undefined) delete process.env.TZ
+    else process.env.TZ = originalTimeZone
+  })
+
+  it.each(["America/Los_Angeles", "America/New_York", "Asia/Kolkata", "UTC"])(
+    "preserves a calendar date in the %s timezone",
+    async (timeZone) => {
+      process.env.TZ = timeZone
+      const { formatDate, formatDateOnly, parseDateOnly } = await import("@/lib/utils")
+      expect(formatDate("2026-09-30")).toBe("Sep 30, 2026")
+      expect(formatDateOnly(parseDateOnly("2026-09-30"))).toBe("2026-09-30")
+    },
+  )
+
+  it("rejects malformed and impossible calendar dates", async () => {
+    const { parseDateOnly } = await import("@/lib/utils")
+    expect(() => parseDateOnly("2026-9-30")).toThrow("YYYY-MM-DD")
+    expect(() => parseDateOnly("2026-02-30")).toThrow("invalid")
+  })
+
+  it("uses the local calendar day rather than the UTC day for defaults", async () => {
+    process.env.TZ = "America/Los_Angeles"
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-04T02:00:00.000Z"))
+    const { getTodayDateString } = await import("@/lib/utils")
+    expect(getTodayDateString()).toBe("2026-12-03")
+  })
+
+  it("adds calendar days across daylight-saving boundaries", async () => {
+    process.env.TZ = "America/New_York"
+    const { addDaysToDateOnly } = await import("@/lib/utils")
+    expect(addDaysToDateOnly("2026-03-07", 1)).toBe("2026-03-08")
+    expect(addDaysToDateOnly("2026-03-08", 1)).toBe("2026-03-09")
+    expect(addDaysToDateOnly("2026-11-01", 1)).toBe("2026-11-02")
+  })
+
+  it("keeps timestamp formatting instant-based", async () => {
+    process.env.TZ = "America/Los_Angeles"
+    const { formatDate } = await import("@/lib/utils")
+    expect(formatDate("2026-09-30T00:00:00Z")).toBe("Sep 29, 2026")
+  })
+})

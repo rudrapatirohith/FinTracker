@@ -33,7 +33,7 @@ import {
   AlertCircle,
   Info,
 } from "lucide-react"
-import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent } from "@/lib/utils"
+import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 
@@ -104,7 +104,7 @@ export default function LoanTracker() {
     total_amount: "",
     principal_amount: "",
     interest_amount: "",
-    payment_date: new Date().toISOString().split("T")[0],
+    payment_date: getTodayDateString(),
     notes: "",
   })
 
@@ -236,7 +236,7 @@ export default function LoanTracker() {
         currentBalance: principalAmount,
         interestRate: Number.parseFloat(loanForm.interest_rate) || 0,
         monthlyPayment: null,
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate: getTodayDateString(),
         endDate: null,
         lender: null,
         loanType: "personal",
@@ -346,7 +346,7 @@ export default function LoanTracker() {
       setIsAddingPayment(false)
       setPaymentForm({
         loan_id: "", total_amount: "", principal_amount: "", interest_amount: "",
-        payment_date: new Date().toISOString().split("T")[0], notes: "",
+        payment_date: getTodayDateString(), notes: "",
       })
       await fetchData()
     } catch (error) {
@@ -417,7 +417,7 @@ export default function LoanTracker() {
       setEditingPayment(null)
       setPaymentForm({
         loan_id: "", total_amount: "", principal_amount: "", interest_amount: "",
-        payment_date: new Date().toISOString().split("T")[0], notes: "",
+        payment_date: getTodayDateString(), notes: "",
       })
       await fetchData()
     } catch (error) {
@@ -869,7 +869,7 @@ export default function LoanTracker() {
                 {visiblePayments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">{payment.loan?.loanName || "Unknown Loan"}</TableCell>
-                    <TableCell>{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
+                    <TableCell>{formatDate(payment.paymentDate)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
                         <span title={historicalRates[payment.paymentDate]

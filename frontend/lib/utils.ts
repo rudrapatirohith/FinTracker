@@ -204,8 +204,59 @@ export function getHistoricalExchangeRate(date: string): Promise<HistoricalExcha
   return request
 }
 
-export function formatDate(date: string | Date): string {
-  return format(new Date(date), "MMM d, yyyy")
+/**
+ * Converts a calendar date into a local Date at noon for date-picker/display
+ * components. Noon avoids DST transitions and, unlike parsing YYYY-MM-DD with
+ * new Date(), never interprets a date-only value as midnight UTC.
+ */
+export function parseDateOnly(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) throw new Error("A date must use the YYYY-MM-DD format.")
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day, 12)
+
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    throw new Error("The supplied calendar date is invalid.")
+  }
+
+  return date
+}
+
+/** Serializes a local calendar date without converting it through UTC. */
+export function formatDateOnly(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+/** Returns today's date in the user's local calendar, not the UTC calendar. */
+export function getTodayDateString(): string {
+  return formatDateOnly(new Date())
+}
+
+/** Adds calendar days without relying on fixed 24-hour durations across DST. */
+export function addDaysToDateOnly(value: string, days: number): string {
+  if (!Number.isInteger(days)) throw new Error("Calendar-day offsets must be whole numbers.")
+  const date = parseDateOnly(value)
+  date.setDate(date.getDate() + days)
+  return formatDateOnly(date)
+}
+
+/**
+ * Formats a date-only API value as a local calendar date. Timestamp strings
+ * and Date objects retain instant-based formatting for audit timestamps.
+ */
+export function formatDate(date: string | Date, pattern = "MMM d, yyyy"): string {
+  const calendarDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? parseDateOnly(date)
+    : date instanceof Date
+      ? date
+      : new Date(date)
+  return format(calendarDate, pattern)
 }
 
 export function formatDateTime(date: string | Date): string {

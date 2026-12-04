@@ -271,3 +271,73 @@ test(
     await expect(page.getByText("100.0% · 1 record", { exact: true })).toBeVisible();
   }
 );
+
+
+test(
+  "date-only financial records retain the selected calendar day in a negative UTC timezone",
+  { tag: "@full-stack" },
+  async ({ browser }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext({ timezoneId: "America/Los_Angeles" });
+    const page = await context.newPage();
+
+    try {
+      await registerAndSignIn(page);
+      await stubExchangeRateProviders(page);
+      await page.goto("/dashboard/income");
+      await expect(page.getByText("Income Management", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Add Income", exact: true }).click();
+
+      const dialog = page.getByRole("dialog");
+      const source = `Timezone regression salary ${randomUUID()}`;
+      await dialog.getByLabel("Income Source *").fill(source);
+      await dialog.getByLabel("Amount *").fill("2500");
+      await dialog.getByLabel("USD/INR reference rate *").fill("83.25");
+      await dialog.getByLabel("Date *").fill("2026-09-30");
+
+      const createResponsePromise = page.waitForResponse((response) =>
+        response.url().includes("/api/v1/income")
+        && response.request().method() === "POST",
+      );
+      await dialog.getByRole("button", { name: /^Add Income$/ }).click();
+      const createResponse = await createResponsePromise;
+      expect(createResponse.ok()).toBeTruthy();
+      expect((await createResponse.json()).date).toBe("2026-09-30");
+
+      const incomeRow = page.locator("tr").filter({ hasText: source });
+      await expect(incomeRow).toContainText("Sep 30, 2026");
+
+      // History must render the same persisted LocalDate and include both
+      // inclusive date-filter boundaries for the selected calendar day.
+      await page.goto("/dashboard/history");
+      const historyRow = page.locator("tr").filter({ hasText: source });
+      await expect(historyRow).toContainText("Sep 30, 2026");
+
+      // The calendar opens on the current month (December 2026 in CI).
+      // Navigate to September explicitly before choosing the historical date.
+      await page.getByRole("button", { name: "Pick a date" }).nth(0).click();
+      const openCalendar = page.locator('[role="dialog"][data-state="open"]');
+      const previousMonthButton = openCalendar.getByRole("button", { name: "Go to the Previous Month" });
+      for (let month = 0; month < 3; month += 1) {
+        await previousMonthButton.click();
+      }
+      await expect(openCalendar.getByText("September 2026", { exact: true })).toBeVisible();
+      await openCalendar.locator('[data-day="9/30/2026"]').click();
+
+      // Once the From date is selected, the remaining "Pick a date" control
+      // belongs to the To filter. Scope calendar controls to its open dialog.
+      await page.getByRole("button", { name: "Pick a date" }).click();
+      const openToCalendar = page.locator('[role="dialog"][data-state="open"]');
+      const previousToMonthButton = openToCalendar.getByRole("button", { name: "Go to the Previous Month" });
+      for (let month = 0; month < 3; month += 1) {
+        await previousToMonthButton.click();
+      }
+      await expect(openToCalendar.getByText("September 2026", { exact: true })).toBeVisible();
+      await openToCalendar.locator('[data-day="9/30/2026"]').click();
+      await expect(historyRow).toBeVisible();
+      await expect(page.getByText(/1 matching transaction/)).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  },
+);
