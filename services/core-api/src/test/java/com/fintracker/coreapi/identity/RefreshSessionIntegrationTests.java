@@ -74,6 +74,7 @@ class RefreshSessionIntegrationTests {
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.update("DELETE FROM user_sessions");
+        jdbcTemplate.update("DELETE FROM oauth_login_handoffs");
         jdbcTemplate.update("DELETE FROM oauth_identities");
         jdbcTemplate.update("DELETE FROM user_profiles");
         jdbcTemplate.update("DELETE FROM app_users");
