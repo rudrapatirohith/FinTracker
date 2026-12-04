@@ -179,3 +179,23 @@ test(
     await verifyLoanPaymentLifecycle(page);
   }
 );
+
+
+test(
+  "an authenticated customer entering the public root URL is redirected to the dashboard",
+  { tag: "@full-stack" },
+  async ({ page }) => {
+    test.setTimeout(60_000);
+    await registerAndSignIn(page);
+
+    // Simulate the customer typing the public site URL into the address bar.
+    // A full document navigation discards the in-memory access token, so this
+    // also proves that the HttpOnly refresh cookie restores the session first.
+    await page.goto("/");
+
+    await expect(page).toHaveURL(/dashboard(?:\/)?$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: "Dashboard", exact: true })
+    ).toBeVisible();
+  }
+);

@@ -7,6 +7,8 @@
  * the real product workflows without pretending to connect to a visitor's account.
  */
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-provider";
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -14,7 +16,7 @@ import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, BrainCircuit,
   CalendarClock, Check, ChevronRight, CircleHelp, CreditCard, Globe2,
   Landmark, LockKeyhole, Menu, Repeat2, ShieldCheck, Sparkles, Wallet,
-  X, TrendingUp, ReceiptText,
+  X, TrendingUp, ReceiptText, Loader2,
 } from "lucide-react";
 
 const workspaces = [
@@ -70,6 +72,21 @@ function StoryStage({ active }: { active: number }) {
 }
 
 export default function HomePage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  /**
+   * The landing page is public, but it should not become the destination
+   * for someone who already has a valid backend session. AuthProvider first
+   * restores the HttpOnly-cookie session after a direct browser visit/reload;
+   * only then do we route authenticated users into their private workspace.
+   */
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, user, router]);
+
   const storyRef = useRef<HTMLElement>(null);
   const [progress,setProgress] = useState(0);
   const [workspace,setWorkspace] = useState("overview");
@@ -83,6 +100,23 @@ export default function HomePage() {
     return()=>{cancelAnimationFrame(frame);window.removeEventListener("scroll",update);window.removeEventListener("resize",update);};
   },[]);
   const selected=workspaces.find(item=>item.id===workspace)??workspaces[0];
+
+  // Do not briefly reveal the public landing page while a returning customer's
+  // refresh cookie is being validated, or while their dashboard redirect runs.
+  if (isLoading || user) {
+    return (
+      <main
+        className="flex min-h-screen items-center justify-center"
+        aria-label="Restoring your FinTracker session"
+      >
+        <div className="flex items-center gap-3 text-sm text-muted-foreground" role="status" aria-live="polite">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Opening your workspace...
+        </div>
+      </main>
+    );
+  }
+
   return <main className="fp-site">
     <header className="fp-nav"><Link href="/" className="fp-logo"><span>F</span><b>FinTracker<small>PERSONAL FINANCE, IN FOCUS</small></b></Link><nav className={menuOpen?"is-open":""}><a href="#how-it-works" onClick={()=>setMenuOpen(false)}>How it works</a><a href="#workspace" onClick={()=>setMenuOpen(false)}>Explore workspace</a><a href="#principles" onClick={()=>setMenuOpen(false)}>Our approach</a><Link href="/login" className="fp-nav-login">Log in</Link><Link href="/signup" className="fp-nav-cta">Get started <ArrowUpRight size={15}/></Link><div className="fp-theme-toggle"><ThemeToggle/></div></nav><button className="fp-menu" aria-label={menuOpen?"Close menu":"Open menu"} onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen?<X/>:<Menu/>}</button></header>
     <section className="fp-hero"><div className="fp-hero-copy"><div className="fp-eyebrow"><i/> PERSONAL FINANCE, MADE LEGIBLE</div><h1>Your money.<br/><em>In context.</em></h1><p className="fp-hero-lede">FinTracker brings your income, spending, loans and plans into one thoughtful workspace—so you can understand where things stand and what comes next.</p><div className="fp-hero-actions"><Link href="/signup" className="fp-primary">Build your financial picture <ArrowUpRight size={17}/></Link><a href="#how-it-works" className="fp-secondary">See how it works <ArrowDownRight size={17}/></a></div><div className="fp-hero-proof"><span><Check size={13}/> Your records, organized</span><span><Check size={13}/> Multiple currencies, kept distinct</span></div></div><div className="fp-hero-product"><div className="fp-product-caption"><span>01 / THE FINANCIAL COMMAND CENTER</span><span>INTERACTIVE PRODUCT PREVIEW</span></div><CommandCenter/><div className="fp-float-note note-left"><span>01</span><b>See the whole picture.</b><small>Not just one balance.</small></div><div className="fp-float-note note-right"><span><Globe2 size={13}/></span><b>USD · EUR · INR</b><small>Each in its own currency.</small></div></div><div className="fp-hero-bottom"><span>SCROLL TO EXPLORE</span><div/><span>DESIGNED AROUND YOUR FINANCIAL LIFE</span></div></section>
