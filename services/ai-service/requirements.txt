@@ -1,3 +1,8 @@
+# FastAPI 0.165.x currently calls the OpenTelemetry 1.45 logger API with
+# positional provider arguments. OpenTelemetry 1.46 moved the API to a
+# keyword-only signature, causing every request to fail in FastAPI telemetry.
+# Keep the compatible API version explicit until FastAPI updates its call site.
+opentelemetry-api==1.45.3
 fastapi>=0.165.0,<1.0
 uvicorn[standard]>=0.54.0,<1.0
 SQLAlchemy>=2.1.9,<2.2
