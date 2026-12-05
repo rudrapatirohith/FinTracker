@@ -1,6 +1,6 @@
 -- Run only after the owner has reviewed the complete row-level preview.
 -- This command does not import records; it only transitions a clean batch.
-\set ON_ERROR_STOP on
+\\set ON_ERROR_STOP on
 
 UPDATE bank_statement_import_batches b
 SET status = 'APPROVED',
@@ -12,6 +12,16 @@ WHERE b.id = :'batch_id'::uuid
       FROM bank_statement_import_rows r
       WHERE r.batch_id = b.id
   ) = b.expected_row_count
+  -- A matching total alone is not sufficient: enforce a contiguous,
+  -- one-based source sequence independently for every account.
+  AND NOT EXISTS (
+      SELECT 1
+      FROM bank_statement_import_rows r
+      WHERE r.batch_id = b.id
+      GROUP BY r.account_code
+      HAVING MIN(r.source_row_number) <> 1
+          OR MAX(r.source_row_number) <> COUNT(*)
+  )
   AND NOT EXISTS (
       SELECT 1
       FROM bank_statement_import_rows r
