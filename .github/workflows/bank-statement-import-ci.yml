@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bank-statement-import-ci-\${{ github.event.pull_request.number || github.sha }}
+  group: bank-statement-import-ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -83,8 +83,8 @@ jobs:
           chmod +x ./mvnw
           nohup ./mvnw --batch-mode --no-transfer-progress spring-boot:run \
             -Dspring-boot.run.arguments=--server.port=8080 \
-            > "\${RUNNER_TEMP}/fintracker-import-ci-api.log" 2>&1 &
-          echo $! > "\${RUNNER_TEMP}/fintracker-import-ci-api.pid"
+            > "${RUNNER_TEMP}/fintracker-import-ci-api.log" 2>&1 &
+          echo $! > "${RUNNER_TEMP}/fintracker-import-ci-api.pid"
           for attempt in $(seq 1 90); do
             if curl --fail --silent http://127.0.0.1:8080/api/v1/health/ready > /dev/null; then
               echo "Core API and migrated PostgreSQL schema are ready."
@@ -92,7 +92,7 @@ jobs:
             fi
             sleep 2
           done
-          cat "\${RUNNER_TEMP}/fintracker-import-ci-api.log"
+          cat "${RUNNER_TEMP}/fintracker-import-ci-api.log"
           exit 1
       - name: Execute the real psql import and rollback scripts with synthetic data
         env:
@@ -102,7 +102,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bank-statement-import-sql-\${{ github.run_id }}-\${{ github.run_attempt }}
-          path: \${{ runner.temp }}/fintracker-import-ci-api.log
+          name: bank-statement-import-sql-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fintracker-import-ci-api.log
           if-no-files-found: ignore
           retention-days: 14
