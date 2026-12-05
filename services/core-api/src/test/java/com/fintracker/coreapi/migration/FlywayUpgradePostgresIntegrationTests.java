@@ -219,6 +219,8 @@ class FlywayUpgradePostgresIntegrationTests {
             assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "loans", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "scheduled_payments", userId)).isEqualTo(1);
+            assertThat(countForUser(connection, "transactions", userId)).isEqualTo(1);
+            assertThat(countForUser(connection, "bank_statement_import_rows", userId)).isEqualTo(1);
             assertThat(countForLoan(connection, loanId)).isEqualTo(1);
 
             loan.setObject(1, loanId);
