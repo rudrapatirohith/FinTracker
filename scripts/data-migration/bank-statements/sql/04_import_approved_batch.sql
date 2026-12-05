@@ -114,6 +114,25 @@ FROM inserted
 WHERE r.user_id = inserted.user_id
   AND r.source_row_key = inserted.source_row_key;
 
+DO $block$
+DECLARE
+    import_count INTEGER;
+    linked_count INTEGER;
+BEGIN
+    SELECT
+        COUNT(*) FILTER (WHERE disposition = 'IMPORT'),
+        COUNT(*) FILTER (WHERE disposition = 'IMPORT' AND imported_transaction_id IS NOT NULL)
+    INTO import_count, linked_count
+    FROM bank_statement_import_rows
+    WHERE batch_id = :'batch_id'::uuid;
+
+    IF import_count <> linked_count THEN
+        RAISE EXCEPTION 'Imported transaction links % do not match importable source rows %',
+            linked_count, import_count;
+    END IF;
+END
+$block$;
+
 UPDATE bank_statement_import_batches b
 SET status = 'IMPORTED',
     imported_row_count = (
