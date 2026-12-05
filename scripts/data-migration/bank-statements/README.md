@@ -51,8 +51,10 @@ Allowed dispositions:
   income or spending (for example, a payment settling a credit-card balance).
 - `REVIEW`: unresolved. Any remaining review row blocks approval/import.
 
-Allowed transaction types for imported rows are `EXPENSE`, `INCOME`, and
-`REFUND`. Amount columns are unsigned magnitudes; exactly one of debit or
+Allowed transaction types for imported rows are `EXPENSE`, `INCOME`, `REFUND`, and
+`TRANSFER`. Card settlements are retained as neutral transfer events so every
+account-side statement row can be shown without counting the settlement as new
+spending or income. Amount columns are unsigned magnitudes; exactly one of debit or
 credit must be greater than zero. Refunds remain `REFUND`, not income.
 All dates must be actual transaction dates, not statement-cycle labels.
 
