@@ -42,7 +42,7 @@ WHERE r.batch_id=:'batch_id'::uuid AND r.user_id=i.user_id AND r.source_row_key=
 
 WITH inserted AS (
  INSERT INTO monthly_expenses(user_id,expense_name,amount,currency,category,expense_date,payment_method,notes,expense_kind,source_account_code,source_row_key,source_import_batch_id)
- SELECT user_id,raw_description,CASE WHEN transaction_type='REFUND' THEN credit_amount ELSE debit_amount END,currency,category,transaction_date,'BANK_STATEMENT',NULL,
+ SELECT user_id,LEFT(raw_description,255),CASE WHEN transaction_type='REFUND' THEN credit_amount ELSE debit_amount END,currency,category,transaction_date,'BANK_STATEMENT',raw_description,
    CASE WHEN transaction_type='REFUND' THEN 'REFUND' ELSE 'PURCHASE' END,account_code,source_row_key,batch_id
  FROM bank_statement_import_rows WHERE batch_id=:'batch_id'::uuid AND disposition='IMPORT' AND transaction_type IN ('EXPENSE','REFUND')
  RETURNING id,user_id,source_row_key
