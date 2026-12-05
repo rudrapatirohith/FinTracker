@@ -233,7 +233,7 @@ export default function TransactionHistoryPage() {
     exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
   }))
   const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund" && transaction.type !== "Transfer"), displayCurrency)
-  // Refunds offset expenses; internal card settlements are neutral transfers, not spending or income.
+  // Refunds offset expenses; international transfers remain separate from ordinary income and expense totals.
   const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "Transfer")), displayCurrency)
   const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Transfer"), displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
