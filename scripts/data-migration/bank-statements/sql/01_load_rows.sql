@@ -28,6 +28,7 @@ CREATE TEMP TABLE bank_statement_import_load (
     raw_date_text VARCHAR(80) NOT NULL,
     transaction_date DATE,
     raw_description TEXT NOT NULL,
+    raw_source_line TEXT NOT NULL,
     debit_amount NUMERIC(15, 2) NOT NULL,
     credit_amount NUMERIC(15, 2) NOT NULL,
     currency VARCHAR(3) NOT NULL,
@@ -41,7 +42,7 @@ CREATE TEMP TABLE bank_statement_import_load (
 
 INSERT INTO bank_statement_import_rows (
     batch_id, user_id, account_code, source_row_number, source_row_key,
-    statement_section, raw_date_text, transaction_date, raw_description,
+    statement_section, raw_date_text, transaction_date, raw_description, raw_source_line,
     debit_amount, credit_amount, currency, disposition, transaction_type,
     category, classification_reason
 )
@@ -55,6 +56,7 @@ SELECT
     raw_date_text,
     transaction_date,
     raw_description,
+    raw_source_line,
     debit_amount,
     credit_amount,
     currency,
