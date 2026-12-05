@@ -10,8 +10,8 @@ INSERT INTO bank_statement_import_batches (
 )
 VALUES (
     :'user_id'::uuid,
-    :'source_file_sha256',
-    :'normalized_file_sha256',
+    LOWER(:'source_file_sha256'),
+    LOWER(:'normalized_file_sha256'),
     :'source_file_name',
     :'expected_row_count'::integer
 )
