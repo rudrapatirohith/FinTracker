@@ -196,13 +196,16 @@ export default function TransactionHistoryPage() {
           const isExpense = storedType === "EXPENSE"
           const isIncome = storedType === "INCOME"
           const isRefund = storedType === "REFUND"
-          if (!isExpense && !isIncome && !isRefund) return
+          const isTransfer = storedType === "TRANSFER"
+          if (!isExpense && !isIncome && !isRefund && !isTransfer) return
           const accountCode = row.tags?.find((tag) => Object.hasOwn(statementAccountLabels, tag))
           allTransactions.push({
             id: `statement-${row.id}`,
-            type: isExpense ? "Expense" : isIncome ? "Income" : "Refund",
+            type: isExpense ? "Expense" : isIncome ? "Income" : isRefund ? "Refund" : "Transfer",
             category: row.category || "Other",
-            amount: isExpense ? -Math.abs(Number(row.amount)) : Math.abs(Number(row.amount)),
+            amount: isExpense || (isTransfer && row.tags?.includes("DEBIT"))
+              ? -Math.abs(Number(row.amount))
+              : Math.abs(Number(row.amount)),
             currency: row.currency || "USD",
             description: row.description || row.merchant || row.category,
             date: row.transactionDate,
@@ -258,10 +261,10 @@ export default function TransactionHistoryPage() {
     ...transaction,
     exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
   }))
-  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund"), displayCurrency)
-  // Refunds are positive cash movements, but they offset expenses rather than count as income.
-  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount < 0 || transaction.type === "Refund"), displayCurrency)
-  const netTotal = aggregateFinancialAmounts(transactionsWithRates, displayCurrency)
+  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund" && transaction.type !== "Transfer"), displayCurrency)
+  // Refunds offset expenses; internal card settlements are neutral transfers, not spending or income.
+  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "Transfer")), displayCurrency)
+  const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Transfer"), displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
