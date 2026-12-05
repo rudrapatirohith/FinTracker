@@ -13,10 +13,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Verifies a populated PostgreSQL database can advance from V1 to the current V9 schema.
+ * Verifies a populated PostgreSQL database can advance from V1 to the current V10 schema.
  *
  * The test seeds an existing customer/profile after V1, advances through V4,
- * seeds financial and OAuth handoff records, and then applies V5-V9. The final
+ * seeds financial and OAuth handoff records, and then applies V5-V10. The final
  * checks prove identity and ledger data survive, legacy handoffs remain usable,
  * and the later historical-rate and cookie-independent schema changes are present.
  */
@@ -111,12 +111,71 @@ class FlywayUpgradePostgresIntegrationTests {
             handoff.executeUpdate();
         }
 
-        // Apply the remaining production migrations, including V8 and V9.
+        // Apply the remaining production migrations, including historical FX, OAuth, and statement-import schema changes.
         Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
+
+
+        // V10 must support a complete, owner-scoped source row and its imported
+        // transaction without changing any pre-existing financial records.
+        UUID importBatchId = UUID.randomUUID();
+        UUID importedTransactionId = UUID.randomUUID();
+        try (Connection connection = connection();
+                var batch = connection.prepareStatement("""
+                        INSERT INTO bank_statement_import_batches
+                            (id, user_id, source_file_sha256, source_file_name, expected_row_count)
+                        VALUES (?, ?, ?, 'synthetic-test-source.txt', 1)
+                        """);
+                var stagedRow = connection.prepareStatement("""
+                        INSERT INTO bank_statement_import_rows (
+                            batch_id, user_id, account_code, source_row_number, source_row_key,
+                            statement_section, raw_date_text, transaction_date, raw_description,
+                            raw_source_line, debit_amount, credit_amount, currency, disposition,
+                            transaction_type, category, classification_reason
+                        )
+                        VALUES (?, ?, 'BOFA_DEBIT', 1, 'BOFA_DEBIT:000001',
+                                'August 2025', '08/13/25', DATE '2025-08-13',
+                                'Outgoing rent payment', '08/13/25 Zelle rent -$780.00',
+                                780.00, 0.00, 'USD', 'IMPORT', 'EXPENSE', 'Rent',
+                                'Synthetic migration-schema integration fixture')
+                        """);
+                var importedTransaction = connection.prepareStatement("""
+                        INSERT INTO transactions (
+                            id, user_id, type, category, amount, currency, description,
+                            transaction_date, payment_method, tags, source_account_code,
+                            source_row_key, source_import_batch_id
+                        )
+                        VALUES (?, ?, 'Expense', 'Rent', 780.00, 'USD',
+                                'Outgoing rent payment', DATE '2025-08-13', 'BANK_STATEMENT',
+                                ARRAY['BANK_STATEMENT_IMPORT', 'BOFA_DEBIT'],
+                                'BOFA_DEBIT', 'BOFA_DEBIT:000001', ?)
+                        """);
+                var link = connection.prepareStatement("""
+                        UPDATE bank_statement_import_rows
+                        SET imported_transaction_id = ?
+                        WHERE batch_id = ? AND source_row_key = 'BOFA_DEBIT:000001'
+                        """)) {
+            batch.setObject(1, importBatchId);
+            batch.setObject(2, userId);
+            batch.setString(3, "c".repeat(64));
+            batch.executeUpdate();
+
+            stagedRow.setObject(1, importBatchId);
+            stagedRow.setObject(2, userId);
+            stagedRow.executeUpdate();
+
+            importedTransaction.setObject(1, importedTransactionId);
+            importedTransaction.setObject(2, userId);
+            importedTransaction.setObject(3, importBatchId);
+            importedTransaction.executeUpdate();
+
+            link.setObject(1, importedTransactionId);
+            link.setObject(2, importBatchId);
+            assertThat(link.executeUpdate()).isEqualTo(1);
+        }
 
         try (Connection connection = connection();
                 var customer = connection.prepareStatement("""
@@ -152,8 +211,8 @@ class FlywayUpgradePostgresIntegrationTests {
 
             try (var rows = history.executeQuery()) {
                 assertThat(rows.next()).isTrue();
-                assertThat(rows.getInt(1)).isEqualTo(9);
-                assertThat(rows.getString(2)).isEqualTo("9");
+                assertThat(rows.getInt(1)).isEqualTo(10);
+                assertThat(rows.getString(2)).isEqualTo("10");
             }
 
             assertThat(countForUser(connection, "income", userId)).isEqualTo(1);
@@ -190,7 +249,8 @@ class FlywayUpgradePostgresIntegrationTests {
                         WHERE table_schema = 'public'
                           AND table_name IN ('oauth_login_handoffs', 'income', 'monthly_expenses',
                                              'loans', 'loan_payments', 'international_transfers',
-                                             'scheduled_payments', 'transactions', 'password_reset_tokens')
+                                             'scheduled_payments', 'transactions', 'password_reset_tokens',
+                                             'bank_statement_import_batches', 'bank_statement_import_rows')
                         """);
                 var historicalRateColumns = connection.prepareStatement("""
                         SELECT COUNT(*) FROM information_schema.columns
@@ -207,7 +267,7 @@ class FlywayUpgradePostgresIntegrationTests {
                         """)) {
             try (var rows = tables.executeQuery()) {
                 assertThat(rows.next()).isTrue();
-                assertThat(rows.getInt(1)).isEqualTo(9);
+                assertThat(rows.getInt(1)).isEqualTo(11);
             }
             try (var rows = historicalRateColumns.executeQuery()) {
                 assertThat(rows.next()).isTrue();
