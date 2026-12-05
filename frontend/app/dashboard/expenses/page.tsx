@@ -39,6 +39,12 @@ interface MonthlyStats {
   averageByCurrency: Record<string, number>
 }
 
+const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
+  BOFA_DEBIT: "BofA Debit Card",
+  BOFA_CREDIT: "BofA Credit Card",
+  CHASE_CREDIT: "Chase Credit Card",
+}
+
 const EXPENSE_CATEGORIES = [
   "Food & Dining",
   "Transportation",
@@ -200,7 +206,8 @@ export default function ExpenseTrackerPage() {
   }
 
   const monthlyOutflow = aggregateFinancialAmounts(expenses.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
-  const averageEntry = monthlyOutflow.convertedCount > 0 ? monthlyOutflow.total / monthlyOutflow.convertedCount : 0
+  const grossPurchases = aggregateFinancialAmounts(expenses.filter((expense) => expense.expenseKind !== "REFUND"), displayCurrency)
+  const averageEntry = grossPurchases.convertedCount > 0 ? grossPurchases.total / grossPurchases.convertedCount : 0
 
   const goToPreviousMonth = () => {
     setCurrentDate(subMonths(currentDate, 1))
@@ -423,7 +430,7 @@ export default function ExpenseTrackerPage() {
                     <TableCell className="font-medium">{formatDate(expense.date)}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{expense.expenseKind === "REFUND" ? `Refund · ${expense.category}` : expense.category}</Badge>
-                      {expense.sourceAccountCode && <p className="text-xs text-muted-foreground">{expense.sourceAccountCode}</p>}
+                      {expense.sourceAccountCode && <p className="text-xs text-muted-foreground">{STATEMENT_ACCOUNT_LABELS[expense.sourceAccountCode] || expense.sourceAccountCode}</p>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
                     <TableCell className={`text-right font-semibold ${expense.expenseKind === "REFUND" ? "text-green-600" : "text-red-600"}`}>
