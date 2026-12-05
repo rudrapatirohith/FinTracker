@@ -126,8 +126,8 @@ class FlywayUpgradePostgresIntegrationTests {
         try (Connection connection = connection();
                 var batch = connection.prepareStatement("""
                         INSERT INTO bank_statement_import_batches
-                            (id, user_id, source_file_sha256, source_file_name, expected_row_count)
-                        VALUES (?, ?, ?, 'synthetic-test-source.txt', 1)
+                            (id, user_id, source_file_sha256, normalized_file_sha256, source_file_name, expected_row_count)
+                        VALUES (?, ?, ?, ?, 'synthetic-test-source.txt', 1)
                         """);
                 var stagedRow = connection.prepareStatement("""
                         INSERT INTO bank_statement_import_rows (
@@ -161,6 +161,7 @@ class FlywayUpgradePostgresIntegrationTests {
             batch.setObject(1, importBatchId);
             batch.setObject(2, userId);
             batch.setString(3, "c".repeat(64));
+            batch.setString(4, "d".repeat(64));
             batch.executeUpdate();
 
             stagedRow.setObject(1, importBatchId);
