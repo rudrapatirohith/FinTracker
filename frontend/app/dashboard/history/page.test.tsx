@@ -135,6 +135,12 @@ describe("TransactionHistoryPage", () => {
             tags: ["BANK_STATEMENT_IMPORT", "CHASE_CREDIT"],
           },
           {
+            id: "statement-transfer-1", type: "Transfer", category: "Credit Card Payment",
+            amount: 30.00, currency: "USD", description: "Imported card settlement",
+            merchant: "Bank payment", transactionDate: "2026-11-06",
+            tags: ["BANK_STATEMENT_IMPORT", "BOFA_DEBIT", "DEBIT"],
+          },
+          {
             id: "ordinary-transaction-1", type: "Expense", category: "Shopping",
             amount: 99.00, currency: "USD", description: "Ordinary generic transaction",
             merchant: "Other Merchant", transactionDate: "2026-11-09", tags: [],
@@ -164,6 +170,7 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Imported test purchase")).toBeInTheDocument();
     expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
     expect(screen.getByText("Imported test refund")).toBeInTheDocument();
+    expect(screen.getByText("Imported card settlement")).toBeInTheDocument();
     expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
     expect(screen.queryByText("Ordinary generic transaction")).not.toBeInTheDocument();
     // A refund offsets outflow but must not be misreported as earned income.
