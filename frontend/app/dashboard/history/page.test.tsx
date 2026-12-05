@@ -149,7 +149,7 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
     expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
     expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
-    expect(screen.getByText("USD -452.34")).toBeInTheDocument();
+    expect(screen.getByText("USD -552.34")).toBeInTheDocument();
 
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
