@@ -90,6 +90,7 @@ WITH inserted AS (
             WHEN 'EXPENSE' THEN 'Expense'
             WHEN 'INCOME' THEN 'Income'
             WHEN 'REFUND' THEN 'Refund'
+            WHEN 'TRANSFER' THEN 'Transfer'
         END,
         r.category,
         CASE WHEN r.debit_amount > 0 THEN r.debit_amount ELSE r.credit_amount END,
@@ -97,7 +98,8 @@ WITH inserted AS (
         r.raw_description,
         r.transaction_date,
         'BANK_STATEMENT',
-        ARRAY['BANK_STATEMENT_IMPORT', r.account_code],
+        ARRAY['BANK_STATEMENT_IMPORT', r.account_code,
+              CASE WHEN r.debit_amount > 0 THEN 'DEBIT' ELSE 'CREDIT' END],
         r.account_code,
         r.source_row_key,
         r.batch_id
