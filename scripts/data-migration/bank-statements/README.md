@@ -88,6 +88,14 @@ supply the authenticated FinTracker user's UUID, the SHA-256 of the original
 source file, the normalized CSV, a non-sensitive source filename, and the
 independently verified full source row count:
 
+On Windows PowerShell, calculate both hashes and normalize them to lowercase
+(the staging table validates lowercase hexadecimal SHA-256 values):
+
+```powershell
+$sourceHash = (Get-FileHash .\scripts\data-migration\bank-statements\source\bank-statements-source.txt -Algorithm SHA256).Hash.ToLowerInvariant()
+$normalizedHash = (Get-FileHash .\scripts\data-migration\bank-statements\source\normalized-transactions.csv -Algorithm SHA256).Hash.ToLowerInvariant()
+```
+
 ```powershell
 psql "$env:DATABASE_URL" -v user_id="<authenticated-user-uuid>" -v source_file_sha256="<source-file-sha256>" -v normalized_file_sha256="<normalized-csv-sha256>" -v source_file_name="bank-statements-source.txt" -v expected_row_count="<verified-count>"
 ```
