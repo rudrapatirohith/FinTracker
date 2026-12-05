@@ -137,9 +137,9 @@ class FlywayUpgradePostgresIntegrationTests {
                             transaction_type, category, classification_reason
                         )
                         VALUES (?, ?, 'BOFA_DEBIT', 1, 'BOFA_DEBIT:000001',
-                                'August 2025', '08/13/25', DATE '2025-08-13',
-                                'Outgoing rent payment', '08/13/25 Zelle rent -$780.00',
-                                780.00, 0.00, 'USD', 'IMPORT', 'EXPENSE', 'Rent',
+                                'August 2025', '08/13/25', DATE '2026-02-15',
+                                'Synthetic rent payment', '02/15/26 SAMPLE RENT PAYMENT -$1234.56',
+                                1234.56, 0.00, 'USD', 'IMPORT', 'EXPENSE', 'Rent',
                                 'Synthetic migration-schema integration fixture')
                         """);
                 var importedTransaction = connection.prepareStatement("""
@@ -148,8 +148,8 @@ class FlywayUpgradePostgresIntegrationTests {
                             transaction_date, payment_method, tags, source_account_code,
                             source_row_key, source_import_batch_id
                         )
-                        VALUES (?, ?, 'Expense', 'Rent', 780.00, 'USD',
-                                'Outgoing rent payment', DATE '2025-08-13', 'BANK_STATEMENT',
+                        VALUES (?, ?, 'Expense', 'Rent', 1234.56, 'USD',
+                                'Synthetic rent payment', DATE '2026-02-15', 'BANK_STATEMENT',
                                 ARRAY['BANK_STATEMENT_IMPORT', 'BOFA_DEBIT'],
                                 'BOFA_DEBIT', 'BOFA_DEBIT:000001', ?)
                         """);
