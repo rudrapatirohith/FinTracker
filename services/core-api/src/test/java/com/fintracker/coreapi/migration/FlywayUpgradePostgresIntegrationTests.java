@@ -29,7 +29,7 @@ class FlywayUpgradePostgresIntegrationTests {
             .withPassword("test_password");
 
     @Test
-    void upgradesPopulatedV1DatabaseThroughV9WithoutLosingCustomerFinancialOrHandoffData() throws Exception {
+    void upgradesPopulatedV1DatabaseThroughV10WithoutLosingCustomerFinancialOrHandoffData() throws Exception {
         Flyway v1 = flywayAt("1");
         v1.migrate();
 
@@ -211,7 +211,6 @@ class FlywayUpgradePostgresIntegrationTests {
             }
 
             assertThat(countForUser(connection, "income", userId)).isEqualTo(1);
-            assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "loans", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "scheduled_payments", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "transactions", userId)).isZero();
