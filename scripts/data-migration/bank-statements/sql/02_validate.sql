@@ -31,6 +31,32 @@ WHERE batch_id = :'batch_id'::uuid
 GROUP BY account_code
 ORDER BY account_code;
 
+-- Compare each statement section independently with the source-file summary.
+SELECT
+    account_code,
+    statement_section,
+    COUNT(*) AS row_count,
+    SUM(debit_amount) AS debit_total,
+    SUM(credit_amount) AS credit_total,
+    COUNT(*) FILTER (WHERE disposition = 'REVIEW') AS review_count
+FROM bank_statement_import_rows
+WHERE batch_id = :'batch_id'::uuid
+GROUP BY account_code, statement_section
+ORDER BY account_code, statement_section;
+
+-- Must return zero rows: source occurrence numbering should be contiguous
+-- from 1 through the full row count for each account.
+SELECT
+    account_code,
+    COUNT(*) AS row_count,
+    MIN(source_row_number) AS first_row,
+    MAX(source_row_number) AS last_row
+FROM bank_statement_import_rows
+WHERE batch_id = :'batch_id'::uuid
+GROUP BY account_code
+HAVING MIN(source_row_number) <> 1
+    OR MAX(source_row_number) <> COUNT(*);
+
 -- Must return zero rows: duplicate keys, malformed import decisions, or
 -- source rows that already exist in the target transaction table.
 SELECT r.source_row_key, COUNT(*) AS occurrences
