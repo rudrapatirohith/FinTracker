@@ -74,6 +74,40 @@ formed from the account code and the source occurrence number, for example
 10. Verify the inserted transactions against the staging rows and the batch
     reconciliation. Keep the backup until production UI verification passes.
 
+## Operator command sequence
+
+From the repository root, connect to the intended database with `psql` and
+supply the authenticated FinTracker user's UUID, the SHA-256 of the original
+source file, a non-sensitive source filename, and the independently verified
+full source row count:
+
+```powershell
+psql "$env:DATABASE_URL" -v user_id="<authenticated-user-uuid>" -v source_file_sha256="<64-character-sha256>" -v source_file_name="bank-statements-source.txt" -v expected_row_count="<verified-count>"
+```
+
+Inside that same `psql` session, run:
+
+```sql
+\i scripts/data-migration/bank-statements/sql/00_create_batch.sql
+\i scripts/data-migration/bank-statements/sql/01_load_rows.sql
+\i scripts/data-migration/bank-statements/sql/02_validate.sql
+```
+
+The `01_load_rows.sql` file currently expects the local CSV at the path shown
+in its `\\copy` command. Change that path to the exact local file location;
+do not commit the CSV. Review the complete output and every staged row before
+running the approval and import scripts:
+
+```sql
+\i scripts/data-migration/bank-statements/sql/03_approve_batch.sql
+\i scripts/data-migration/bank-statements/sql/04_import_approved_batch.sql
+```
+
+The approval script refuses a count mismatch or any unresolved `REVIEW` row.
+The import script locks the batch and commits the inserted rows and status
+change atomically. To reverse a successfully imported batch, run
+`05_rollback_import.sql` with the same `batch_id` in a new session.
+
 ## Important limitations
 
 This package intentionally does not contain the private transaction CSV.
