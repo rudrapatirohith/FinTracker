@@ -14,6 +14,9 @@ BEGIN
  INTO staged_count,import_count,review_count FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid;
  IF staged_count<>current_setting('fintracker.expected_row_count')::integer THEN RAISE EXCEPTION 'Staged row count mismatch'; END IF;
  IF import_count=0 THEN RAISE EXCEPTION 'Batch has no rows marked for import'; END IF;
+ IF EXISTS(SELECT 1 FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid AND disposition='IMPORT' AND transaction_type NOT IN ('EXPENSE','INCOME','REFUND')) THEN
+   RAISE EXCEPTION 'Only income, expense, and refund rows can be imported';
+ END IF;
  IF review_count<>0 THEN RAISE EXCEPTION 'Batch still contains unresolved rows'; END IF;
  IF EXISTS(SELECT 1 FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid AND disposition='IMPORT'
    AND (imported_income_id IS NOT NULL OR imported_monthly_expense_id IS NOT NULL)) THEN RAISE EXCEPTION 'A source row is already linked'; END IF;
