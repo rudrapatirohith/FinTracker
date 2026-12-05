@@ -54,6 +54,38 @@ WHERE user_id = '$TEST_USER_ID'
 ")"
 test -n "$BATCH_ID"
 
+# Approval must reject a batch whose row count matches but whose source
+# occurrence sequence has a gap (1, 3). This guards against silent omissions.
+GAP_BATCH_ID="$(psql "$DATABASE_URL" -qAtX -v ON_ERROR_STOP=1 -c "
+INSERT INTO bank_statement_import_batches
+  (user_id, source_file_sha256, normalized_file_sha256, source_file_name, expected_row_count)
+VALUES ('$TEST_USER_ID', repeat('e', 64), repeat('f', 64), 'synthetic-gap.txt', 2)
+RETURNING id;
+")"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+INSERT INTO bank_statement_import_rows (
+  batch_id, user_id, account_code, source_row_number, source_row_key,
+  raw_date_text, raw_description, raw_source_line,
+  debit_amount, credit_amount, currency, disposition, classification_reason
+) VALUES
+  ('$GAP_BATCH_ID', '$TEST_USER_ID', 'BOFA_DEBIT', 1, 'BOFA_DEBIT:GAP-1',
+   '01/02/26', 'Gap fixture row one', 'Synthetic row one', 0.01, 0.00,
+   'USD', 'EXCLUDE', 'Approval gap test'),
+  ('$GAP_BATCH_ID', '$TEST_USER_ID', 'BOFA_DEBIT', 3, 'BOFA_DEBIT:GAP-3',
+   '01/04/26', 'Gap fixture row three', 'Synthetic row three', 0.01, 0.00,
+   'USD', 'EXCLUDE', 'Approval gap test');
+"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v batch_id="$GAP_BATCH_ID" -f "$SQL_DIR/03_approve_batch.sql" >/dev/null
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+DO \\$assert\\$
+BEGIN
+  IF (SELECT status FROM bank_statement_import_batches WHERE id = '$GAP_BATCH_ID') <> 'STAGED' THEN
+    RAISE EXCEPTION 'Approval accepted a source-row sequence with a gap';
+  END IF;
+END
+\\$assert\\$;
+"
+
 # A second batch deliberately reuses a source-row key. Importing the first
 # batch must not attach its canonical record to the second batch's staging row.
 OTHER_BATCH_ID="$(psql "$DATABASE_URL" -qAtX -v ON_ERROR_STOP=1 -c "
