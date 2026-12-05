@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
-import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getTodayDateString } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
@@ -61,6 +61,7 @@ export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
@@ -121,6 +122,29 @@ export default function ExpenseTrackerPage() {
           expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode,
         }))
       setExpenses(monthExpenses)
+
+      // Resolve historical rates for imported USD rows without changing their stored source amounts.
+      const missingRateDates = Array.from(new Set(monthExpenses
+        .filter((expense) => !isValidExchangeRate(Number(expense.exchangeRate)) &&
+          (expense.currency.toUpperCase() === "USD" || expense.currency.toUpperCase() === "INR"))
+        .map((expense) => expense.date.slice(0, 10))))
+      void Promise.all(missingRateDates.map(async (date) => {
+        try {
+          const result = await getHistoricalExchangeRate(date)
+          return [date, result.rate] as const
+        } catch (rateError) {
+          console.warn("Historical USD/INR rate unavailable for " + date + ":", rateError)
+          return null
+        }
+      })).then((rateResults) => {
+        setHistoricalRates((previous) => {
+          const next = { ...previous }
+          for (const result of rateResults) {
+            if (result) next[result[0]] = result[1]
+          }
+          return next
+        })
+      })
     } catch (error) {
       console.error("Error fetching expenses:", error)
       setExpenses([])
@@ -205,8 +229,12 @@ export default function ExpenseTrackerPage() {
     }
   }
 
-  const monthlyOutflow = aggregateFinancialAmounts(expenses.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
-  const grossPurchases = aggregateFinancialAmounts(expenses.filter((expense) => expense.expenseKind !== "REFUND"), displayCurrency)
+  const expensesWithRates = expenses.map((expense) => ({
+    ...expense,
+    exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)],
+  }))
+  const monthlyOutflow = aggregateFinancialAmounts(expensesWithRates.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
+  const grossPurchases = aggregateFinancialAmounts(expensesWithRates.filter((expense) => expense.expenseKind !== "REFUND"), displayCurrency)
   const averageEntry = grossPurchases.convertedCount > 0 ? grossPurchases.total / grossPurchases.convertedCount : 0
 
   const goToPreviousMonth = () => {
@@ -370,7 +398,7 @@ export default function ExpenseTrackerPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(monthlyOutflow.total, displayCurrency)}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} older record(s) lack a saved rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} record(s) have no available historical rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
         <Card>
@@ -434,7 +462,7 @@ export default function ExpenseTrackerPage() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
                     <TableCell className={`text-right font-semibold ${expense.expenseKind === "REFUND" ? "text-green-600" : "text-red-600"}`}>
-                      {expense.expenseKind === "REFUND" ? "+" : "-"}{formatFinancialAmount({ ...expense, amount: Math.abs(expense.amount) }, displayCurrency)}
+                      {expense.expenseKind === "REFUND" ? "+" : "-"}{formatFinancialAmount({ ...expense, amount: Math.abs(expense.amount), exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] }, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <Button
