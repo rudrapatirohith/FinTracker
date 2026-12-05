@@ -35,7 +35,7 @@ interface Transaction {
   inrEquivalent?: number | null
 }
 
-const transactionTypes = ["All", "Income", "Expense", "Transfer", "Loan Payment", "International Transfer"]
+const transactionTypes = ["All", "Income", "Expense", "Refund", "Transfer", "Loan Payment", "International Transfer"]
 
 // Keep these values aligned with the category values persisted by the
 // financial workspaces. Filtering uses exact category equality, so display
@@ -65,7 +65,7 @@ type TransferHistoryRow = { id: string; amountSent: number; currencySent: string
 type LoanHistoryRow = { id: string; loanName: string }
 type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentDate: string }
 type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentName: string; dueDate: string; recipient: string | null; status: string }
-type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }
+type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }\ntype BankStatementTransactionRow = { id: string; type: string; category: string; amount: number; currency: string; description: string | null; merchant: string | null; transactionDate: string; tags: string[] | null }
 
 export default function TransactionHistoryPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
@@ -124,12 +124,12 @@ export default function TransactionHistoryPage() {
       return
     }
     try {
-      const [incomePage, transferPage, loanPage, scheduledPage, expensePage] = await Promise.all([
+      const [incomePage, transferPage, loanPage, scheduledPage, expensePage, statementPage] = await Promise.all([
         apiGetAllPages<IncomeHistoryRow>(`${API.income}?sort=date,desc`, accessToken),
         apiGetAllPages<TransferHistoryRow>(`${API.transfers}?sort=transferDate,desc`, accessToken),
         apiGetAllPages<LoanHistoryRow>(`${API.loans}?sort=createdAt,desc`, accessToken),
         apiGetAllPages<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?sort=dueDate,desc`, accessToken),
-        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken),
+        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken),\n        apiGetAllPages<BankStatementTransactionRow>(`${API.transactions}?sort=transactionDate,desc`, accessToken),
       ])
 
       // Loan payments are nested under their parent loan so the API can enforce
@@ -177,6 +177,37 @@ export default function TransactionHistoryPage() {
         description: expense.notes || expense.expenseName || `${expense.category || "General"} expense`,
         date: expense.expenseDate, status: "Paid",
       }))
+
+      // Statement-import rows are stored in the generic transaction ledger.
+      // Only rows carrying the import marker are added here; other generic
+      // transaction records are intentionally left alone to avoid duplicating
+      // canonical income/expense workflows already represented above.
+      const statementAccountLabels: Record<string, string> = {
+        BOFA_DEBIT: "BofA Debit Card",
+        BOFA_CREDIT: "BofA Credit Card",
+        CHASE_CREDIT: "Chase Credit Card",
+      }
+      statementPage
+        .filter((row) => row.tags?.includes("BANK_STATEMENT_IMPORT"))
+        .forEach((row) => {
+          const storedType = row.type.trim().toUpperCase()
+          const isExpense = storedType === "EXPENSE"
+          const isIncome = storedType === "INCOME"
+          const isRefund = storedType === "REFUND"
+          if (!isExpense && !isIncome && !isRefund) return
+          const accountCode = row.tags?.find((tag) => Object.hasOwn(statementAccountLabels, tag))
+          allTransactions.push({
+            id: `statement-${row.id}`,
+            type: isExpense ? "Expense" : isIncome ? "Income" : "Refund",
+            category: row.category || "Other",
+            amount: isExpense ? -Math.abs(Number(row.amount)) : Math.abs(Number(row.amount)),
+            currency: row.currency || "USD",
+            description: row.description || row.merchant || row.category,
+            date: row.transactionDate,
+            source: accountCode ? statementAccountLabels[accountCode] : "Bank statement",
+            status: "Imported",
+          })
+        })
 
       allTransactions.sort((left, right) => right.date.localeCompare(left.date))
 
