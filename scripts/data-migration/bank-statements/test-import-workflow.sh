@@ -43,15 +43,14 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f "$SQL_DIR/01_load_rows.sql" \
   -f "$SQL_DIR/02_validate.sql" \
   -f "$SQL_DIR/02_export_preview.sql" \
-  -f "$SQL_DIR/03_approve_batch.sql" \
-  -f "$SQL_DIR/04_import_approved_batch.sql"
+  -f "$SQL_DIR/03_approve_batch.sql"
 
 BATCH_ID="$(psql "$DATABASE_URL" -AtX -v ON_ERROR_STOP=1 -c "
 SELECT id::text FROM bank_statement_import_batches
 WHERE user_id = '$TEST_USER_ID'
   AND source_file_sha256 = '$SOURCE_HASH'
   AND normalized_file_sha256 = '$NORMALIZED_HASH'
-  AND status = 'IMPORTED';
+  AND status = 'APPROVED';
 ")"
 test -n "$BATCH_ID"
 
@@ -76,6 +75,8 @@ INSERT INTO bank_statement_import_rows (
   NULL, 'Must remain unlinked to the first batch'
 );
 "
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v batch_id="$BATCH_ID" -f "$SQL_DIR/04_import_approved_batch.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
 DO \$assert\$
