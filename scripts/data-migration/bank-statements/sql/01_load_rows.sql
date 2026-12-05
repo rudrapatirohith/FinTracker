@@ -7,7 +7,7 @@ BEGIN;
 
 SELECT set_config('fintracker.batch_id', :'batch_id', false);
 
-DO $
+DO $block$
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -18,7 +18,7 @@ BEGIN
         RAISE EXCEPTION 'Batch is missing or is not in STAGED state';
     END IF;
 END
-$$;
+$block$;
 
 CREATE TEMP TABLE bank_statement_import_load (
     account_code VARCHAR(30) NOT NULL,
