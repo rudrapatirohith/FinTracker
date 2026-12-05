@@ -90,11 +90,11 @@ the source occurrence number, for example
 
 From the repository root, connect to the intended database with `psql` and
 supply the authenticated FinTracker user's UUID, the SHA-256 of the original
-source file, a non-sensitive source filename, and the independently verified
-full source row count:
+source file, the normalized CSV, a non-sensitive source filename, and the
+independently verified full source row count:
 
 ```powershell
-psql "$env:DATABASE_URL" -v user_id="<authenticated-user-uuid>" -v source_file_sha256="<64-character-sha256>" -v source_file_name="bank-statements-source.txt" -v expected_row_count="<verified-count>"
+psql "$env:DATABASE_URL" -v user_id="<authenticated-user-uuid>" -v source_file_sha256="<source-file-sha256>" -v normalized_file_sha256="<normalized-csv-sha256>" -v source_file_name="bank-statements-source.txt" -v expected_row_count="<verified-count>"
 ```
 
 Inside that same `psql` session, run:
