@@ -14,7 +14,7 @@ belongs in the Python AI service workstream.
   reconciliation and classification preview has been reviewed and explicitly
   approved by the account owner.
 - Do not import a credit-card payment from the checking account as a second
-  expense. Preserve each account-side payment as a neutral `TRANSFER` event;
+  expense. Preserve each account-side payment as a staging-only `EXCLUDE` row;
   the underlying credit-card purchases are the spending events.
 - Preserve every statement row in staging. An `EXCLUDE` row is still retained
   for reconciliation and audit.
@@ -46,16 +46,12 @@ Allowed account codes:
 
 Allowed dispositions:
 
-- `IMPORT`: a classified financial event to be inserted into
-  `transactions`.
+- `IMPORT`: a classified financial event to be inserted into the existing `income` or `monthly_expenses` table.
 - `EXCLUDE`: a statement row retained for reconciliation but not counted as
   income or spending (for example, a non-transaction statement line).
 - `REVIEW`: unresolved. Any remaining review row blocks approval/import.
 
-Allowed transaction types for imported rows are `EXPENSE`, `INCOME`, `REFUND`, and
-`TRANSFER`. Card settlements are retained as neutral transfer events so every
-account-side statement row can be shown without counting the settlement as new
-spending, income, or net change. Amount columns are unsigned magnitudes; exactly one of debit or
+Allowed import types are `EXPENSE`, `INCOME`, and `REFUND`. Expenses and refunds become `monthly_expenses`; income becomes `income`. Refund amounts stay positive in storage with `expense_kind=REFUND`, and reporting subtracts them from outflow. Card settlements remain staged as `EXCLUDE` rows, so they reconcile without becoming income or spending. Amount columns are unsigned magnitudes; exactly one of debit or
 credit must be greater than zero. Refunds remain `REFUND`, not income.
 All dates must be actual transaction dates, not statement-cycle labels.
 
