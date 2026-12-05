@@ -137,7 +137,7 @@ class FlywayUpgradePostgresIntegrationTests {
                             transaction_type, category, classification_reason
                         )
                         VALUES (?, ?, 'BOFA_DEBIT', 1, 'BOFA_DEBIT:000001',
-                                'August 2025', '08/13/25', DATE '2026-02-15',
+                                'February 2026', '02/15/26', DATE '2026-02-15',
                                 'Synthetic rent payment', '02/15/26 SAMPLE RENT PAYMENT -$1234.56',
                                 1234.56, 0.00, 'USD', 'IMPORT', 'EXPENSE', 'Rent',
                                 'Synthetic migration-schema integration fixture')
