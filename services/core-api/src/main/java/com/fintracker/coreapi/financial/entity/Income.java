@@ -44,6 +44,9 @@ public class Income {
     @Column(columnDefinition = "text")
     private String description;
 
+    @Column(name = "source_account_code", length = 30)
+    private String sourceAccountCode;
+
     @Column(name = "date", nullable = false)
     private LocalDate date;
 
@@ -123,6 +126,8 @@ public class Income {
     public String getDescription() {
         return description;
     }
+
+    public String getSourceAccountCode() { return sourceAccountCode; }
 
     public LocalDate getDate() {
         return date;
