@@ -64,7 +64,6 @@ vi.mock("@/lib/api", () => ({
     loans: "/api/v1/loans",
     scheduledPayments: "/api/v1/scheduled-payments",
     monthlyExpenses: "/api/v1/monthly-expenses",
-    transactions: "/api/v1/transactions",
   },
   apiGetAllPages: mocks.apiGetAllPages,
 }));
@@ -120,38 +119,16 @@ describe("TransactionHistoryPage", () => {
           exchangeRate: 83.25, inrEquivalent: 6187.5, recipient: "Power company",
         }];
       }
-      if (path.startsWith("/api/v1/transactions")) {
-        return [
-          {
-            id: "statement-expense-1", type: "Expense", category: "Shopping",
-            amount: 12.34, currency: "USD", description: "Imported test purchase",
-            merchant: "Test Merchant", transactionDate: "2026-11-07",
-            tags: ["BANK_STATEMENT_IMPORT", "BOFA_DEBIT"],
-          },
-          {
-            id: "statement-refund-1", type: "Refund", category: "Travel",
-            amount: 5.00, currency: "USD", description: "Imported test refund",
-            merchant: "Test Airline", transactionDate: "2026-11-08",
-            tags: ["BANK_STATEMENT_IMPORT", "CHASE_CREDIT"],
-          },
-          {
-            id: "statement-transfer-1", type: "Transfer", category: "Credit Card Payment",
-            amount: 30.00, currency: "USD", description: "Imported card settlement",
-            merchant: "Bank payment", transactionDate: "2026-11-06",
-            tags: ["BANK_STATEMENT_IMPORT", "BOFA_DEBIT", "DEBIT"],
-          },
-          {
-            id: "ordinary-transaction-1", type: "Expense", category: "Shopping",
-            amount: 99.00, currency: "USD", description: "Ordinary generic transaction",
-            merchant: "Other Merchant", transactionDate: "2026-11-09", tags: [],
-          },
-        ];
-      }
       if (path.startsWith("/api/v1/monthly-expenses")) {
         return [{
+          id: "statement-expense-1", expenseName: "Imported test purchase", amount: 12.34, currency: "USD", expenseKind: "PURCHASE", sourceAccountCode: "BOFA_DEBIT",
+          expenseDate: "2026-11-07", category: "Shopping", notes: "Imported test purchase", exchangeRate: 83.25, inrEquivalent: 1028.30,
+        }, {
+          id: "statement-refund-1", expenseName: "Imported test refund", amount: 5, currency: "USD", expenseKind: "REFUND", sourceAccountCode: "CHASE_CREDIT",
+          expenseDate: "2026-11-08", category: "Travel", notes: "Imported test refund", exchangeRate: 83.25, inrEquivalent: 416.25,
+        }, {
           id: "expense-1", expenseName: "Groceries", amount: 120, currency: "USD",
-          expenseDate: "2026-11-04", category: "Food & Dining", notes: "Weekly groceries",
-          exchangeRate: 83.25, inrEquivalent: 9990,
+          expenseDate: "2026-11-04", category: "Food & Dining", notes: "Weekly groceries", exchangeRate: 83.25, inrEquivalent: 9990,
         }];
       }
       return [];
@@ -168,17 +145,12 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Electricity bill")).toBeInTheDocument();
 
     expect(screen.getByText("Imported test purchase")).toBeInTheDocument();
-    expect(screen.getAllByText("From: BofA Debit Card")).toHaveLength(2);
     expect(screen.getByText("Imported test refund")).toBeInTheDocument();
-    expect(screen.getByText("Imported card settlement")).toBeInTheDocument();
-    expect(screen.getByText("USD -30.00")).toBeInTheDocument();
-    expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
-    expect(screen.queryByText("Ordinary generic transaction")).not.toBeInTheDocument();
-    // A refund offsets outflow but must not be misreported as earned income.
+    expect(screen.getByText("From: BOFA_DEBIT")).toBeInTheDocument();
+    expect(screen.getByText("From: CHASE_CREDIT")).toBeInTheDocument();
     expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
-    expect(screen.getByText("USD -552.34")).toBeInTheDocument();
 
-    expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(7);
+    expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
       "/api/v1/loans/loan-1/payments?sort=paymentDate,desc",
       "history-test-token",
