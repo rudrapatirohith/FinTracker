@@ -4,6 +4,7 @@
 INSERT INTO bank_statement_import_batches (
     user_id,
     source_file_sha256,
+    normalized_file_sha256,
     source_file_name,
     expected_row_count
 )
@@ -16,8 +17,8 @@ VALUES (
 )
 ON CONFLICT DO NOTHING;
 
--- Reusing a source hash returns the original batch. Later scripts reject
--- batches that have already been imported or rolled back.
+-- Reusing the same source and normalized hashes returns the active/imported
+-- batch. A rolled-back batch is excluded so a corrected retry can be created.
 SELECT id::text AS batch_id, status, expected_row_count
 FROM bank_statement_import_batches
 WHERE user_id = :'user_id'::uuid
