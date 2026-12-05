@@ -91,7 +91,7 @@ CREATE TABLE bank_statement_import_rows (
     CONSTRAINT chk_bank_statement_import_rows_type
         CHECK (
             transaction_type IS NULL
-            OR transaction_type IN ('EXPENSE', 'INCOME', 'REFUND')
+            OR transaction_type IN ('EXPENSE', 'INCOME', 'REFUND', 'TRANSFER')
         ),
     CONSTRAINT chk_bank_statement_import_rows_importable_fields
         CHECK (
