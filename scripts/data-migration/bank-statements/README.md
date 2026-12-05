@@ -23,6 +23,13 @@ belongs in the Python AI service workstream.
 
 ## Source layout
 
+Create the local directories before preparing the private CSV:
+
+```powershell
+New-Item -ItemType Directory -Force scripts/data-migration/bank-statements/source
+New-Item -ItemType Directory -Force scripts/data-migration/bank-statements/reports
+```
+
 The local-only file `source/normalized-transactions.csv` must have these
 columns, in this order:
 
@@ -49,8 +56,10 @@ Allowed transaction types for imported rows are `EXPENSE`, `INCOME`, and
 credit must be greater than zero. Refunds remain `REFUND`, not income.
 All dates must be actual transaction dates, not statement-cycle labels.
 
-The row key must be stable and unique per user. For this one-time file it is
-formed from the account code and the source occurrence number, for example
+The row number must be a stable, one-based sequence across the entire account
+file (not reset at each statement section). The row key must be stable and
+unique per user. For this one-time file it is formed from the account code and
+the source occurrence number, for example
 `BOFA_DEBIT:000001`. Do not deduplicate based only on merchant/date/amount.
 
 ## Execution sequence
