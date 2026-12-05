@@ -186,7 +186,7 @@ class FlywayUpgradePostgresIntegrationTests {
                         WHERE u.id = ?
                         """);
                 var history = connection.prepareStatement("""
-                        SELECT COUNT(*), MAX(version) FROM flyway_schema_history
+                        SELECT COUNT(*), MAX(version::integer) FROM flyway_schema_history
                         WHERE success = TRUE AND version IS NOT NULL
                         """);
                 var loan = connection.prepareStatement("SELECT exchange_rate FROM loans WHERE id = ?");
