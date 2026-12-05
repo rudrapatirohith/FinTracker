@@ -65,7 +65,8 @@ type TransferHistoryRow = { id: string; amountSent: number; currencySent: string
 type LoanHistoryRow = { id: string; loanName: string }
 type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentDate: string }
 type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentName: string; dueDate: string; recipient: string | null; status: string }
-type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }\ntype BankStatementTransactionRow = { id: string; type: string; category: string; amount: number; currency: string; description: string | null; merchant: string | null; transactionDate: string; tags: string[] | null }
+type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }
+type BankStatementTransactionRow = { id: string; type: string; category: string; amount: number; currency: string; description: string | null; merchant: string | null; transactionDate: string; tags: string[] | null }
 
 export default function TransactionHistoryPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
@@ -129,7 +130,8 @@ export default function TransactionHistoryPage() {
         apiGetAllPages<TransferHistoryRow>(`${API.transfers}?sort=transferDate,desc`, accessToken),
         apiGetAllPages<LoanHistoryRow>(`${API.loans}?sort=createdAt,desc`, accessToken),
         apiGetAllPages<ScheduledPaymentHistoryRow>(`${API.scheduledPayments}?sort=dueDate,desc`, accessToken),
-        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken),\n        apiGetAllPages<BankStatementTransactionRow>(`${API.transactions}?sort=transactionDate,desc`, accessToken),
+        apiGetAllPages<MonthlyExpenseHistoryRow>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken),
+        apiGetAllPages<BankStatementTransactionRow>(`${API.transactions}?sort=transactionDate,desc`, accessToken),
       ])
 
       // Loan payments are nested under their parent loan so the API can enforce
@@ -256,8 +258,9 @@ export default function TransactionHistoryPage() {
     ...transaction,
     exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
   }))
-  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0), displayCurrency)
-  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount < 0), displayCurrency)
+  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund"), displayCurrency)
+  // Refunds are positive cash movements, but they offset expenses rather than count as income.
+  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount < 0 || transaction.type === "Refund"), displayCurrency)
   const netTotal = aggregateFinancialAmounts(transactionsWithRates, displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
