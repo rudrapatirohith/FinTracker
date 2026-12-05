@@ -9,6 +9,7 @@ CREATE TABLE bank_statement_import_batches (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
     source_file_sha256 CHAR(64) NOT NULL,
+    normalized_file_sha256 CHAR(64) NOT NULL,
     source_file_name TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'STAGED',
     expected_row_count INTEGER NOT NULL,
@@ -23,6 +24,8 @@ CREATE TABLE bank_statement_import_batches (
         UNIQUE (id, user_id),
     CONSTRAINT chk_bank_statement_import_batches_source_hash
         CHECK (length(source_file_sha256) = 64 AND source_file_sha256 ~ '^[0-9a-f]{64}'),
+    CONSTRAINT chk_bank_statement_import_batches_normalized_hash
+        CHECK (length(normalized_file_sha256) = 64 AND normalized_file_sha256 ~ '^[0-9a-f]{64}'),
     CONSTRAINT chk_bank_statement_import_batches_status
         CHECK (status IN ('STAGED', 'APPROVED', 'IMPORTED', 'ROLLED_BACK')),
     CONSTRAINT chk_bank_statement_import_batches_expected_rows
@@ -32,7 +35,7 @@ CREATE TABLE bank_statement_import_batches (
 );
 
 CREATE UNIQUE INDEX uq_bank_statement_import_batches_active_source
-    ON bank_statement_import_batches(user_id, source_file_sha256)
+    ON bank_statement_import_batches(user_id, source_file_sha256, normalized_file_sha256)
     WHERE status <> 'ROLLED_BACK';
 
 CREATE TABLE bank_statement_import_rows (
