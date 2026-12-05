@@ -38,6 +38,10 @@ BEGIN
             staged_count, current_setting('fintracker.expected_row_count')::integer;
     END IF;
 
+    IF import_count = 0 THEN
+        RAISE EXCEPTION 'Batch has no rows marked for import';
+    END IF;
+
     IF review_count <> 0 THEN
         RAISE EXCEPTION 'Batch still contains % unresolved rows', review_count;
     END IF;
