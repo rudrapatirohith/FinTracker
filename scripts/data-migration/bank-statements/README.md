@@ -79,7 +79,7 @@ the source occurrence number, for example
 9. Run the transactional import script once. It must reject a batch that is
    not approved, has unresolved rows, has count mismatches, or has already
    been imported.
-10. Verify the inserted transactions against the staging rows and the batch
+10. Verify the inserted income and expense records against the staging rows and the batch
     reconciliation. Keep the backup until production UI verification passes.
 
 ## Operator command sequence
