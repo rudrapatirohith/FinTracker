@@ -91,11 +91,12 @@ Inside that same `psql` session, run:
 \i scripts/data-migration/bank-statements/sql/00_create_batch.sql
 \i scripts/data-migration/bank-statements/sql/01_load_rows.sql
 \i scripts/data-migration/bank-statements/sql/02_validate.sql
+\i scripts/data-migration/bank-statements/sql/02_export_preview.sql
 ```
 
 The `01_load_rows.sql` file currently expects the local CSV at the path shown
 in its `\copy` command. Change that path to the exact local file location;
-do not commit the CSV. Review the complete output and every staged row before
+do not commit the CSV. Open the generated local CSV in the reports directory and review every staged row before
 running the approval and import scripts:
 
 ```sql
