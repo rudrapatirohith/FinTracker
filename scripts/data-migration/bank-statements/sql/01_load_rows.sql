@@ -5,12 +5,14 @@
 
 BEGIN;
 
-DO $$
+SELECT set_config('fintracker.batch_id', :'batch_id', false);
+
+DO $
 BEGIN
     IF NOT EXISTS (
         SELECT 1
         FROM bank_statement_import_batches
-        WHERE id = :'batch_id'::uuid
+        WHERE id = current_setting('fintracker.batch_id')::uuid
           AND status = 'STAGED'
     ) THEN
         RAISE EXCEPTION 'Batch is missing or is not in STAGED state';
