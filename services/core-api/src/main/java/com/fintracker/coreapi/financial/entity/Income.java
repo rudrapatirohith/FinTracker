@@ -127,7 +127,9 @@ public class Income {
         return description;
     }
 
-    public String getSourceAccountCode() { return sourceAccountCode; }
+    public String getSourceAccountCode() {
+        return sourceAccountCode;
+    }
 
     public LocalDate getDate() {
         return date;
