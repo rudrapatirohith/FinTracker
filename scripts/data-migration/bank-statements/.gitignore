@@ -1,0 +1,5 @@
+# Contains private financial transaction data; never commit.
+source/
+*.csv
+*.dump
+*.sql.local
