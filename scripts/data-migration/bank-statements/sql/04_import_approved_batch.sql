@@ -16,7 +16,7 @@ SELECT set_config('fintracker.batch_id', :'batch_id', false);
 SELECT set_config('fintracker.expected_row_count', :'expected_row_count', false);
 SELECT set_config('fintracker.batch_status', :'status', false);
 
-DO $
+DO $block$
 DECLARE
     staged_count INTEGER;
     import_count INTEGER;
@@ -63,7 +63,7 @@ BEGIN
         RAISE EXCEPTION 'A source row key already exists in transactions; refusing duplicate import';
     END IF;
 END
-$$;
+$block$;
 
 WITH inserted AS (
     INSERT INTO transactions (
