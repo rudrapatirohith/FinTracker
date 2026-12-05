@@ -113,4 +113,33 @@ CREATE INDEX idx_bank_statement_import_rows_user_date
     ON bank_statement_import_rows(user_id, transaction_date DESC)
     WHERE transaction_date IS NOT NULL;
 
+
+-- Imported statement transactions remain in the existing transaction stream.
+-- These nullable columns distinguish them from manually entered transactions
+-- and preserve their originating account and staging row for audit/replay.
+ALTER TABLE transactions
+    ADD COLUMN source_account_code VARCHAR(30),
+    ADD COLUMN source_row_key VARCHAR(160),
+    ADD COLUMN source_import_batch_id UUID;
+
+ALTER TABLE transactions
+    ADD CONSTRAINT fk_transactions_statement_import_batch_owner
+        FOREIGN KEY (source_import_batch_id, user_id)
+        REFERENCES bank_statement_import_batches(id, user_id)
+        ON DELETE RESTRICT,
+    ADD CONSTRAINT chk_transactions_statement_import_metadata
+        CHECK (
+            (source_account_code IS NULL AND source_row_key IS NULL AND source_import_batch_id IS NULL)
+            OR
+            (
+                source_account_code IN ('BOFA_DEBIT', 'BOFA_CREDIT', 'CHASE_CREDIT')
+                AND source_row_key IS NOT NULL
+                AND source_import_batch_id IS NOT NULL
+            )
+        );
+
+CREATE UNIQUE INDEX uq_transactions_user_statement_source_row
+    ON transactions(user_id, source_row_key)
+    WHERE source_row_key IS NOT NULL;
+
 -- These tables are migration/audit infrastructure, not user-facing endpoints.
