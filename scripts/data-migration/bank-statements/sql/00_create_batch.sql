@@ -29,7 +29,7 @@ ORDER BY created_at DESC
 LIMIT 1
 \gset
 
-SELECT expected_row_count = :'expected_row_count'::integer AS expected_count_matches
+SELECT CASE WHEN expected_row_count = :'expected_row_count'::integer THEN 'true' ELSE 'false' END AS expected_count_matches
 FROM bank_statement_import_batches
 WHERE id = :'batch_id'::uuid
 \gset
@@ -37,7 +37,7 @@ WHERE id = :'batch_id'::uuid
 \if :expected_count_matches
 \else
     \echo 'ERROR: The existing batch has a different expected row count.'
-    \quit
+    \quit 1
 \endif
 
 \echo 'Bank statement batch:' :batch_id
