@@ -36,7 +36,6 @@ export const API = {
   loans: "/api/v1/loans",
   transfers: "/api/v1/international-transfers",
   scheduledPayments: "/api/v1/scheduled-payments",
-  transactions: "/api/v1/transactions",
   dashboardSummary: "/api/v1/dashboard/summary",
   analyticsCategories: "/api/v1/analytics/categories",
   analyticsMonthlyTrends: "/api/v1/analytics/monthly-trends",
