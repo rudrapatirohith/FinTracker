@@ -56,7 +56,7 @@ public class FinancialReportingRepository {
                 SELECT expense_date AS event_date, 'MONTHLY_EXPENSE' AS metric,
                        COALESCE(NULLIF(BTRIM(category), ''), 'Uncategorized') AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
-                       amount
+                       CASE WHEN expense_kind = 'REFUND' THEN -amount ELSE amount END AS amount
                 FROM monthly_expenses
                 WHERE user_id = ?
 

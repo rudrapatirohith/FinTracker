@@ -30,11 +30,19 @@ interface Expense {
   createdAt: string
   exchangeRate: number | null
   inrEquivalent: number | null
+  expenseKind?: string
+  sourceAccountCode?: string | null
 }
 
 interface MonthlyStats {
   spentByCurrency: Record<string, number>
   averageByCurrency: Record<string, number>
+}
+
+const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
+  BOFA_DEBIT: "BofA Debit Card",
+  BOFA_CREDIT: "BofA Credit Card",
+  CHASE_CREDIT: "Chase Credit Card",
 }
 
 const EXPENSE_CATEGORIES = [
@@ -99,7 +107,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
-        exchangeRate: number | null; inrEquivalent: number | null
+        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -110,6 +118,7 @@ export default function ExpenseTrackerPage() {
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
           exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
+          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode,
         }))
       setExpenses(monthExpenses)
     } catch (error) {
@@ -196,8 +205,9 @@ export default function ExpenseTrackerPage() {
     }
   }
 
-  const monthlyOutflow = aggregateFinancialAmounts(expenses, displayCurrency)
-  const averageEntry = monthlyOutflow.convertedCount > 0 ? monthlyOutflow.total / monthlyOutflow.convertedCount : 0
+  const monthlyOutflow = aggregateFinancialAmounts(expenses.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
+  const grossPurchases = aggregateFinancialAmounts(expenses.filter((expense) => expense.expenseKind !== "REFUND"), displayCurrency)
+  const averageEntry = grossPurchases.convertedCount > 0 ? grossPurchases.total / grossPurchases.convertedCount : 0
 
   const goToPreviousMonth = () => {
     setCurrentDate(subMonths(currentDate, 1))
@@ -419,11 +429,12 @@ export default function ExpenseTrackerPage() {
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{formatDate(expense.date)}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{expense.category}</Badge>
+                      <Badge variant="outline">{expense.expenseKind === "REFUND" ? `Refund · ${expense.category}` : expense.category}</Badge>
+                      {expense.sourceAccountCode && <p className="text-xs text-muted-foreground">{STATEMENT_ACCOUNT_LABELS[expense.sourceAccountCode] || expense.sourceAccountCode}</p>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
-                    <TableCell className="text-right font-semibold text-red-600">
-                      {formatFinancialAmount(expense, displayCurrency)}
+                    <TableCell className={`text-right font-semibold ${expense.expenseKind === "REFUND" ? "text-green-600" : "text-red-600"}`}>
+                      {expense.expenseKind === "REFUND" ? "+" : "-"}{formatFinancialAmount({ ...expense, amount: Math.abs(expense.amount) }, displayCurrency)}
                     </TableCell>
                     <TableCell>
                       <Button

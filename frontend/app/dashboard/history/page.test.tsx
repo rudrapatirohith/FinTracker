@@ -121,9 +121,14 @@ describe("TransactionHistoryPage", () => {
       }
       if (path.startsWith("/api/v1/monthly-expenses")) {
         return [{
+          id: "statement-expense-1", expenseName: "Imported test purchase", amount: 12.34, currency: "USD", expenseKind: "PURCHASE", sourceAccountCode: "BOFA_DEBIT",
+          expenseDate: "2026-11-07", category: "Shopping", notes: "Imported test purchase", exchangeRate: 83.25, inrEquivalent: 1028.30,
+        }, {
+          id: "statement-refund-1", expenseName: "Imported test refund", amount: 5, currency: "USD", expenseKind: "REFUND", sourceAccountCode: "CHASE_CREDIT",
+          expenseDate: "2026-11-08", category: "Travel", notes: "Imported test refund", exchangeRate: 83.25, inrEquivalent: 416.25,
+        }, {
           id: "expense-1", expenseName: "Groceries", amount: 120, currency: "USD",
-          expenseDate: "2026-11-04", category: "Food & Dining", notes: "Weekly groceries",
-          exchangeRate: 83.25, inrEquivalent: 9990,
+          expenseDate: "2026-11-04", category: "Food & Dining", notes: "Weekly groceries", exchangeRate: 83.25, inrEquivalent: 9990,
         }];
       }
       return [];
@@ -138,6 +143,13 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
     expect(screen.getByText("Loan payment — Home loan")).toBeInTheDocument();
     expect(screen.getByText("Electricity bill")).toBeInTheDocument();
+
+    expect(screen.getByText("Imported test purchase")).toBeInTheDocument();
+    expect(screen.getByText("Imported test refund")).toBeInTheDocument();
+    expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
+    expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
+    expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
+    expect(screen.getByText("USD -552.34")).toBeInTheDocument();
 
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(

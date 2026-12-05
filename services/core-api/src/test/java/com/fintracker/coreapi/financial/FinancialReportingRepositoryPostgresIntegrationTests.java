@@ -99,6 +99,12 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         insertIncome(other.getId(), "Other tenant", "8000.00", "USD", LocalDate.of(2026, 1, 10));
 
         insertExpense(owner.getId(), "Groceries", "250.00", "USD", "Food", LocalDate.of(2026, 1, 20));
+        // Refunds remain expense records but reduce the reported outflow for the same category.
+        jdbc.update("""
+                INSERT INTO monthly_expenses
+                    (user_id, expense_name, amount, currency, category, expense_date, expense_kind)
+                VALUES (?, 'Refunded groceries', 25.00, 'USD', 'Food', DATE '2026-01-21', 'REFUND')
+                """, owner.getId());
         insertExpense(other.getId(), "Other tenant expense", "900.00", "USD", "Food", LocalDate.of(2026, 1, 20));
 
         UUID loanId = UUID.randomUUID();
@@ -194,7 +200,8 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         assertThat(byMetricAndCurrency.get("INCOME:USD:Earnings").recordCount()).isEqualTo(2);
         assertThat(byMetricAndCurrency.get("INCOME:INR:Earnings").totalAmount()).isEqualByComparingTo("700.00");
         assertThat(byMetricAndCurrency.get("MONTHLY_EXPENSE:USD:Food").totalAmount())
-                .isEqualByComparingTo("250.00");
+                .isEqualByComparingTo("225.00");
+        assertThat(byMetricAndCurrency.get("MONTHLY_EXPENSE:USD:Food").recordCount()).isEqualTo(2);
         assertThat(byMetricAndCurrency.get("LOAN_PAYMENT:INR:Loan Payments").totalAmount())
                 .isEqualByComparingTo("100.00");
         assertThat(byMetricAndCurrency.get("TRANSFER:USD:Transfers").totalAmount())
@@ -232,6 +239,11 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         List<FinancialTrendRow> trends = reportingRepository.monthlyTrends(owner.getId(), from, to);
         assertThat(trends).hasSize(7);
         assertThat(trends).allSatisfy(row -> assertThat(row.period()).isEqualTo("2026-01"));
+        FinancialTrendRow expenseTrend = trends.stream()
+                .filter(row -> "MONTHLY_EXPENSE".equals(row.metric()) && "USD".equals(row.currency()))
+                .findFirst().orElseThrow();
+        assertThat(expenseTrend.totalAmount()).isEqualByComparingTo("225.00");
+        assertThat(expenseTrend.recordCount()).isEqualTo(2);
         assertThat(trends).noneMatch(row -> row.totalAmount().compareTo(new BigDecimal("8000.00")) == 0);
     }
 
