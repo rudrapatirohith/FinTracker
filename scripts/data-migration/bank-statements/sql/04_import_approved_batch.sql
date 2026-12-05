@@ -28,7 +28,7 @@ BEGIN
    AND disposition='IMPORT' AND transaction_type IN ('INCOME','REFUND') AND credit_amount<=0)
  OR EXISTS(SELECT 1 FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid
    AND disposition='IMPORT' AND transaction_type='EXPENSE' AND debit_amount<=0)
- THEN RAISE EXCEPTION 'Income must be a credit; expenses/refunds must be debits'; END IF;
+ THEN RAISE EXCEPTION 'Income and refunds must be credits; expenses must be debits'; END IF;
 END $block$;
 
 WITH inserted AS (
@@ -38,7 +38,7 @@ WITH inserted AS (
  RETURNING id,user_id,source_row_key
 )
 UPDATE bank_statement_import_rows r SET imported_income_id=i.id FROM inserted i
-WHERE r.user_id=i.user_id AND r.source_row_key=i.source_row_key;
+WHERE r.batch_id=:'batch_id'::uuid AND r.user_id=i.user_id AND r.source_row_key=i.source_row_key;
 
 WITH inserted AS (
  INSERT INTO monthly_expenses(user_id,expense_name,amount,currency,category,expense_date,payment_method,notes,expense_kind,source_account_code,source_row_key,source_import_batch_id)
