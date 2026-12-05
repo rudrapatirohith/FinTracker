@@ -13,7 +13,7 @@ VALUES (
     :'source_file_name',
     :'expected_row_count'::integer
 )
-ON CONFLICT (user_id, source_file_sha256) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- Reusing a source hash returns the original batch. Later scripts reject
 -- batches that have already been imported or rolled back.
@@ -21,6 +21,9 @@ SELECT id::text AS batch_id, status, expected_row_count
 FROM bank_statement_import_batches
 WHERE user_id = :'user_id'::uuid
   AND source_file_sha256 = :'source_file_sha256'
+  AND status <> 'ROLLED_BACK'
+ORDER BY created_at DESC
+LIMIT 1
 \gset
 
 \echo 'Bank statement batch:' :batch_id
