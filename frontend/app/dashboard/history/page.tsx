@@ -54,6 +54,7 @@ const categories = [
   "Entertainment",
   "Shopping",
   "Bills & Utilities",
+  "Credit Card Payment",
   "Education",
   "Travel",
   "Utilities",
