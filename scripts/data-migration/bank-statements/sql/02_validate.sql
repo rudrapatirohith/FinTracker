@@ -58,7 +58,7 @@ HAVING MIN(source_row_number) <> 1
     OR MAX(source_row_number) <> COUNT(*);
 
 -- Must return zero rows: duplicate keys, malformed import decisions, or
--- source rows that already exist in the target transaction table.
+-- source rows that already exist in either canonical target table.
 SELECT r.source_row_key, COUNT(*) AS occurrences
 FROM bank_statement_import_rows r
 WHERE r.batch_id = :'batch_id'::uuid
@@ -73,14 +73,17 @@ WHERE r.batch_id = :'batch_id'::uuid
       r.transaction_date IS NULL
       OR r.transaction_type IS NULL
       OR r.category IS NULL
-      OR (r.transaction_type = 'EXPENSE' AND r.debit_amount <= 0)
-      OR (r.transaction_type IN ('INCOME', 'REFUND') AND r.credit_amount <= 0)
+      OR (r.transaction_type IN ('EXPENSE', 'REFUND') AND r.debit_amount <= 0)
+      OR (r.transaction_type = 'INCOME' AND r.credit_amount <= 0)
   )
 ORDER BY r.account_code, r.source_row_number;
 
 SELECT r.source_row_key, r.account_code, r.raw_description
 FROM bank_statement_import_rows r
-JOIN transactions t
-  ON t.user_id = r.user_id
- AND t.source_row_key = r.source_row_key
+JOIN income i ON i.user_id = r.user_id AND i.source_row_key = r.source_row_key
+WHERE r.batch_id = :'batch_id'::uuid
+UNION ALL
+SELECT r.source_row_key, r.account_code, r.raw_description
+FROM bank_statement_import_rows r
+JOIN monthly_expenses e ON e.user_id = r.user_id AND e.source_row_key = r.source_row_key
 WHERE r.batch_id = :'batch_id'::uuid;
