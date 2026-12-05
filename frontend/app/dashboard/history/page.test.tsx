@@ -148,7 +148,7 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Imported test refund")).toBeInTheDocument();
     expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
     expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
-    expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("USD 5000.00")).toHaveLength(2);
     expect(screen.getByText("USD -552.34")).toBeInTheDocument();
 
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
