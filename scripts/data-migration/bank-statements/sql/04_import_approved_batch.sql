@@ -48,7 +48,7 @@ WITH inserted AS (
  RETURNING id,user_id,source_row_key
 )
 UPDATE bank_statement_import_rows r SET imported_monthly_expense_id=i.id FROM inserted i
-WHERE r.user_id=i.user_id AND r.source_row_key=i.source_row_key;
+WHERE r.batch_id=:'batch_id'::uuid AND r.user_id=i.user_id AND r.source_row_key=i.source_row_key;
 
 DO $block$
 DECLARE expected_links INTEGER; actual_links INTEGER;
