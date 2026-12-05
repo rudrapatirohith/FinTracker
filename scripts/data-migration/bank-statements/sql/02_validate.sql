@@ -75,6 +75,7 @@ WHERE r.batch_id = :'batch_id'::uuid
       OR r.category IS NULL
       OR (r.transaction_type IN ('EXPENSE', 'REFUND') AND r.debit_amount <= 0)
       OR (r.transaction_type = 'INCOME' AND r.credit_amount <= 0)
+      OR r.transaction_type NOT IN ('EXPENSE', 'INCOME', 'REFUND')
   )
 ORDER BY r.account_code, r.source_row_number;
 
