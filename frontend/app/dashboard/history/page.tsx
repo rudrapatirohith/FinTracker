@@ -67,12 +67,12 @@ const categories = [
   "Other",
 ]
 
-type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string }
+type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string; sourceAccountCode?: string | null }
 type TransferHistoryRow = { id: string; amountSent: number; currencySent: string; usdToInrRate: number | null; inrEquivalent: number | null; recipientName: string; recipientCountry: string; transferDate: string; status: string }
 type LoanHistoryRow = { id: string; loanName: string }
 type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentDate: string }
 type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentName: string; dueDate: string; recipient: string | null; status: string }
-type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }
+type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null; expenseKind?: string; sourceAccountCode?: string | null }
 
 export default function TransactionHistoryPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
