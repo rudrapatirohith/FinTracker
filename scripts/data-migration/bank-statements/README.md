@@ -1,0 +1,83 @@
+# One-time bank statement import
+
+This package is for a controlled, operator-run import of the three statement
+datasets supplied for FinTracker. It is not a recurring bank integration and
+does not add an import API or UI. Future automated ingestion/classification
+belongs in the Python AI service workstream.
+
+## Safety boundary
+
+- Never commit the normalized CSV, raw statements, database dumps, credentials,
+  account numbers, or transaction descriptions to Git.
+- Keep the normalized CSV in this directory locally; it is ignored by Git.
+- Never run the import against production until the complete row-level
+  reconciliation and classification preview has been reviewed and explicitly
+  approved by the account owner.
+- Do not import a credit-card payment from the checking account as a second
+  expense. The underlying credit-card purchases are the spending events.
+- Preserve every statement row in staging. An `EXCLUDE` row is still retained
+  for reconciliation and audit.
+- A `REVIEW` row blocks approval. Never invent a date, purpose, or category.
+- Identical-looking transactions are not duplicates by themselves. The source
+  occurrence number is part of the row identity.
+
+## Source layout
+
+The local-only file `source/normalized-transactions.csv` must have these
+columns, in this order:
+
+```csv
+account_code,source_row_number,source_row_key,statement_section,raw_date_text,transaction_date,raw_description,debit_amount,credit_amount,currency,disposition,transaction_type,category,classification_reason
+```
+
+Allowed account codes:
+
+- `BOFA_DEBIT`
+- `BOFA_CREDIT`
+- `CHASE_CREDIT`
+
+Allowed dispositions:
+
+- `IMPORT`: a classified financial event to be inserted into
+  `transactions`.
+- `EXCLUDE`: a statement row retained for reconciliation but not counted as
+  income or spending (for example, a payment settling a credit-card balance).
+- `REVIEW`: unresolved. Any remaining review row blocks approval/import.
+
+Allowed transaction types for imported rows are `EXPENSE`, `INCOME`, and
+`REFUND`. Amount columns are unsigned magnitudes; exactly one of debit or
+credit must be greater than zero. Refunds remain `REFUND`, not income.
+All dates must be actual transaction dates, not statement-cycle labels.
+
+The row key must be stable and unique per user. For this one-time file it is
+formed from the account code and the source occurrence number, for example
+`BOFA_DEBIT:000001`. Do not deduplicate based only on merchant/date/amount.
+
+## Execution sequence
+
+1. Create a production backup and verify it can be restored to a separate
+   database. Do not overwrite the live database with a dump.
+2. Confirm the target FinTracker user's UUID from an authenticated session.
+   Do not put the UUID or other personal identifiers in this repository.
+3. Generate the normalized CSV locally from the supplied source file.
+4. Reconcile each account's row count, debit total, credit total, and net
+   amount against the source file's own section summaries.
+5. Load rows into `bank_statement_import_rows` with a new batch record.
+6. Run the validation queries and export/review the complete row-level preview.
+7. Resolve every `REVIEW` row. Confirm the special outgoing $780 Zelle payment
+   on 2025-08-13 is classified as Rent. Confirm card settlements are excluded
+   from spending and refunds remain refunds.
+8. Mark the batch `APPROVED` only after the owner reviews the preview.
+9. Run the transactional import script once. It must reject a batch that is
+   not approved, has unresolved rows, has count mismatches, or has already
+   been imported.
+10. Verify the inserted transactions against the staging rows and the batch
+    reconciliation. Keep the backup until production UI verification passes.
+
+## Important limitations
+
+This package intentionally does not contain the private transaction CSV.
+The import is not authorized to proceed merely because staging tables exist.
+The exact source-row count and totals must be recalculated from the complete
+normalized file; historical summary figures are provisional until independently
+reconciled. No production write is performed by these scripts automatically.
