@@ -131,9 +131,13 @@ public class MonthlyExpense {
         return category;
     }
 
-    public String getExpenseKind() { return expenseKind; }
+    public String getExpenseKind() {
+        return expenseKind;
+    }
 
-    public String getSourceAccountCode() { return sourceAccountCode; }
+    public String getSourceAccountCode() {
+        return sourceAccountCode;
+    }
 
     public LocalDate getExpenseDate() {
         return expenseDate;
