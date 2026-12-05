@@ -45,6 +45,7 @@ CREATE TABLE bank_statement_import_rows (
     raw_date_text VARCHAR(80) NOT NULL,
     transaction_date DATE,
     raw_description TEXT NOT NULL,
+    raw_source_line TEXT NOT NULL,
 
     debit_amount NUMERIC(15, 2) NOT NULL DEFAULT 0,
     credit_amount NUMERIC(15, 2) NOT NULL DEFAULT 0,
