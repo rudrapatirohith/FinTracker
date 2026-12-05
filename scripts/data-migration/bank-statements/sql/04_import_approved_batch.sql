@@ -124,7 +124,7 @@ BEGIN
         COUNT(*) FILTER (WHERE disposition = 'IMPORT' AND imported_transaction_id IS NOT NULL)
     INTO import_count, linked_count
     FROM bank_statement_import_rows
-    WHERE batch_id = :'batch_id'::uuid;
+    WHERE batch_id = current_setting('fintracker.batch_id')::uuid;
 
     IF import_count <> linked_count THEN
         RAISE EXCEPTION 'Imported transaction links % do not match importable source rows %',
