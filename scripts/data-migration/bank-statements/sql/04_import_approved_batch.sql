@@ -12,13 +12,17 @@ WHERE id = :'batch_id'::uuid
 FOR UPDATE
 \gset
 
-DO $$
+SELECT set_config('fintracker.batch_id', :'batch_id', false);
+SELECT set_config('fintracker.expected_row_count', :'expected_row_count', false);
+SELECT set_config('fintracker.batch_status', :'status', false);
+
+DO $
 DECLARE
     staged_count INTEGER;
     import_count INTEGER;
     review_count INTEGER;
 BEGIN
-    IF :'status' <> 'APPROVED' THEN
+    IF current_setting('fintracker.batch_status') <> 'APPROVED' THEN
         RAISE EXCEPTION 'Only an APPROVED batch can be imported';
     END IF;
 
@@ -27,11 +31,11 @@ BEGIN
            COUNT(*) FILTER (WHERE disposition = 'REVIEW')
     INTO staged_count, import_count, review_count
     FROM bank_statement_import_rows
-    WHERE batch_id = :'batch_id'::uuid;
+    WHERE batch_id = current_setting('fintracker.batch_id')::uuid;
 
-    IF staged_count <> :'expected_row_count'::integer THEN
+    IF staged_count <> current_setting('fintracker.expected_row_count')::integer THEN
         RAISE EXCEPTION 'Staged row count % does not match expected row count %',
-            staged_count, :'expected_row_count'::integer;
+            staged_count, current_setting('fintracker.expected_row_count')::integer;
     END IF;
 
     IF review_count <> 0 THEN
@@ -41,7 +45,7 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM bank_statement_import_rows
-        WHERE batch_id = :'batch_id'::uuid
+        WHERE batch_id = current_setting('fintracker.batch_id')::uuid
           AND disposition = 'IMPORT'
           AND imported_transaction_id IS NOT NULL
     ) THEN
@@ -54,7 +58,7 @@ BEGIN
         JOIN transactions t
           ON t.user_id = r.user_id
          AND t.source_row_key = r.source_row_key
-        WHERE r.batch_id = :'batch_id'::uuid
+        WHERE r.batch_id = current_setting('fintracker.batch_id')::uuid
     ) THEN
         RAISE EXCEPTION 'A source row key already exists in transactions; refusing duplicate import';
     END IF;
