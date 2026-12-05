@@ -27,7 +27,7 @@ The local-only file `source/normalized-transactions.csv` must have these
 columns, in this order:
 
 ```csv
-account_code,source_row_number,source_row_key,statement_section,raw_date_text,transaction_date,raw_description,debit_amount,credit_amount,currency,disposition,transaction_type,category,classification_reason
+account_code,source_row_number,source_row_key,statement_section,raw_date_text,transaction_date,raw_description,raw_source_line,debit_amount,credit_amount,currency,disposition,transaction_type,category,classification_reason
 ```
 
 Allowed account codes:
