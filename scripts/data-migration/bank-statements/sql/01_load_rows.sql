@@ -38,7 +38,7 @@ CREATE TEMP TABLE bank_statement_import_load (
     classification_reason TEXT
 ) ON COMMIT DROP;
 
-\copy bank_statement_import_load FROM 'scripts/data-migration/bank-statements/source/normalized-transactions.csv' WITH (FORMAT csv, HEADER true, NULL '');
+\copy bank_statement_import_load FROM 'scripts/data-migration/bank-statements/source/normalized-transactions.csv' WITH (FORMAT csv, HEADER true, NULL '')
 
 INSERT INTO bank_statement_import_rows (
     batch_id, user_id, account_code, source_row_number, source_row_key,
