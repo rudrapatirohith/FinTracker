@@ -1,7 +1,7 @@
 -- V10: Add private, auditable staging for one-time bank statement imports.
 --
 -- Statement rows are staged before they become financial transactions. This
--- preserves excluded rows (such as card settlements), unresolved rows, source
+-- preserves excluded rows, neutral card-settlement transfers, unresolved rows, source
 -- provenance, and the operator's classification decision.
 -- This is operator-run migration infrastructure, not a public import API.
 
