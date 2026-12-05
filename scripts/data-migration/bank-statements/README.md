@@ -51,7 +51,7 @@ Allowed dispositions:
   income or spending (for example, a non-transaction statement line).
 - `REVIEW`: unresolved. Any remaining review row blocks approval/import.
 
-Allowed import types are `EXPENSE`, `INCOME`, and `REFUND`. Expenses and refunds become `monthly_expenses`; income becomes `income`. Refund amounts stay positive in storage with `expense_kind=REFUND`, and reporting subtracts them from outflow. Card settlements remain staged as `EXCLUDE` rows, so they reconcile without becoming income or spending. Amount columns are unsigned magnitudes; exactly one of debit or
+Allowed import types are `EXPENSE`, `INCOME`, and `REFUND`. Expenses and refunds become `monthly_expenses`; income becomes `income`. Refunds come from the statement's credit column, stay positive in storage with `expense_kind=REFUND`, and reporting subtracts them from outflow. Card settlements remain staged as `EXCLUDE` rows, so they reconcile without becoming income or spending. Amount columns are unsigned magnitudes; exactly one of debit or
 credit must be greater than zero. Refunds remain `REFUND`, not income.
 All dates must be actual transaction dates, not statement-cycle labels.
 
