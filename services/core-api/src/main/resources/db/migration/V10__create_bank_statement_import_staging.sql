@@ -19,8 +19,6 @@ CREATE TABLE bank_statement_import_batches (
 
     CONSTRAINT fk_bank_statement_import_batches_user
         FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE,
-    CONSTRAINT uq_bank_statement_import_batches_source
-        UNIQUE (user_id, source_file_sha256),
     CONSTRAINT uq_bank_statement_import_batches_id_user
         UNIQUE (id, user_id),
     CONSTRAINT chk_bank_statement_import_batches_source_hash
@@ -32,6 +30,10 @@ CREATE TABLE bank_statement_import_batches (
     CONSTRAINT chk_bank_statement_import_batches_imported_rows
         CHECK (imported_row_count >= 0 AND imported_row_count <= expected_row_count)
 );
+
+CREATE UNIQUE INDEX uq_bank_statement_import_batches_active_source
+    ON bank_statement_import_batches(user_id, source_file_sha256)
+    WHERE status <> 'ROLLED_BACK';
 
 CREATE TABLE bank_statement_import_rows (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -72,7 +74,7 @@ CREATE TABLE bank_statement_import_rows (
     CONSTRAINT uq_bank_statement_import_rows_source_position
         UNIQUE (batch_id, account_code, source_row_number),
     CONSTRAINT uq_bank_statement_import_rows_source_key
-        UNIQUE (user_id, source_row_key),
+        UNIQUE (batch_id, source_row_key),
     CONSTRAINT chk_bank_statement_import_rows_account
         CHECK (account_code IN ('BOFA_DEBIT', 'BOFA_CREDIT', 'CHASE_CREDIT')),
     CONSTRAINT chk_bank_statement_import_rows_position
