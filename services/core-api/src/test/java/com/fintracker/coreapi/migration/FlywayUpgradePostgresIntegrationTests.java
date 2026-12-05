@@ -122,7 +122,7 @@ class FlywayUpgradePostgresIntegrationTests {
         // V10 must support a complete, owner-scoped source row and its imported
         // transaction without changing any pre-existing financial records.
         UUID importBatchId = UUID.randomUUID();
-        UUID importedTransactionId = UUID.randomUUID();
+        UUID importedExpenseId = UUID.randomUUID();
         try (Connection connection = connection();
                 var batch = connection.prepareStatement("""
                         INSERT INTO bank_statement_import_batches
@@ -142,20 +142,17 @@ class FlywayUpgradePostgresIntegrationTests {
                                 1234.56, 0.00, 'USD', 'IMPORT', 'EXPENSE', 'Rent',
                                 'Synthetic migration-schema integration fixture')
                         """);
-                var importedTransaction = connection.prepareStatement("""
-                        INSERT INTO transactions (
-                            id, user_id, type, category, amount, currency, description,
-                            transaction_date, payment_method, tags, source_account_code,
-                            source_row_key, source_import_batch_id
+                var importedExpense = connection.prepareStatement("""
+                        INSERT INTO monthly_expenses (
+                            id, user_id, expense_name, amount, currency, category, expense_date,
+                            payment_method, expense_kind, source_account_code, source_row_key, source_import_batch_id
                         )
-                        VALUES (?, ?, 'Expense', 'Rent', 1234.56, 'USD',
-                                'Synthetic rent payment', DATE '2026-02-15', 'BANK_STATEMENT',
-                                ARRAY['BANK_STATEMENT_IMPORT', 'BOFA_DEBIT'],
+                        VALUES (?, ?, 'Synthetic rent payment', 1234.56, 'USD', 'Rent',
+                                DATE '2026-02-15', 'BANK_STATEMENT', 'PURCHASE',
                                 'BOFA_DEBIT', 'BOFA_DEBIT:000001', ?)
                         """);
                 var link = connection.prepareStatement("""
-                        UPDATE bank_statement_import_rows
-                        SET imported_transaction_id = ?
+                        UPDATE bank_statement_import_rows SET imported_monthly_expense_id = ?
                         WHERE batch_id = ? AND source_row_key = 'BOFA_DEBIT:000001'
                         """)) {
             batch.setObject(1, importBatchId);
@@ -163,17 +160,14 @@ class FlywayUpgradePostgresIntegrationTests {
             batch.setString(3, "c".repeat(64));
             batch.setString(4, "d".repeat(64));
             batch.executeUpdate();
-
             stagedRow.setObject(1, importBatchId);
             stagedRow.setObject(2, userId);
             stagedRow.executeUpdate();
-
-            importedTransaction.setObject(1, importedTransactionId);
-            importedTransaction.setObject(2, userId);
-            importedTransaction.setObject(3, importBatchId);
-            importedTransaction.executeUpdate();
-
-            link.setObject(1, importedTransactionId);
+            importedExpense.setObject(1, importedExpenseId);
+            importedExpense.setObject(2, userId);
+            importedExpense.setObject(3, importBatchId);
+            importedExpense.executeUpdate();
+            link.setObject(1, importedExpenseId);
             link.setObject(2, importBatchId);
             assertThat(link.executeUpdate()).isEqualTo(1);
         }
@@ -220,7 +214,8 @@ class FlywayUpgradePostgresIntegrationTests {
             assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "loans", userId)).isEqualTo(1);
             assertThat(countForUser(connection, "scheduled_payments", userId)).isEqualTo(1);
-            assertThat(countForUser(connection, "transactions", userId)).isEqualTo(1);
+            assertThat(countForUser(connection, "transactions", userId)).isZero();
+            assertThat(countForUser(connection, "monthly_expenses", userId)).isEqualTo(2);
             assertThat(countForUser(connection, "bank_statement_import_rows", userId)).isEqualTo(1);
             assertThat(countForLoan(connection, loanId)).isEqualTo(1);
 
