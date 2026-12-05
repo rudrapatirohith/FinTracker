@@ -77,8 +77,8 @@ the source occurrence number, for example
 5. Load rows into `bank_statement_import_rows` with a new batch record.
 6. Run the validation queries and export/review the complete row-level preview.
 7. Resolve every `REVIEW` row. Confirm the special outgoing $780 Zelle payment
-   on 2025-08-13 is classified as Rent. Confirm card settlements are excluded
-   from spending and refunds remain refunds.
+   on 2025-08-13 is classified as Rent. Confirm card settlements are TRANSFER events excluded from income, expense,
+   and net totals; refunds remain REFUND events, not income.
 8. Mark the batch `APPROVED` only after the owner reviews the preview.
 9. Run the transactional import script once. It must reject a batch that is
    not approved, has unresolved rows, has count mismatches, or has already
