@@ -25,9 +25,9 @@ BEGIN
  OR EXISTS(SELECT 1 FROM bank_statement_import_rows r JOIN monthly_expenses e ON e.user_id=r.user_id AND e.source_row_key=r.source_row_key
    WHERE r.batch_id=current_setting('fintracker.batch_id')::uuid) THEN RAISE EXCEPTION 'Source row key already imported'; END IF;
  IF EXISTS(SELECT 1 FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid
-   AND disposition='IMPORT' AND transaction_type='INCOME' AND credit_amount<=0)
+   AND disposition='IMPORT' AND transaction_type IN ('INCOME','REFUND') AND credit_amount<=0)
  OR EXISTS(SELECT 1 FROM bank_statement_import_rows WHERE batch_id=current_setting('fintracker.batch_id')::uuid
-   AND disposition='IMPORT' AND transaction_type IN ('EXPENSE','REFUND') AND debit_amount<=0)
+   AND disposition='IMPORT' AND transaction_type='EXPENSE' AND debit_amount<=0)
  THEN RAISE EXCEPTION 'Income must be a credit; expenses/refunds must be debits'; END IF;
 END $block$;
 
