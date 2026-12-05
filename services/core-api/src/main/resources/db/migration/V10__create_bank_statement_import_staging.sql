@@ -66,7 +66,7 @@ CREATE TABLE bank_statement_import_rows (
     CONSTRAINT fk_bank_statement_import_rows_imported_transaction
         FOREIGN KEY (imported_transaction_id)
         REFERENCES transactions(id)
-        ON DELETE RESTRICT,
+        ON DELETE SET NULL,
     CONSTRAINT uq_bank_statement_import_rows_imported_transaction
         UNIQUE (imported_transaction_id),
     CONSTRAINT uq_bank_statement_import_rows_source_position
@@ -127,7 +127,7 @@ ALTER TABLE transactions
     ADD CONSTRAINT fk_transactions_statement_import_batch_owner
         FOREIGN KEY (source_import_batch_id, user_id)
         REFERENCES bank_statement_import_batches(id, user_id)
-        ON DELETE RESTRICT,
+        ON DELETE CASCADE,
     ADD CONSTRAINT chk_transactions_statement_import_metadata
         CHECK (
             (source_account_code IS NULL AND source_row_key IS NULL AND source_import_batch_id IS NULL)
