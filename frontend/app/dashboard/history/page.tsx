@@ -40,6 +40,12 @@ const transactionTypes = ["All", "Income", "Expense", "Refund", "Transfer", "Loa
 // Keep these values aligned with the category values persisted by the
 // financial workspaces. Filtering uses exact category equality, so display
 // labels must not silently differ from the values stored on real records.
+const statementAccountLabels: Record<string, string> = {
+  BOFA_DEBIT: "BofA Debit Card",
+  BOFA_CREDIT: "BofA Credit Card",
+  CHASE_CREDIT: "Chase Credit Card",
+}
+
 const categories = [
   "All",
   "Salary",
@@ -148,7 +154,7 @@ export default function TransactionHistoryPage() {
         id: income.id, type: "Income", category: income.category || "Income",
         amount: Number(income.amount), currency: income.currency || "USD",
         description: income.description || (income.source ? `Income from ${income.source}` : `${income.category || "General"} income`),
-        date: income.date, source: income.sourceAccountCode ? `${income.source} · ${income.sourceAccountCode}` : income.source, status: "Received",
+        date: income.date, source: income.sourceAccountCode ? `${income.source} · ${statementAccountLabels[income.sourceAccountCode] || income.sourceAccountCode}` : income.source, status: "Received",
         exchangeRate: income.exchangeRate, inrEquivalent: income.inrEquivalent,
       }))
       transferPage.forEach((transfer) => allTransactions.push({
@@ -176,7 +182,7 @@ export default function TransactionHistoryPage() {
         amount: expense.expenseKind === "REFUND" ? Number(expense.amount) : -Number(expense.amount), currency: expense.currency,
         exchangeRate: expense.exchangeRate, inrEquivalent: expense.inrEquivalent,
         description: expense.notes || expense.expenseName || `${expense.category || "General"} expense`,
-        date: expense.expenseDate, source: expense.sourceAccountCode || undefined, status: expense.expenseKind === "REFUND" ? "Refund" : "Paid",
+        date: expense.expenseDate, source: expense.sourceAccountCode ? statementAccountLabels[expense.sourceAccountCode] || expense.sourceAccountCode : undefined, status: expense.expenseKind === "REFUND" ? "Refund" : "Paid",
       }))
 
       allTransactions.sort((left, right) => right.date.localeCompare(left.date))
