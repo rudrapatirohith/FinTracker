@@ -94,7 +94,7 @@ Inside that same `psql` session, run:
 ```
 
 The `01_load_rows.sql` file currently expects the local CSV at the path shown
-in its `\\copy` command. Change that path to the exact local file location;
+in its `\copy` command. Change that path to the exact local file location;
 do not commit the CSV. Review the complete output and every staged row before
 running the approval and import scripts:
 
