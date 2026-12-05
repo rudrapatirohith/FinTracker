@@ -64,6 +64,7 @@ vi.mock("@/lib/api", () => ({
     loans: "/api/v1/loans",
     scheduledPayments: "/api/v1/scheduled-payments",
     monthlyExpenses: "/api/v1/monthly-expenses",
+    transactions: "/api/v1/transactions",
   },
   apiGetAllPages: mocks.apiGetAllPages,
 }));
@@ -119,6 +120,27 @@ describe("TransactionHistoryPage", () => {
           exchangeRate: 83.25, inrEquivalent: 6187.5, recipient: "Power company",
         }];
       }
+      if (path.startsWith("/api/v1/transactions")) {
+        return [
+          {
+            id: "statement-expense-1", type: "Expense", category: "Shopping",
+            amount: 12.34, currency: "USD", description: "Imported test purchase",
+            merchant: "Test Merchant", transactionDate: "2026-11-07",
+            tags: ["BANK_STATEMENT_IMPORT", "BOFA_DEBIT"],
+          },
+          {
+            id: "statement-refund-1", type: "Refund", category: "Travel",
+            amount: 5.00, currency: "USD", description: "Imported test refund",
+            merchant: "Test Airline", transactionDate: "2026-11-08",
+            tags: ["BANK_STATEMENT_IMPORT", "CHASE_CREDIT"],
+          },
+          {
+            id: "ordinary-transaction-1", type: "Expense", category: "Shopping",
+            amount: 99.00, currency: "USD", description: "Ordinary generic transaction",
+            merchant: "Other Merchant", transactionDate: "2026-11-09", tags: [],
+          },
+        ];
+      }
       if (path.startsWith("/api/v1/monthly-expenses")) {
         return [{
           id: "expense-1", expenseName: "Groceries", amount: 120, currency: "USD",
@@ -139,7 +161,13 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Loan payment — Home loan")).toBeInTheDocument();
     expect(screen.getByText("Electricity bill")).toBeInTheDocument();
 
-    expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
+    expect(screen.getByText("Imported test purchase")).toBeInTheDocument();
+    expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
+    expect(screen.getByText("Imported test refund")).toBeInTheDocument();
+    expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
+    expect(screen.queryByText("Ordinary generic transaction")).not.toBeInTheDocument();
+
+    expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(7);
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
       "/api/v1/loans/loan-1/payments?sort=paymentDate,desc",
       "history-test-token",
