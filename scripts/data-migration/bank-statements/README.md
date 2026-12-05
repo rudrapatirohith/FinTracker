@@ -53,7 +53,7 @@ Allowed dispositions:
 
 Allowed import types are `EXPENSE`, `INCOME`, and `REFUND`. Expenses and refunds become `monthly_expenses`; income becomes `income`. Refunds come from the statement's credit column, stay positive in storage with `expense_kind=REFUND`, and reporting subtracts them from outflow. Card settlements remain staged as `EXCLUDE` rows, so they reconcile without becoming income or spending. Amount columns are unsigned magnitudes; exactly one of debit or
 credit must be greater than zero. Refunds remain `REFUND`, not income.
-All dates must be actual transaction dates, not statement-cycle labels.
+All dates must be actual transaction dates, not statement-cycle labels. The supplied statements record USD amounts; the import leaves exchange_rate and inr_equivalent unset rather than inventing historical FX. USD source amounts remain exact; INR conversion remains unavailable for these rows until a verified historical rate is attached.
 
 The row number must be a stable, one-based sequence across the entire account
 file (not reset at each statement section). The row key must be stable and
