@@ -56,7 +56,7 @@ test -n "$BATCH_ID"
 
 # A second batch deliberately reuses a source-row key. Importing the first
 # batch must not attach its canonical record to the second batch's staging row.
-OTHER_BATCH_ID="$(psql "$DATABASE_URL" -AtX -v ON_ERROR_STOP=1 -c "
+OTHER_BATCH_ID="$(psql "$DATABASE_URL" -qAtX -v ON_ERROR_STOP=1 -c "
 INSERT INTO bank_statement_import_batches
   (user_id, source_file_sha256, normalized_file_sha256, source_file_name, expected_row_count)
 VALUES ('$TEST_USER_ID', repeat('a', 64), repeat('b', 64), 'synthetic-other.txt', 1)
