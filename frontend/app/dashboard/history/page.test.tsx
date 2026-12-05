@@ -168,9 +168,10 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("Electricity bill")).toBeInTheDocument();
 
     expect(screen.getByText("Imported test purchase")).toBeInTheDocument();
-    expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
+    expect(screen.getAllByText("From: BofA Debit Card")).toHaveLength(2);
     expect(screen.getByText("Imported test refund")).toBeInTheDocument();
     expect(screen.getByText("Imported card settlement")).toBeInTheDocument();
+    expect(screen.getByText("USD -30.00")).toBeInTheDocument();
     expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
     expect(screen.queryByText("Ordinary generic transaction")).not.toBeInTheDocument();
     // A refund offsets outflow but must not be misreported as earned income.
