@@ -216,6 +216,8 @@ describe("IncomeManagement", () => {
 
     const row = await screen.findByRole("row", { name: /One-time bonus/ });
     await user.click(within(row).getAllByRole("button")[1]);
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/income/income-delete-1", "component-test-token", { method: "DELETE" },
     ));
