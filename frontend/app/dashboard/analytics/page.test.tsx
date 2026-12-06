@@ -136,4 +136,28 @@ describe("AnalyticsPage", () => {
     expect(monthlyRequests[1]).not.toBe(firstMonthlyRequest);
   });
 
+  it("does not send a future end date when viewing the current month", async () => {
+    const user = userEvent.setup();
+    render(<AnalyticsPage />);
+
+    await screen.findByRole("heading", { name: "See the shape of your money." });
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
+
+    await user.selectOptions(screen.getAllByRole("combobox")[0], "month");
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
+    const today = new Date();
+    const todayKey = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0"),
+    ].join("-");
+    const monthRequests = mocks.apiRequest.mock.calls.slice(3);
+    for (const [path] of monthRequests) {
+      const to = new URLSearchParams(String(path).split("?")[1]).get("to");
+      expect(to).not.toBeNull();
+      expect(to! <= todayKey).toBe(true);
+    }
+  });
+
 });
