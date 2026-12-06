@@ -15,7 +15,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, ArrowRight, Pencil, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
-import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
@@ -78,6 +80,7 @@ export default function ExpenseTrackerPage() {
   const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sortConfig, setSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [actionError, setActionError] = useState("")
@@ -192,9 +195,14 @@ export default function ExpenseTrackerPage() {
     return matchesSearch && matchesCategory && matchesFrom && matchesTo
   })
   const availableExpenseCategories = Array.from(new Set([...EXPENSE_CATEGORIES, ...expenses.map((expense) => expense.category).filter(Boolean)])).sort((left, right) => left.localeCompare(right))
-  const pageCount = Math.max(1, Math.ceil(filteredExpenses.length / pageSize))
+  const sortedFilteredExpenses = sortTableRows(filteredExpenses, sortConfig.direction, (expense) => sortConfig.field === "date" ? expense.date : convertFinancialAmount(expense, displayCurrency))
+  const pageCount = Math.max(1, Math.ceil(sortedFilteredExpenses.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleExpenses = filteredExpenses.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleExpenses = sortedFilteredExpenses.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const toggleSort = (field: "date" | "amount") => {
+    setSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPage(1)
+  }
 
 
   const handleAddExpense = async () => {
@@ -581,10 +589,10 @@ export default function ExpenseTrackerPage() {
               <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <SortableTableHead label="Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <TableHead>Category</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount ({displayCurrency})</TableHead>
+                  <SortableTableHead label={`Amount (${displayCurrency})`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} className="text-right" />
                   <TableHead className="w-10"></TableHead>
                 </TableRow>
               </TableHeader>
