@@ -322,6 +322,8 @@ describe("financial workspace components", () => {
 
     const row = await screen.findByRole("row", { name: /Delete recipient/ });
     await user.click(within(row).getAllByRole("button")[1]);
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/international-transfers/transfer-delete-1",
       "workspace-test-token", { method: "DELETE" },
@@ -375,7 +377,6 @@ describe("financial workspace components", () => {
 
   it("deletes a loan payment only after confirmation through its nested endpoint", async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const loan = {
       id: "loan-payment-delete-parent", loanName: "Payment deletion loan",
       principalAmount: 1000, currentBalance: 700, interestRate: 5,
@@ -396,18 +397,17 @@ describe("financial workspace components", () => {
 
     const row = await screen.findByRole("row", { name: /Payment deletion loan/ });
     await user.click(within(row).getAllByRole("button")[1]);
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       `/api/v1/loans/${loan.id}/payments/${payment.id}`,
       "workspace-test-token", { method: "DELETE" },
     ));
-    expect(confirm).toHaveBeenCalledOnce();
     expect(await screen.findByText("Payment deleted successfully!")).toBeInTheDocument();
-    confirm.mockRestore();
   });
 
   it("deletes a loan only after confirming its payment-history cascade", async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const loan = {
       id: "loan-delete-1", loanName: "Delete this loan",
       principalAmount: 1000, currentBalance: 1000, interestRate: 5,
@@ -420,15 +420,13 @@ describe("financial workspace components", () => {
 
     await screen.findByText("Delete this loan");
     await user.click(screen.getByRole("button", { name: "Delete Delete this loan" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/loans/loan-delete-1", "workspace-test-token",
       { method: "DELETE" },
     ));
-    expect(confirm).toHaveBeenCalledWith(
-      'Permanently delete "Delete this loan" and all payments recorded against it? This cannot be undone.'
-    );
     expect(await screen.findByText("Loan and its payment history deleted successfully.")).toBeInTheDocument();
-    confirm.mockRestore();
   });
 
 });
