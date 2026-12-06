@@ -181,5 +181,24 @@ describe("AnalyticsPage", () => {
     expect(screen.getAllByText("Other")).toHaveLength(1);
     expect(screen.getByText("Additional categories")).toBeInTheDocument();
   });
+  it("shows cashback as an expense reduction instead of a negative pie-chart category", async () => {
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (String(path).startsWith("/api/v1/analytics/categories")) {
+        return [
+          { metric: "MONTHLY_EXPENSE", category: "Dining", currency: "USD", totalAmount: 100, recordCount: 2, snapshotDate: null },
+          { metric: "MONTHLY_EXPENSE", category: "Cashback & Rewards", currency: "USD", totalAmount: -10, recordCount: 1, snapshotDate: null },
+        ];
+      }
+      return [];
+    });
+
+    render(<AnalyticsPage />);
+
+    await screen.findByRole("heading", { name: "See the shape of your money." });
+    expect(await screen.findByText("Cashback & rewards (expense reduction)")).toBeInTheDocument();
+    expect(screen.getByText("−$10.00")).toBeInTheDocument();
+    expect(screen.getByText("CATEGORY NET SPEND")).toBeInTheDocument();
+  });
+
 
 });
