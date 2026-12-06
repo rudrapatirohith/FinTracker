@@ -18,6 +18,8 @@ import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet 
 import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
+import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
+import { ConfirmDeleteDialog } from "@/components/dashboard/confirm-delete-dialog"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 
 interface Expense {
@@ -67,6 +69,11 @@ export default function ExpenseTrackerPage() {
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [actionError, setActionError] = useState("")
+  const [searchTerm, setSearchTerm] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null)
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -159,9 +166,18 @@ export default function ExpenseTrackerPage() {
     setCurrentPage(1)
   }, [fetchExpensesForMonth])
 
-  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize))
+  const filteredExpenses = expenses.filter((expense) => {
+    const query = searchTerm.trim().toLowerCase()
+    const matchesSearch = !query || [expense.description, expense.category, expense.date, expense.sourceAccountCode || ""]
+      .some((value) => value.toLowerCase().includes(query))
+    const matchesCategory = categoryFilter === "all" || expense.category === categoryFilter
+    const matchesFrom = !dateFrom || expense.date >= dateFrom
+    const matchesTo = !dateTo || expense.date <= dateTo
+    return matchesSearch && matchesCategory && matchesFrom && matchesTo
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredExpenses.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleExpenses = expenses.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleExpenses = filteredExpenses.slice((safePage - 1) * pageSize, safePage * pageSize)
 
 
   const handleAddExpense = async () => {
@@ -212,16 +228,18 @@ export default function ExpenseTrackerPage() {
     }
   }
 
-  const handleDeleteExpense = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this expense?")) return
+  const handleDeleteExpense = async () => {
+    const target = deleteTarget
+    if (!target) return
     if (!accessToken) {
       setActionError("Your session has expired. Please sign in again.")
       return
     }
     try {
       setActionError("")
-      await apiRequest<void>(`${API.monthlyExpenses}/${id}`, accessToken, { method: "DELETE" })
-      setExpenses((current) => current.filter((expense) => expense.id !== id))
+      await apiRequest<void>(`${API.monthlyExpenses}/${target.id}`, accessToken, { method: "DELETE" })
+      setExpenses((current) => current.filter((expense) => expense.id !== target.id))
+      setDeleteTarget(null)
       await fetchExpensesForMonth()
     } catch (error) {
       console.error("Error deleting expense:", error)
@@ -234,8 +252,9 @@ export default function ExpenseTrackerPage() {
     exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)],
   }))
   const monthlyOutflow = aggregateFinancialAmounts(expensesWithRates.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
-  const grossPurchases = aggregateFinancialAmounts(expensesWithRates.filter((expense) => expense.expenseKind !== "REFUND"), displayCurrency)
-  const averageEntry = grossPurchases.convertedCount > 0 ? grossPurchases.total / grossPurchases.convertedCount : 0
+  const totalRefunds = aggregateFinancialAmounts(expensesWithRates
+    .filter((expense) => expense.expenseKind === "REFUND")
+    .map((expense) => ({ ...expense, amount: Math.abs(expense.amount) })), displayCurrency)
 
   const goToPreviousMonth = () => {
     setCurrentDate(subMonths(currentDate, 1))
@@ -249,12 +268,20 @@ export default function ExpenseTrackerPage() {
     setCurrentDate(new Date())
   }
 
+  const goToSelectedMonth = (value: string) => {
+    if (!/^\\d{4}-\\d{2}$/.test(value)) return
+    const [year, month] = value.split("-").map(Number)
+    setCurrentDate(new Date(year, month - 1, 1))
+    setCurrentPage(1)
+  }
+
   return (
     <div className="ft-page-workspace ft-expenses-page space-y-6">
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Expense Management</h1>
         <p className="text-muted-foreground">Viewing: {format(currentDate, "MMMM yyyy")}</p>
+        <div className="max-w-[190px]"><Input aria-label="Choose expense month" type="month" value={format(currentDate, "yyyy-MM")} max={format(new Date(), "yyyy-MM")} onChange={(event) => goToSelectedMonth(event.target.value)} /></div>
       </div>
 
       {/* Month Navigation */}
@@ -393,7 +420,7 @@ export default function ExpenseTrackerPage() {
       <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="ft-expense-total">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly outflow ({displayCurrency})</CardTitle>
+            <CardTitle className="text-sm font-medium">Monthly expenses ({displayCurrency})</CardTitle>
             <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
@@ -413,12 +440,12 @@ export default function ExpenseTrackerPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Average entry ({displayCurrency})</CardTitle>
+            <CardTitle className="text-sm font-medium">Total refunds ({displayCurrency})</CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(averageEntry, displayCurrency)}</div>
-            <p className="mt-1 text-xs text-muted-foreground">Average recorded expense</p>
+            <div className="text-3xl font-bold tracking-tight text-green-600">{formatCurrencyAmount(totalRefunds.total, displayCurrency)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Money returned or credited back</p>
           </CardContent>
         </Card>
       </div>
@@ -442,6 +469,21 @@ export default function ExpenseTrackerPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              <WorkflowTableToolbar
+                searchValue={searchTerm}
+                onSearchChange={(value) => { setSearchTerm(value); setCurrentPage(1) }}
+                searchPlaceholder="Search description, category or account..."
+                filterValue={categoryFilter}
+                onFilterChange={(value) => { setCategoryFilter(value); setCurrentPage(1) }}
+                filterOptions={EXPENSE_CATEGORIES.map((category) => ({ label: category, value: category }))}
+                filterPlaceholder="All categories"
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onDateFromChange={(value) => { setDateFrom(value); setCurrentPage(1) }}
+                onDateToChange={(value) => { setDateTo(value); setCurrentPage(1) }}
+                onClear={() => { setSearchTerm(""); setCategoryFilter("all"); setDateFrom(""); setDateTo(""); setCurrentPage(1) }}
+              />
+              {filteredExpenses.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">No expenses match these search and filter settings.</div> : <>
               <Table>
               <TableHeader>
                 <TableRow>
@@ -468,7 +510,7 @@ export default function ExpenseTrackerPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleDeleteExpense(expense.id)}
+                        onClick={() => setDeleteTarget(expense)}
                         className="h-8 w-8 p-0"
                         aria-label={`Delete expense: ${expense.description || expense.category}`}
                       >
@@ -482,14 +524,22 @@ export default function ExpenseTrackerPage() {
               <TablePagination
                 page={safePage}
                 pageSize={pageSize}
-                totalItems={expenses.length}
+                totalItems={filteredExpenses.length}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
               />
+              </>}
             </div>
           )}
         </CardContent>
       </Card>
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onConfirm={() => { void handleDeleteExpense() }}
+        title="Delete this expense?"
+        description={deleteTarget ? `Delete “${deleteTarget.description || deleteTarget.category}” dated ${formatDate(deleteTarget.date)}? This action cannot be undone.` : "This action cannot be undone."}
+      />
     </div>
   )
 }
