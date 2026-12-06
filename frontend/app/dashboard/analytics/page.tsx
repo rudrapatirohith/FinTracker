@@ -394,7 +394,7 @@ export default function AnalyticsPage() {
     ? [
         ...analytics.categories.slice(0, 6),
         analytics.categories.slice(6).reduce((other, item) => ({
-          category: "Other",
+          category: "Additional categories",
           amount: other.amount + item.amount,
           count: other.count + item.count,
           percentage: other.percentage + item.percentage,
