@@ -406,7 +406,7 @@ export default function AnalyticsPage() {
         </div>
         <div className="ft-analytics-controls">
           <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="month">Select month</SelectItem><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
-          {isMonthView && <label><span>MONTH</span><Input type="month" value={selectedMonth} max={localDate(new Date()).slice(0, 7)} onChange={(event) => setSelectedMonth(event.target.value)} /></label>}
+          {isMonthView && <label><span>MONTH</span><Input type="month" value={selectedMonth} max={localDate(new Date()).slice(0, 7)} onChange={(event) => { if (event.target.value) setSelectedMonth(event.target.value) }} /></label>}
           <label><span>CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
           <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
         </div>
