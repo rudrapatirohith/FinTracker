@@ -252,7 +252,7 @@ test(
     // Match the actual Expense Management form: category is a Select,
     // amount is labelled "Amount", and the description is persisted as notes.
     await dialog.getByLabel("Category").click();
-    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await page.getByRole("option", { name: "Dining", exact: true }).click();
     await dialog.getByLabel("Amount").fill("64.50");
     await dialog.getByLabel("Description (Optional)").fill(searchableNote);
     await dialog.getByRole("button", { name: "Add Expense", exact: true }).click();
@@ -266,7 +266,7 @@ test(
     await expect(page.getByRole("heading", { name: "Transaction History" })).toBeVisible();
     const historyRow = page.locator("tr").filter({ hasText: searchableNote });
     await expect(historyRow).toBeVisible();
-    await expect(historyRow).toContainText("Food & Dining");
+    await expect(historyRow).toContainText("Dining");
 
     await page.getByLabel("Search").fill(searchableNote);
     await expect(historyRow).toBeVisible();
@@ -274,7 +274,7 @@ test(
 
     // Category filtering is applied to the same real record, not a mocked response.
     await page.getByRole("combobox").nth(1).click();
-    await page.getByRole("option", { name: "Food & Dining", exact: true }).click();
+    await page.getByRole("option", { name: "Dining", exact: true }).click();
     await expect(historyRow).toBeVisible();
     await expect(page.getByText(/1 matching transaction/)).toBeVisible();
 
@@ -284,7 +284,7 @@ test(
     // Analytics must aggregate the same persisted expense into its category view.
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
     await expect(page.getByRole("heading", { name: "See the shape of your money." })).toBeVisible();
-    await expect(page.getByText("Food & Dining", { exact: true })).toBeVisible();
+    await expect(page.getByText("Dining", { exact: true })).toBeVisible();
     // Match the category breakdown metric exactly; the broader "1 record"
     // expression also matches the page-level "1 recorded events" summary.
     await expect(page.getByText("100.0% · 1 record", { exact: true })).toBeVisible();
