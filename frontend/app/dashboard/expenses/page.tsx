@@ -247,7 +247,7 @@ export default function ExpenseTrackerPage() {
       category: expense.category,
       amount: String(Math.abs(expense.amount)),
       currency: expense.currency,
-      exchangeRate: String(expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] ?? currentExchangeRate),
+      exchangeRate: String(expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] ?? ""),
       date: expense.date.slice(0, 10),
       description: expense.description,
     })
@@ -262,9 +262,14 @@ export default function ExpenseTrackerPage() {
       setActionError("Enter an expense amount greater than zero.")
       return
     }
-    const exchangeRate = Number.parseFloat(editExpense.exchangeRate)
-    if (!isValidExchangeRate(exchangeRate)) {
-      setActionError("Enter a valid USD-to-INR reference rate between 1 and 200.")
+    const enteredExchangeRate = Number.parseFloat(editExpense.exchangeRate)
+    const historicalRate = editTarget.exchangeRate ?? historicalRates[editTarget.date.slice(0, 10)] ?? null
+    const exchangeRate = isValidExchangeRate(enteredExchangeRate) ? enteredExchangeRate : historicalRate
+    const amountAndCurrencyUnchanged = amount === Math.abs(editTarget.amount) && editExpense.currency === editTarget.currency
+    const referenceRateUnchanged = !isValidExchangeRate(enteredExchangeRate) || enteredExchangeRate === historicalRate
+    const canPreserveOriginalConversion = amountAndCurrencyUnchanged && referenceRateUnchanged
+    if (editExpense.currency === "USD" && !isValidExchangeRate(exchangeRate) && !canPreserveOriginalConversion) {
+      setActionError("Enter a valid historical USD-to-INR rate before changing a USD amount.")
       return
     }
     if (!accessToken) {
@@ -273,9 +278,11 @@ export default function ExpenseTrackerPage() {
     }
     try {
       setIsSavingEdit(true)
-      const inrEquivalent = editExpense.currency === "INR"
-        ? roundCurrencyAmount(amount)
-        : calculateINREquivalent(amount, exchangeRate)
+      const inrEquivalent = canPreserveOriginalConversion
+        ? editTarget.inrEquivalent
+        : editExpense.currency === "INR"
+          ? roundCurrencyAmount(amount)
+          : calculateINREquivalent(amount, exchangeRate as number)
       await apiRequest(`${API.monthlyExpenses}/${editTarget.id}`, accessToken, {
         method: "PUT",
         body: JSON.stringify({
