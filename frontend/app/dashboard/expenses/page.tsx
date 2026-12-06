@@ -251,7 +251,16 @@ export default function ExpenseTrackerPage() {
     ...expense,
     exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)],
   }))
-  const monthlyOutflow = aggregateFinancialAmounts(expensesWithRates.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency)
+  // Show purchases, refunds, and the actual amount spent after money returned.
+  // Refund rows reduce net spending but are never counted as new income.
+  const grossExpenses = aggregateFinancialAmounts(expensesWithRates
+    .filter((expense) => expense.expenseKind !== "REFUND")
+    .map((expense) => ({ ...expense, amount: Math.abs(expense.amount) })), displayCurrency)
+  const netMonthlySpending = aggregateFinancialAmounts(expensesWithRates
+    .map((expense) => ({
+      ...expense,
+      amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount),
+    })), displayCurrency)
   const totalRefunds = aggregateFinancialAmounts(expensesWithRates
     .filter((expense) => expense.expenseKind === "REFUND")
     .map((expense) => ({ ...expense, amount: Math.abs(expense.amount) })), displayCurrency)
@@ -420,22 +429,22 @@ export default function ExpenseTrackerPage() {
       <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="ft-expense-total">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly expenses ({displayCurrency})</CardTitle>
+            <CardTitle className="text-sm font-medium">Gross expenses ({displayCurrency})</CardTitle>
             <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(monthlyOutflow.total, displayCurrency)}</div>
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(grossExpenses.total, displayCurrency)}</div>
             <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} record(s) have no available historical rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Expense entries</CardTitle>
+            <CardTitle className="text-sm font-medium">Net monthly spending ({displayCurrency})</CardTitle>
             <ReceiptText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{expenses.length}</div>
-            <p className="mt-1 text-xs text-muted-foreground">Records in the selected month</p>
+            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(netMonthlySpending.total, displayCurrency)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Gross expenses minus refunds</p>
           </CardContent>
         </Card>
         <Card>
