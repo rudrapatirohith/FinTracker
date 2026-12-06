@@ -1,6 +1,6 @@
 -- Run only after the owner has reviewed the complete row-level preview.
 -- This command does not import records; it only transitions a clean batch.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 UPDATE bank_statement_import_batches b
 SET status = 'APPROVED',
