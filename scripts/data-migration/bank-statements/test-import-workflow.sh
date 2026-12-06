@@ -83,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'Approval accepted a source-row sequence with a gap';
   END IF;
 END
-\\$assert\\$;
+\$assert\$;
 "
 
 # A second batch deliberately reuses a source-row key. Importing the first
