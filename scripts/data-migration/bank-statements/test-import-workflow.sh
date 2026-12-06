@@ -77,7 +77,7 @@ INSERT INTO bank_statement_import_rows (
 "
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v batch_id="$GAP_BATCH_ID" -f "$SQL_DIR/03_approve_batch.sql" >/dev/null
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
-DO \\$assert\\$
+DO \$assert\$
 BEGIN
   IF (SELECT status FROM bank_statement_import_batches WHERE id = '$GAP_BATCH_ID') <> 'STAGED' THEN
     RAISE EXCEPTION 'Approval accepted a source-row sequence with a gap';
