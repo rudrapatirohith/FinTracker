@@ -103,8 +103,8 @@ const CHART_COLORS = [
 ]
 
 const INCOME_METRICS = new Set(["INCOME", "TRANSACTION_INCOME"])
-const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE"])
-const DEBT_METRICS = new Set(["LOAN_PAYMENT", "SCHEDULED_PAYMENT"])
+const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE", "SCHEDULED_PAYMENT"])
+const DEBT_METRICS = new Set(["LOAN_PAYMENT"])
 const NON_ACTIVITY_METRICS = new Set(["LOAN_OUTSTANDING"])
 
 function addMetric(totals: PeriodTotals, metric: string, amount: number, count: number) {
