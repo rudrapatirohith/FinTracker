@@ -69,6 +69,8 @@ const EXPENSE_CATEGORIES = [
   "Other",
 ]
 
+const PURCHASE_CATEGORIES = EXPENSE_CATEGORIES.filter((category) => category !== "Cashback & Rewards")
+
 export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
@@ -416,7 +418,7 @@ export default function ExpenseTrackerPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXPENSE_CATEGORIES.map((cat) => (
+                    {PURCHASE_CATEGORIES.map((cat) => (
                       <SelectItem key={cat} value={cat}>
                         {cat}
                       </SelectItem>
