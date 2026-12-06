@@ -60,8 +60,7 @@ test(
     await registerAndSignIn(page);
     await stubExchangeRateProviders(page);
 
-    // Expense workflow: create and delete a record through the real Core API.
-    // The current workspace intentionally supports create/delete (not inline editing).
+    // Expense workflow: create, edit, and delete a record through the real Core API.
     await page.getByRole("link", { name: "Expense Tracker", exact: true }).click();
     await expect(page.getByText("No expenses recorded")).toBeVisible();
 
@@ -76,6 +75,17 @@ test(
     const expenseRow = page.locator("tr").filter({ hasText: expenseDescription });
     await expect(expenseRow).toBeVisible();
     await expect(expenseRow).toContainText("125.50");
+
+    await expenseRow.getByRole("button", { name: `Edit expense: ${expenseDescription}` }).click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Edit Expense" })).toBeVisible();
+    await dialog.locator("#edit-expense-amount").fill("130.75");
+    await dialog.locator("#edit-expense-category").click();
+    await page.getByRole("option", { name: "Groceries", exact: true }).click();
+    await dialog.getByRole("button", { name: "Save Changes", exact: true }).click();
+
+    await expect(expenseRow).toContainText("130.75");
+    await expect(expenseRow).toContainText("Groceries");
 
     await expenseRow.getByRole("button", { name: `Delete expense: ${expenseDescription}` }).click();
     await confirmDelete(page, "Delete this expense?");

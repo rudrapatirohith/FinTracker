@@ -160,4 +160,26 @@ describe("AnalyticsPage", () => {
     }
   });
 
+  it("keeps the real Other category distinct from the chart's grouped remainder", async () => {
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (String(path).startsWith("/api/v1/analytics/categories")) {
+        return ["Other", "Dining", "Shopping", "Travel", "Transportation", "Health", "Subscriptions", "Education"].map((category, index) => ({
+          metric: "MONTHLY_EXPENSE",
+          category,
+          currency: "USD",
+          totalAmount: 100 - index,
+          recordCount: 1,
+          snapshotDate: null,
+        }));
+      }
+      return [];
+    });
+
+    render(<AnalyticsPage />);
+
+    await screen.findByRole("heading", { name: "See the shape of your money." });
+    expect(screen.getAllByText("Other")).toHaveLength(1);
+    expect(screen.getByText("Additional categories")).toBeInTheDocument();
+  });
+
 });

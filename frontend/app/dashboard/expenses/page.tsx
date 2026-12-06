@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ArrowLeft, ArrowRight, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
+import { ArrowLeft, ArrowRight, Pencil, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
 import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
@@ -34,6 +34,7 @@ interface Expense {
   inrEquivalent: number | null
   expenseKind?: string
   sourceAccountCode?: string | null
+  paymentMethod?: string | null
 }
 
 interface MonthlyStats {
@@ -48,14 +49,18 @@ const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
 }
 
 const EXPENSE_CATEGORIES = [
-  "Food & Dining",
+  "Dining",
+  "Groceries",
   "Transportation",
-  "Healthcare",
+  "Health",
   "Entertainment",
   "Shopping",
   "Bills & Utilities",
+  "Subscriptions",
   "Education",
   "Travel",
+  "Rent",
+  "Insurance",
   "Other",
 ]
 
@@ -74,12 +79,16 @@ export default function ExpenseTrackerPage() {
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null)
+  const [editTarget, setEditTarget] = useState<Expense | null>(null)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
+  const [editExpense, setEditExpense] = useState({ category: "", amount: "", currency: "USD", exchangeRate: "", date: getTodayDateString(), description: "" })
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [currentExchangeRate, setCurrentExchangeRate] = useState("")
   const [newExpense, setNewExpense] = useState({
-    category: "Food & Dining",
+    category: "Dining",
     amount: "",
     currency: "USD",
     exchangeRate: "",
@@ -115,7 +124,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
-        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null
+        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null; paymentMethod?: string | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -126,7 +135,7 @@ export default function ExpenseTrackerPage() {
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
           exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
-          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode,
+          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode, paymentMethod: item.paymentMethod,
         }))
       setExpenses(monthExpenses)
 
@@ -175,6 +184,7 @@ export default function ExpenseTrackerPage() {
     const matchesTo = !dateTo || expense.date <= dateTo
     return matchesSearch && matchesCategory && matchesFrom && matchesTo
   })
+  const availableExpenseCategories = Array.from(new Set([...EXPENSE_CATEGORIES, ...expenses.map((expense) => expense.category).filter(Boolean)])).sort((left, right) => left.localeCompare(right))
   const pageCount = Math.max(1, Math.ceil(filteredExpenses.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visibleExpenses = filteredExpenses.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -217,7 +227,7 @@ export default function ExpenseTrackerPage() {
         }),
       })
       setNewExpense({
-        category: "Food & Dining", amount: "", currency: "USD",
+        category: "Dining", amount: "", currency: "USD",
         exchangeRate: currentExchangeRate, date: getTodayDateString(), description: "",
       })
       setIsAddDialogOpen(false)
@@ -225,6 +235,74 @@ export default function ExpenseTrackerPage() {
     } catch (error) {
       console.error("Error adding expense:", error)
       setActionError(error instanceof Error ? error.message : "Failed to add expense.")
+    }
+  }
+
+  const openEditExpense = (expense: Expense) => {
+    setActionError("")
+    setEditTarget(expense)
+    setEditExpense({
+      category: expense.category,
+      amount: String(Math.abs(expense.amount)),
+      currency: expense.currency,
+      exchangeRate: String(expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] ?? ""),
+      date: expense.date.slice(0, 10),
+      description: expense.description,
+    })
+    setIsEditDialogOpen(true)
+  }
+
+  const handleUpdateExpense = async () => {
+    if (!editTarget) return
+    setActionError("")
+    const amount = Number.parseFloat(editExpense.amount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setActionError("Enter an expense amount greater than zero.")
+      return
+    }
+    const enteredExchangeRate = Number.parseFloat(editExpense.exchangeRate)
+    const historicalRate = editTarget.exchangeRate ?? historicalRates[editTarget.date.slice(0, 10)] ?? null
+    const exchangeRate = isValidExchangeRate(enteredExchangeRate) ? enteredExchangeRate : historicalRate
+    const amountAndCurrencyUnchanged = amount === Math.abs(editTarget.amount) && editExpense.currency === editTarget.currency
+    const referenceRateUnchanged = !isValidExchangeRate(enteredExchangeRate) || enteredExchangeRate === historicalRate
+    const canPreserveOriginalConversion = amountAndCurrencyUnchanged && referenceRateUnchanged
+    if (editExpense.currency === "USD" && !isValidExchangeRate(exchangeRate) && !canPreserveOriginalConversion) {
+      setActionError("Enter a valid historical USD-to-INR rate before changing a USD amount.")
+      return
+    }
+    if (!accessToken) {
+      setActionError("Your session has expired. Please sign in again.")
+      return
+    }
+    try {
+      setIsSavingEdit(true)
+      const inrEquivalent = canPreserveOriginalConversion
+        ? editTarget.inrEquivalent
+        : editExpense.currency === "INR"
+          ? roundCurrencyAmount(amount)
+          : calculateINREquivalent(amount, exchangeRate as number)
+      await apiRequest(`${API.monthlyExpenses}/${editTarget.id}`, accessToken, {
+        method: "PUT",
+        body: JSON.stringify({
+          expenseName: editExpense.description.trim() || editExpense.category,
+          amount: roundCurrencyAmount(amount),
+          currency: editExpense.currency,
+          exchangeRate,
+          inrEquivalent,
+          category: editExpense.category,
+          expenseDate: editExpense.date,
+          paymentMethod: editTarget.paymentMethod ?? null,
+          notes: editExpense.description.trim() || null,
+        }),
+      })
+      setIsEditDialogOpen(false)
+      setEditTarget(null)
+      await fetchExpensesForMonth()
+    } catch (error) {
+      console.error("Error updating expense:", error)
+      setActionError(error instanceof Error ? error.message : "Failed to update expense.")
+    } finally {
+      setIsSavingEdit(false)
     }
   }
 
@@ -423,7 +501,7 @@ export default function ExpenseTrackerPage() {
         </Dialog>
       </div>
 
-      {!isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
+      {!isAddDialogOpen && !isEditDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
 
       {/* Monthly totals are converted record-by-record using saved historical rates. */}
       <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -484,7 +562,7 @@ export default function ExpenseTrackerPage() {
                 searchPlaceholder="Search description, category or account..."
                 filterValue={categoryFilter}
                 onFilterChange={(value) => { setCategoryFilter(value); setCurrentPage(1) }}
-                filterOptions={EXPENSE_CATEGORIES.map((category) => ({ label: category, value: category }))}
+                filterOptions={availableExpenseCategories.map((category) => ({ label: category, value: category }))}
                 filterPlaceholder="All categories"
                 dateFrom={dateFrom}
                 dateTo={dateTo}
@@ -516,6 +594,16 @@ export default function ExpenseTrackerPage() {
                       {expense.expenseKind === "REFUND" ? "+" : "-"}{formatFinancialAmount({ ...expense, amount: Math.abs(expense.amount), exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] }, displayCurrency)}
                     </TableCell>
                     <TableCell>
+                      <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditExpense(expense)}
+                        className="h-8 w-8 p-0"
+                        aria-label={`Edit expense: ${expense.description || expense.category}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -525,6 +613,7 @@ export default function ExpenseTrackerPage() {
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -542,6 +631,32 @@ export default function ExpenseTrackerPage() {
           )}
         </CardContent>
       </Card>
+      <Dialog open={isEditDialogOpen} onOpenChange={(open) => { setIsEditDialogOpen(open); if (!open) { setEditTarget(null); setActionError("") } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Edit Expense</DialogTitle></DialogHeader>
+          {isEditDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
+          <div className="space-y-4">
+            <div className="space-y-2"><Label htmlFor="edit-expense-category">Category</Label>
+              <Select value={editExpense.category} onValueChange={(value) => setEditExpense((previous) => ({ ...previous, category: value }))}>
+                <SelectTrigger id="edit-expense-category"><SelectValue /></SelectTrigger>
+                <SelectContent>{availableExpenseCategories.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><Label htmlFor="edit-expense-amount">Amount</Label><Input id="edit-expense-amount" type="number" min="0.01" step="0.01" value={editExpense.amount} onChange={(event) => setEditExpense((previous) => ({ ...previous, amount: event.target.value }))} /></div>
+              <div className="space-y-2"><Label htmlFor="edit-expense-currency">Currency</Label>
+                <Select value={editExpense.currency} onValueChange={(value) => setEditExpense((previous) => ({ ...previous, currency: value }))}>
+                  <SelectTrigger id="edit-expense-currency"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="USD">USD</SelectItem><SelectItem value="INR">INR</SelectItem></SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2"><Label htmlFor="edit-expense-rate">USD/INR reference rate *</Label><Input id="edit-expense-rate" type="number" step="0.000001" min="1" max="200" value={editExpense.exchangeRate} onChange={(event) => setEditExpense((previous) => ({ ...previous, exchangeRate: event.target.value }))} /></div>
+            <div className="space-y-2"><Label htmlFor="edit-expense-date">Date</Label><Input id="edit-expense-date" type="date" value={editExpense.date} onChange={(event) => setEditExpense((previous) => ({ ...previous, date: event.target.value }))} /></div>
+            <div className="space-y-2"><Label htmlFor="edit-expense-description">Description</Label><Textarea id="edit-expense-description" rows={3} value={editExpense.description} onChange={(event) => setEditExpense((previous) => ({ ...previous, description: event.target.value }))} /></div>
+            <Button className="w-full" onClick={() => void handleUpdateExpense()} disabled={isSavingEdit}>{isSavingEdit ? "Saving..." : "Save Changes"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
