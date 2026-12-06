@@ -25,6 +25,9 @@ export function SortableTableHead({
 }: SortableTableHeadProps) {
   const active = activeField === field
   const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown
+  const nextDirection = active
+    ? (direction === "asc" ? "descending" : "ascending")
+    : (field === "date" ? "descending" : "ascending")
 
   return (
     <TableHead aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"} className={className}>
@@ -34,7 +37,7 @@ export function SortableTableHead({
         size="sm"
         className="-ml-3 h-8 gap-1.5 px-3 font-medium"
         onClick={() => onSort(field)}
-        aria-label={`Sort by ${label} ${active ? (direction === "asc" ? "descending" : "ascending") : "descending"}`}
+        aria-label={`Sort by ${label} ${nextDirection}`}
       >
         {label}
         <Icon aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
