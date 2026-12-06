@@ -461,4 +461,30 @@ describe("financial workspace components", () => {
     expect(await screen.findByText("Loan and its payment history deleted successfully.")).toBeInTheDocument();
   });
 
+  it("shows gross expenses, refunds, and net monthly spending instead of an entry count", async () => {
+    const today = new Date();
+    const expenseDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    mocks.apiGetAllPages.mockResolvedValueOnce([
+      {
+        id: "purchase-summary-1", expenseName: "Groceries", amount: 100, currency: "USD",
+        expenseDate, category: "Food", notes: "Groceries", createdAt: new Date().toISOString(),
+        exchangeRate: 83.25, inrEquivalent: 8325, expenseKind: "PURCHASE",
+      },
+      {
+        id: "refund-summary-1", expenseName: "Store refund", amount: 20, currency: "USD",
+        expenseDate, category: "Shopping", notes: "Store refund", createdAt: new Date().toISOString(),
+        exchangeRate: 83.25, inrEquivalent: 1665, expenseKind: "REFUND",
+      },
+    ]);
+    render(<ExpenseTrackerPage />);
+
+    expect(await screen.findByText("Gross expenses (USD)")).toBeInTheDocument();
+    expect(screen.getByText("Net monthly spending (USD)")).toBeInTheDocument();
+    expect(screen.getByText("Total refunds (USD)")).toBeInTheDocument();
+    expect(screen.getByText("$100.00")).toBeInTheDocument();
+    expect(screen.getByText("$80.00")).toBeInTheDocument();
+    expect(screen.getByText("$20.00")).toBeInTheDocument();
+    expect(screen.queryByText("Expense entries")).not.toBeInTheDocument();
+  });
+
 });
