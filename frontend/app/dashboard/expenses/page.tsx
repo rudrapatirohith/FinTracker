@@ -227,7 +227,7 @@ export default function ExpenseTrackerPage() {
         }),
       })
       setNewExpense({
-        category: "Food & Dining", amount: "", currency: "USD",
+        category: "Dining", amount: "", currency: "USD",
         exchangeRate: currentExchangeRate, date: getTodayDateString(), description: "",
       })
       setIsAddDialogOpen(false)
