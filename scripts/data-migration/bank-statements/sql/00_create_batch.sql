@@ -22,8 +22,8 @@ ON CONFLICT DO NOTHING;
 SELECT id::text AS batch_id, status, expected_row_count
 FROM bank_statement_import_batches
 WHERE user_id = :'user_id'::uuid
-  AND source_file_sha256 = :'source_file_sha256'
-  AND normalized_file_sha256 = :'normalized_file_sha256'
+  AND source_file_sha256 = LOWER(:'source_file_sha256')
+  AND normalized_file_sha256 = LOWER(:'normalized_file_sha256')
   AND status <> 'ROLLED_BACK'
 ORDER BY created_at DESC
 LIMIT 1
