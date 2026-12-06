@@ -35,7 +35,7 @@ import {
   Info,
   RefreshCw,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 
@@ -66,6 +66,7 @@ export default function IncomeManagement() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [incomes, setIncomes] = useState<Income[]>([])
+  const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
@@ -112,6 +113,30 @@ export default function IncomeManagement() {
       setError("")
       const page = await apiGetAllPages<Income>(`${API.income}?sort=date,desc`, accessToken)
       setIncomes(page)
+
+      // Imported statement income has no saved FX rate. Resolve a historical
+      // observation for display without changing the original stored amount.
+      const missingRateDates = Array.from(new Set(page
+        .filter((income) => !isValidExchangeRate(Number(income.exchangeRate)) &&
+          (income.currency.toUpperCase() === "USD" || income.currency.toUpperCase() === "INR"))
+        .map((income) => income.date.slice(0, 10))))
+      void Promise.all(missingRateDates.map(async (date) => {
+        try {
+          const result = await getHistoricalExchangeRate(date)
+          return [date, result.rate] as const
+        } catch (rateError) {
+          console.warn("Historical USD/INR rate unavailable for income on " + date + ":", rateError)
+          return null
+        }
+      })).then((rateResults) => {
+        setHistoricalRates((previous) => {
+          const next = { ...previous }
+          for (const result of rateResults) {
+            if (result) next[result[0]] = result[1]
+          }
+          return next
+        })
+      })
     } catch (error) {
       console.error("Error fetching incomes:", error)
       setError(error instanceof Error ? error.message : "Failed to fetch income data")
@@ -125,9 +150,13 @@ export default function IncomeManagement() {
     void fetchCurrentExchangeRate()
   }, [fetchIncomes, fetchCurrentExchangeRate])
 
-  const pageCount = Math.max(1, Math.ceil(incomes.length / pageSize))
+  const incomesWithRates = incomes.map((income) => ({
+    ...income,
+    exchangeRate: income.exchangeRate ?? historicalRates[income.date.slice(0, 10)],
+  }))
+  const pageCount = Math.max(1, Math.ceil(incomesWithRates.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleIncomes = incomes.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleIncomes = incomesWithRates.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -236,9 +265,9 @@ export default function IncomeManagement() {
   }
 
   // Convert each source record with its own saved historical rate before summing.
-  const totalIncome = aggregateFinancialAmounts(incomes, displayCurrency)
+  const totalIncome = aggregateFinancialAmounts(incomesWithRates, displayCurrency)
   const monthlyRecurringIncome = aggregateFinancialAmounts(
-    incomes.filter((income) => income.recurring && income.recurringFrequency === "monthly"),
+    incomesWithRates.filter((income) => income.recurring && income.recurringFrequency === "monthly"),
     displayCurrency,
   )
 
@@ -293,7 +322,7 @@ export default function IncomeManagement() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(totalIncome.total, displayCurrency)}</div>
-            <div className="text-sm text-muted-foreground">{totalIncome.unavailableCount > 0 ? `${totalIncome.unavailableCount} older record(s) have no saved rate` : "Converted using each record’s saved rate"}</div>
+            <div className="text-sm text-muted-foreground">{totalIncome.unavailableCount > 0 ? `${totalIncome.unavailableCount} record(s) have no available historical rate` : "Converted using each record’s saved rate"}</div>
           </CardContent>
         </Card>
 

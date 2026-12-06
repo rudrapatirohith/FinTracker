@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   apiGetAllPages: vi.fn(),
   apiRequest: vi.fn(),
   getCurrentExchangeRate: vi.fn(),
+  getHistoricalExchangeRate: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/lib/utils", () => ({
   formatINR: (amount: number) => `₹${amount.toFixed(2)}`,
   calculateINREquivalent: (amount: number, rate: number) => Math.round(amount * rate * 100) / 100,
   getCurrentExchangeRate: mocks.getCurrentExchangeRate,
+  getHistoricalExchangeRate: mocks.getHistoricalExchangeRate,
   isValidExchangeRate: (rate: number) => Number.isFinite(rate) && rate > 1 && rate < 200,
   formatCurrencyAmount: (amount: number) => `$${amount.toFixed(2)}`,
   formatFinancialAmount: (record: { amount: number }) => `$${record.amount.toFixed(2)}`,
@@ -46,9 +48,11 @@ describe("IncomeManagement", () => {
     mocks.apiGetAllPages.mockReset();
     mocks.apiRequest.mockReset();
     mocks.getCurrentExchangeRate.mockReset();
+    mocks.getHistoricalExchangeRate.mockReset();
     mocks.apiGetAllPages.mockResolvedValue([]);
     mocks.apiRequest.mockResolvedValue({});
     mocks.getCurrentExchangeRate.mockResolvedValue(83.25);
+    mocks.getHistoricalExchangeRate.mockResolvedValue({ rate: 83.25, rateDate: "2026-06-01" });
   });
 
   it("loads the income workspace and shows the empty state", async () => {
@@ -60,6 +64,20 @@ describe("IncomeManagement", () => {
       "/api/v1/income?sort=date,desc",
       "component-test-token",
     );
+  });
+
+  it("resolves a historical exchange rate for imported income without a saved rate", async () => {
+    mocks.apiGetAllPages.mockResolvedValueOnce([{
+      id: "income-import-1", source: "Other receipt", amount: 100, currency: "USD",
+      category: "Other", description: "Imported bank receipt", date: "2026-06-01",
+      recurring: false, recurringFrequency: null, exchangeRate: null, inrEquivalent: null,
+    }]);
+
+    render(<IncomeManagement />);
+
+    const row = await screen.findByRole("row", { name: /Other receipt/ });
+    await waitFor(() => expect(mocks.getHistoricalExchangeRate).toHaveBeenCalledWith("2026-06-01"));
+    expect(await within(row).findByText("₹83.25")).toBeInTheDocument();
   });
 
   it("submits a new income record with its saved exchange rate", async () => {

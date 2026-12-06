@@ -47,6 +47,12 @@ public class MonthlyExpense {
     @Column(length = 100)
     private String category;
 
+    @Column(name = "expense_kind", nullable = false, length = 20)
+    private String expenseKind = "PURCHASE";
+
+    @Column(name = "source_account_code", length = 30)
+    private String sourceAccountCode;
+
     @Column(name = "expense_date", nullable = false)
     private LocalDate expenseDate;
 
@@ -123,6 +129,14 @@ public class MonthlyExpense {
 
     public String getCategory() {
         return category;
+    }
+
+    public String getExpenseKind() {
+        return expenseKind;
+    }
+
+    public String getSourceAccountCode() {
+        return sourceAccountCode;
     }
 
     public LocalDate getExpenseDate() {

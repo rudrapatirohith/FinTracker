@@ -35,11 +35,17 @@ interface Transaction {
   inrEquivalent?: number | null
 }
 
-const transactionTypes = ["All", "Income", "Expense", "Transfer", "Loan Payment", "International Transfer"]
+const transactionTypes = ["All", "Income", "Expense", "Refund", "Transfer", "Loan Payment", "International Transfer"]
 
 // Keep these values aligned with the category values persisted by the
 // financial workspaces. Filtering uses exact category equality, so display
 // labels must not silently differ from the values stored on real records.
+const statementAccountLabels: Record<string, string> = {
+  BOFA_DEBIT: "BofA Debit Card",
+  BOFA_CREDIT: "BofA Credit Card",
+  CHASE_CREDIT: "Chase Credit Card",
+}
+
 const categories = [
   "All",
   "Salary",
@@ -54,18 +60,19 @@ const categories = [
   "Entertainment",
   "Shopping",
   "Bills & Utilities",
+  "Credit Card Payment",
   "Education",
   "Travel",
   "Utilities",
   "Other",
 ]
 
-type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string }
+type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string; sourceAccountCode?: string | null }
 type TransferHistoryRow = { id: string; amountSent: number; currencySent: string; usdToInrRate: number | null; inrEquivalent: number | null; recipientName: string; recipientCountry: string; transferDate: string; status: string }
 type LoanHistoryRow = { id: string; loanName: string }
 type LoanPaymentHistoryRow = { id: string; loanId: string; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentDate: string }
 type ScheduledPaymentHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; paymentName: string; dueDate: string; recipient: string | null; status: string }
-type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null }
+type MonthlyExpenseHistoryRow = { id: string; category: string | null; amount: number; currency: string; exchangeRate: number | null; inrEquivalent: number | null; expenseName: string; expenseDate: string; notes: string | null; expenseKind?: string; sourceAccountCode?: string | null }
 
 export default function TransactionHistoryPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
@@ -147,7 +154,7 @@ export default function TransactionHistoryPage() {
         id: income.id, type: "Income", category: income.category || "Income",
         amount: Number(income.amount), currency: income.currency || "USD",
         description: income.description || (income.source ? `Income from ${income.source}` : `${income.category || "General"} income`),
-        date: income.date, source: income.source, status: "Received",
+        date: income.date, source: income.sourceAccountCode ? `${income.source} · ${statementAccountLabels[income.sourceAccountCode] || income.sourceAccountCode}` : income.source, status: "Received",
         exchangeRate: income.exchangeRate, inrEquivalent: income.inrEquivalent,
       }))
       transferPage.forEach((transfer) => allTransactions.push({
@@ -171,11 +178,11 @@ export default function TransactionHistoryPage() {
         date: payment.dueDate, recipient: payment.recipient, status: payment.status,
       }))
       expensePage.forEach((expense) => allTransactions.push({
-        id: expense.id, type: "Expense", category: expense.category || "Other",
-        amount: -Number(expense.amount), currency: expense.currency,
+        id: expense.id, type: expense.expenseKind === "REFUND" ? "Refund" : "Expense", category: expense.category || "Other",
+        amount: expense.expenseKind === "REFUND" ? Number(expense.amount) : -Number(expense.amount), currency: expense.currency,
         exchangeRate: expense.exchangeRate, inrEquivalent: expense.inrEquivalent,
         description: expense.notes || expense.expenseName || `${expense.category || "General"} expense`,
-        date: expense.expenseDate, status: "Paid",
+        date: expense.expenseDate, source: expense.sourceAccountCode ? statementAccountLabels[expense.sourceAccountCode] || expense.sourceAccountCode : undefined, status: expense.expenseKind === "REFUND" ? "Refund" : "Paid",
       }))
 
       allTransactions.sort((left, right) => right.date.localeCompare(left.date))
@@ -225,9 +232,10 @@ export default function TransactionHistoryPage() {
     ...transaction,
     exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
   }))
-  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0), displayCurrency)
-  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount < 0), displayCurrency)
-  const netTotal = aggregateFinancialAmounts(transactionsWithRates, displayCurrency)
+  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund" && transaction.type !== "Transfer"), displayCurrency)
+  // Refunds are positive expense adjustments: they reduce net outflow without inflating earned income.
+  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "Transfer")), displayCurrency)
+  const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Transfer"), displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
