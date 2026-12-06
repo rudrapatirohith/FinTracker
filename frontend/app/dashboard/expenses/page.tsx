@@ -434,7 +434,7 @@ export default function ExpenseTrackerPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(grossExpenses.total, displayCurrency)}</div>
-            <p className="mt-1 text-xs text-muted-foreground">{monthlyOutflow.unavailableCount > 0 ? `${monthlyOutflow.unavailableCount} record(s) have no available historical rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{netMonthlySpending.unavailableCount > 0 ? `${netMonthlySpending.unavailableCount} record(s) have no available historical rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
         <Card>
