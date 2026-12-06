@@ -49,18 +49,23 @@ const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
 }
 
 const EXPENSE_CATEGORIES = [
-  "Dining",
-  "Groceries",
-  "Transportation",
-  "Health",
-  "Entertainment",
-  "Shopping",
-  "Bills & Utilities",
-  "Subscriptions",
-  "Education",
-  "Travel",
   "Rent",
+  "Bills & Utilities",
+  "Groceries",
+  "Dining",
+  "Transportation",
+  "Travel",
+  "Shopping",
+  "Health",
   "Insurance",
+  "Personal Care",
+  "Education & Professional",
+  "Entertainment",
+  "Subscriptions",
+  "Taxes & Government Fees",
+  "Fees & Interest",
+  "Gifts & Donations",
+  "Cashback & Rewards",
   "Other",
 ]
 
