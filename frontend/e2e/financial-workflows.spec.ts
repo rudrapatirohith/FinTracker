@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
+async function confirmDelete(page: Page, title: string): Promise<void> {
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).click();
+}
+
 async function registerAndSignIn(page: Page): Promise<void> {
   const email = `workflow-${randomUUID()}@example.test`;
   const password = [randomUUID(), randomUUID().toUpperCase()].join("-");
@@ -70,8 +77,8 @@ test(
     await expect(expenseRow).toBeVisible();
     await expect(expenseRow).toContainText("125.50");
 
-    page.once("dialog", (confirmation) => confirmation.accept());
     await expenseRow.getByRole("button", { name: `Delete expense: ${expenseDescription}` }).click();
+    await confirmDelete(page, "Delete this expense?");
     await expect(page.locator("tr").filter({ hasText: expenseDescription })).toHaveCount(0);
 
     // Transfer workflow: save both the transfer quote and the historical USD/INR rate.
@@ -102,6 +109,7 @@ test(
     await expect(transferRow).toContainText("8,400");
 
     await transferRow.getByRole("button").last().click();
+    await confirmDelete(page, "Delete this international transfer?");
     await expect(page.getByText("Transfer deleted successfully!")).toBeVisible();
     await expect(page.locator("tr").filter({ hasText: recipient })).toHaveCount(0);
 
@@ -143,6 +151,7 @@ test(
     await expect(paymentRow).toContainText("85");
 
     await paymentRow.getByRole("button").last().click();
+    await confirmDelete(page, "Delete this scheduled payment?");
     await expect(page.locator("tr").filter({ hasText: paymentName })).toHaveCount(0);
   }
 );
