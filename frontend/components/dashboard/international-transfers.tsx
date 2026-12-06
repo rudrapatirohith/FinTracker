@@ -37,6 +37,8 @@ import {
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
+import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
+import { ConfirmDeleteDialog } from "@/components/dashboard/confirm-delete-dialog"
 
 interface Transfer {
   id: string
@@ -92,6 +94,11 @@ export default function InternationalTransfers() {
   const { accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const [searchTerm, setSearchTerm] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<Transfer | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
@@ -261,14 +268,17 @@ export default function InternationalTransfers() {
     setDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async () => {
+    const target = deleteTarget
+    if (!target) return
     if (!accessToken) {
       setError("Your session has expired. Please sign in again.")
       return
     }
     try {
       setError("")
-      await apiRequest<void>(`${API.transfers}/${id}`, accessToken, { method: "DELETE" })
+      await apiRequest<void>(`${API.transfers}/${target.id}`, accessToken, { method: "DELETE" })
+      setDeleteTarget(null)
       setSuccess("Transfer deleted successfully!")
       await fetchTransfers()
       setTimeout(() => setSuccess(""), 3000)
@@ -313,9 +323,16 @@ export default function InternationalTransfers() {
     exchangeRate: transfer.usdToInrRate,
   })), displayCurrency)
   const pendingTransfers = transfers.filter((t) => t.status === "pending").length
-  const pageCount = Math.max(1, Math.ceil(transfers.length / pageSize))
+  const filteredTransfers = transfers.filter((transfer) => {
+    const query = searchTerm.trim().toLowerCase()
+    const matchesSearch = !query || [transfer.recipientName, transfer.recipientCountry, transfer.purpose || "", transfer.transferMethod || "", transfer.referenceNumber || "", String(transfer.amountSent), transfer.transferDate]
+      .some((value) => value.toLowerCase().includes(query))
+    const matchesStatus = statusFilter === "all" || transfer.status === statusFilter
+    return matchesSearch && matchesStatus && (!dateFrom || transfer.transferDate >= dateFrom) && (!dateTo || transfer.transferDate <= dateTo)
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredTransfers.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleTransfers = transfers.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleTransfers = filteredTransfers.slice((safePage - 1) * pageSize, safePage * pageSize)
   const totalToIndia = aggregateFinancialAmounts(transfers
     .filter((t) => t.recipientCountry === "India")
     .map((transfer) => ({
@@ -731,6 +748,21 @@ export default function InternationalTransfers() {
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <WorkflowTableToolbar
+                searchValue={searchTerm}
+                onSearchChange={(value) => { setSearchTerm(value); setCurrentPage(1) }}
+                searchPlaceholder="Search recipient, country, purpose or reference..."
+                filterValue={statusFilter}
+                onFilterChange={(value) => { setStatusFilter(value); setCurrentPage(1) }}
+                filterOptions={[{ label: "Pending", value: "pending" }, { label: "Completed", value: "completed" }, { label: "Failed", value: "failed" }]}
+                filterPlaceholder="All statuses"
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onDateFromChange={(value) => { setDateFrom(value); setCurrentPage(1) }}
+                onDateToChange={(value) => { setDateTo(value); setCurrentPage(1) }}
+                onClear={() => { setSearchTerm(""); setStatusFilter("all"); setDateFrom(""); setDateTo(""); setCurrentPage(1) }}
+              />
+              {filteredTransfers.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">No transfers match these search and filter settings.</div> : <>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -791,7 +823,7 @@ export default function InternationalTransfers() {
                             <Button variant="ghost" size="sm" onClick={() => handleEdit(transfer)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDelete(transfer.id)}>
+                            <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(transfer)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -804,14 +836,22 @@ export default function InternationalTransfers() {
               <TablePagination
                 page={safePage}
                 pageSize={pageSize}
-                totalItems={transfers.length}
+                totalItems={filteredTransfers.length}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
               />
+              </>}
             </div>
           )}
         </CardContent>
       </Card>
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onConfirm={() => { void handleDelete() }}
+        title="Delete this international transfer?"
+        description={deleteTarget ? `Delete the ${deleteTarget.currencySent} ${deleteTarget.amountSent.toLocaleString()} transfer to ${deleteTarget.recipientName} dated ${formatDate(deleteTarget.transferDate)}? This action cannot be undone.` : "This action cannot be undone."}
+      />
     </div>
   )
 }

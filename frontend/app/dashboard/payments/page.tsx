@@ -30,6 +30,8 @@ import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "luci
 import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
+import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
+import { ConfirmDeleteDialog } from "@/components/dashboard/confirm-delete-dialog"
 import { cn } from "@/lib/utils"
 
 interface ScheduledPayment {
@@ -74,6 +76,11 @@ export default function ScheduledPaymentsPage() {
   const { displayCurrency } = useDisplayCurrency()
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
+  const [searchTerm, setSearchTerm] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<ScheduledPayment | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
@@ -185,10 +192,12 @@ export default function ScheduledPaymentsPage() {
     setDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
-    if (!accessToken) return
+  const handleDelete = async () => {
+    const target = deleteTarget
+    if (!target || !accessToken) return
     try {
-      await apiRequest<void>(`${API.scheduledPayments}/${id}`, accessToken, { method: "DELETE" })
+      await apiRequest<void>(`${API.scheduledPayments}/${target.id}`, accessToken, { method: "DELETE" })
+      setDeleteTarget(null)
       await fetchPayments()
     } catch (error) {
       console.error("Error deleting scheduled payment:", error)
@@ -250,9 +259,16 @@ export default function ScheduledPaymentsPage() {
   const totalUpcoming = aggregateFinancialAmounts(upcomingPayments, displayCurrency)
   const today = getTodayDateString()
   const overduePayments = payments.filter((p) => p.status === "pending" && p.dueDate < today).length
-  const pageCount = Math.max(1, Math.ceil(payments.length / pageSize))
+  const filteredPayments = payments.filter((payment) => {
+    const query = searchTerm.trim().toLowerCase()
+    const matchesSearch = !query || [payment.paymentName, payment.recipient || "", payment.category || "", payment.notes || "", payment.dueDate]
+      .some((value) => value.toLowerCase().includes(query))
+    return matchesSearch && (statusFilter === "all" || payment.status === statusFilter) &&
+      (!dateFrom || payment.dueDate >= dateFrom) && (!dateTo || payment.dueDate <= dateTo)
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredPayments.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visiblePayments = payments.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visiblePayments = filteredPayments.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   if (loading) {
     return (
@@ -550,6 +566,21 @@ export default function ScheduledPaymentsPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              <WorkflowTableToolbar
+                searchValue={searchTerm}
+                onSearchChange={(value) => { setSearchTerm(value); setCurrentPage(1) }}
+                searchPlaceholder="Search payment, recipient, category or notes..."
+                filterValue={statusFilter}
+                onFilterChange={(value) => { setStatusFilter(value); setCurrentPage(1) }}
+                filterOptions={[{ label: "Pending", value: "pending" }, { label: "Paid", value: "paid" }]}
+                filterPlaceholder="All statuses"
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onDateFromChange={(value) => { setDateFrom(value); setCurrentPage(1) }}
+                onDateToChange={(value) => { setDateTo(value); setCurrentPage(1) }}
+                onClear={() => { setSearchTerm(""); setStatusFilter("all"); setDateFrom(""); setDateTo(""); setCurrentPage(1) }}
+              />
+              {filteredPayments.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">No scheduled payments match these filters.</div> : <>
               <Table>
               <TableHeader>
                 <TableRow>
@@ -619,7 +650,7 @@ export default function ScheduledPaymentsPage() {
                           <Button variant="ghost" size="sm" onClick={() => handleEdit(payment)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleDelete(payment.id)}>
+                          <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(payment)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -632,14 +663,22 @@ export default function ScheduledPaymentsPage() {
               <TablePagination
                 page={safePage}
                 pageSize={pageSize}
-                totalItems={payments.length}
+                totalItems={filteredPayments.length}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
               />
+              </>}
             </div>
           )}
         </CardContent>
       </Card>
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onConfirm={() => { void handleDelete() }}
+        title="Delete this scheduled payment?"
+        description={deleteTarget ? `Delete “${deleteTarget.paymentName}” due ${formatDate(deleteTarget.dueDate)}? This action cannot be undone.` : "This action cannot be undone."}
+      />
     </div>
   )
 }

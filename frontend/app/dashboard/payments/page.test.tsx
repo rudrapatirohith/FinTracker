@@ -174,6 +174,8 @@ describe("ScheduledPaymentsPage", () => {
 
     const row = await screen.findByRole("row", { name: /One-time subscription/ });
     await user.click(within(row).getAllByRole("button")[1]);
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/scheduled-payments/scheduled-payment-delete-1",
       "payments-test-token", { method: "DELETE" },

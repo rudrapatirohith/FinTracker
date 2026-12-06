@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
   Area,
@@ -102,8 +103,8 @@ const CHART_COLORS = [
 ]
 
 const INCOME_METRICS = new Set(["INCOME", "TRANSACTION_INCOME"])
-const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE"])
-const DEBT_METRICS = new Set(["LOAN_PAYMENT", "SCHEDULED_PAYMENT"])
+const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE", "SCHEDULED_PAYMENT"])
+const DEBT_METRICS = new Set(["LOAN_PAYMENT"])
 const NON_ACTIVITY_METRICS = new Set(["LOAN_OUTSTANDING"])
 
 function addMetric(totals: PeriodTotals, metric: string, amount: number, count: number) {
@@ -115,7 +116,9 @@ function addMetric(totals: PeriodTotals, metric: string, amount: number, count: 
 }
 
 function finishTotals(totals: PeriodTotals): PeriodTotals {
-  totals.outflow = totals.spending + totals.debtService + totals.transfers
+  // Loan repayments and scheduled-payment tracking are displayed separately;
+  // the user's primary net cash-flow metric is income minus expenses and transfers.
+  totals.outflow = totals.spending + totals.transfers
   totals.net = totals.income - totals.outflow
   return totals
 }
@@ -155,10 +158,12 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [selectedPeriod, setSelectedPeriod] = useState("6months")
+  const [selectedMonth, setSelectedMonth] = useState(localDate(new Date()).slice(0, 7))
   const [selectedCurrency, setSelectedCurrency] = useState("USD")
 
   const isAllTime = selectedPeriod === "alltime"
-  const monthsBack = selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
+  const isMonthView = selectedPeriod === "month"
+  const monthsBack = isMonthView ? 1 : selectedPeriod === "3months" ? 3 : selectedPeriod === "6months" ? 6 : 12
 
   const fetchAnalyticsData = useCallback(async () => {
     if (authLoading) return
@@ -172,14 +177,18 @@ export default function AnalyticsPage() {
     setError("")
     try {
       const today = new Date()
-      const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
-      const previousStart = new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
-      // The reporting API requires inclusive date boundaries. Year 0001 is a
-      // supported PostgreSQL date and safely includes the full stored history.
+      const [selectedYear, selectedMonthNumber] = selectedMonth.split("-").map(Number)
+      const selectedMonthStart = new Date(selectedYear, selectedMonthNumber - 1, 1)
+      const selectedMonthEnd = new Date(selectedYear, selectedMonthNumber, 0)
+      const currentStart = isMonthView ? selectedMonthStart : new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
+      const previousStart = isMonthView
+        ? new Date(selectedYear, selectedMonthNumber - 2, 1)
+        : new Date(today.getFullYear(), today.getMonth() - monthsBack * 2 + 1, 1)
+      // The reporting API requires inclusive date boundaries. Year 0001 safely includes all history.
       const from = isAllTime ? "0001-01-01" : localDate(previousStart)
-      const to = localDate(today)
+      const to = isMonthView ? localDate(selectedMonthEnd) : localDate(today)
       const currentFrom = isAllTime ? "0001-01-01" : localDate(currentStart)
-      const currentTo = localDate(today)
+      const currentTo = isMonthView ? localDate(selectedMonthEnd) : localDate(today)
 
       // Trend endpoints return source-specific, currency-separated rows.
       // Fetch two equal windows so comparisons use real prior-period activity.
@@ -198,7 +207,7 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, isAllTime, monthsBack])
+  }, [accessToken, authLoading, isAllTime, isMonthView, monthsBack, selectedMonth])
 
   useEffect(() => {
     void fetchAnalyticsData()
@@ -220,10 +229,13 @@ export default function AnalyticsPage() {
     if (!rows) return null
 
     const today = new Date()
-    const currentStart = new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
+    const [selectedYear, selectedMonthNumber] = selectedMonth.split("-").map(Number)
+    const currentStart = isMonthView
+      ? new Date(selectedYear, selectedMonthNumber - 1, 1)
+      : new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
     const currentStartKey = isAllTime
       ? "0001-01"
-      : `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
+      : isMonthView ? selectedMonth : `${currentStart.getFullYear()}-${String(currentStart.getMonth() + 1).padStart(2, "0")}`
 
     const monthMap = new Map<string, MonthPoint>()
     // For All Time, begin at the first month that actually has returned activity
@@ -275,7 +287,8 @@ export default function AnalyticsPage() {
       })
 
     monthValues.forEach((point) => {
-      point.net = point.income - point.spending - point.debtService - point.transfers
+      // Loan payments are tracked in the Loans workflow, not deducted from the main cash-flow metric.
+      point.net = point.income - point.spending - point.transfers
     })
 
     finishTotals(current)
@@ -392,7 +405,8 @@ export default function AnalyticsPage() {
           <p>One clear view of what came in, what went out, and what stayed with you.</p>
         </div>
         <div className="ft-analytics-controls">
-          <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
+          <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="month">Select month</SelectItem><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
+          {isMonthView && <label><span>MONTH</span><Input type="month" value={selectedMonth} max={localDate(new Date()).slice(0, 7)} onChange={(event) => { if (event.target.value) setSelectedMonth(event.target.value) }} /></label>}
           <label><span>CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
           <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
         </div>
@@ -405,7 +419,7 @@ export default function AnalyticsPage() {
           <span className="ft-analytics-kicker">NET CASH FLOW / SELECTED PERIOD</span>
           <strong className={netPositive ? "is-positive" : "is-negative"}>{format(analytics.current.net)}</strong>
           <p>{netPositive ? "More money entered than left" : "More money left than entered"} during this period.</p>
-          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
+          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : isMonthView ? new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
         </div>
         <div className="ft-analytics-lead-side">
           <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as CSSProperties}>
@@ -418,15 +432,15 @@ export default function AnalyticsPage() {
       <section className="ft-analytics-metrics ft-scroll-scene">
         <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
         <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
-        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> DEBT &amp; BILLS PAID</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments and paid scheduled bills</small></article>
+        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> LOAN PAYMENTS (TRACKED)</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments are tracked separately and excluded from net cash flow</small></article>
         <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
       </section>
 
       <section className="ft-analytics-section ft-scroll-scene">
-        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Pending and failed transfers are excluded from realized cash flow.</p></div><Badge variant="outline">{currency} · {isAllTime ? "All Time" : `${monthsBack} months`}</Badge></div>
+        <div className="ft-analytics-section-heading"><div><span className="ft-analytics-kicker">01 / CASH FLOW</span><h2>Where your money moves</h2><p>Monthly totals by financial activity. Loan payments are tracked separately and excluded from net cash flow. Pending and failed transfers are excluded.</p></div><Badge variant="outline">{currency} · {isAllTime ? "All Time" : isMonthView ? new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : `${monthsBack} months`}</Badge></div>
         <Card className="ft-analytics-panel">
           <CardContent className="p-5 pt-6">
-            <div className="ft-analytics-legend"><span><i className="income" />Income</span><span><i className="spending" />Spending</span><span><i className="debt" />Debt &amp; bills</span><span><i className="transfer" />Transfers</span></div>
+            <div className="ft-analytics-legend"><span><i className="income" />Income</span><span><i className="spending" />Spending</span><span><i className="debt" />Loan payments (tracking)</span><span><i className="transfer" />Transfers</span></div>
             <ResponsiveContainer width="100%" height={330}>
               <AreaChart data={analytics.monthly} margin={{ top: 12, right: 10, left: 2, bottom: 0 }}>
                 <defs>
@@ -439,7 +453,7 @@ export default function AnalyticsPage() {
                 <Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12, boxShadow: "0 16px 40px hsl(var(--ft-shadow) / .16)" }} />
                 <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-2))" strokeWidth={2.5} fill="url(#ftIncomeFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
                 <Area type="monotone" dataKey="spending" name="Everyday spending" stroke="hsl(var(--chart-3))" strokeWidth={2} fill="url(#ftSpendFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
-                <Area type="monotone" dataKey="debtService" name="Debt & bills" stroke="hsl(var(--chart-4))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area type="monotone" dataKey="debtService" name="Loan payments (tracking)" stroke="hsl(var(--chart-4))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
                 <Area type="monotone" dataKey="transfers" name="Transfers" stroke="hsl(var(--chart-5))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
               </AreaChart>
             </ResponsiveContainer>
@@ -464,7 +478,7 @@ export default function AnalyticsPage() {
         <Card className="ft-analytics-panel">
           <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">03 / WEEKLY RHYTHM</span><CardTitle>Outflow through the weeks</CardTitle><CardDescription>Spending, debt and bills, and completed transfers — separated by type.</CardDescription></div></CardHeader>
           <CardContent className="pt-2">
-            {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar dataKey="debtService" name="Debt & bills" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
+            {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar dataKey="debtService" name="Loan payments (tracking)" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
             <div className="ft-analytics-weekly-note"><span><ArrowDownRight size={14} /> Cash leaving your tracked records</span><strong>{format(analytics.current.outflow)}</strong></div>
           </CardContent>
         </Card>

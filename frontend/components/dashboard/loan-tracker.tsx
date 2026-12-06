@@ -36,6 +36,8 @@ import {
 import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
+import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
+import { ConfirmDeleteDialog } from "@/components/dashboard/confirm-delete-dialog"
 
 interface Loan {
   id: string
@@ -80,6 +82,14 @@ export default function LoanTracker() {
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [loans, setLoans] = useState<Loan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
+  const [loanSearchTerm, setLoanSearchTerm] = useState("")
+  const [loanStatusFilter, setLoanStatusFilter] = useState("all")
+  const [paymentSearchTerm, setPaymentSearchTerm] = useState("")
+  const [paymentLoanFilter, setPaymentLoanFilter] = useState("all")
+  const [paymentDateFrom, setPaymentDateFrom] = useState("")
+  const [paymentDateTo, setPaymentDateTo] = useState("")
+  const [deleteLoanTarget, setDeleteLoanTarget] = useState<Loan | null>(null)
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<Payment | null>(null)
   const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
   const [currentPaymentPage, setCurrentPaymentPage] = useState(1)
   const [paymentPageSize, setPaymentPageSize] = useState(10)
@@ -258,13 +268,10 @@ export default function LoanTracker() {
     }
   }
 
-  const handleDeleteLoan = async (loan: Loan) => {
-    // Deleting a loan also deletes its associated payment history through the
-    // database's ON DELETE CASCADE constraint, so make that consequence explicit.
-    const confirmed = confirm(
-      `Permanently delete "${loan.loanName}" and all payments recorded against it? This cannot be undone.`
-    )
-    if (!confirmed) return
+  const handleDeleteLoan = async () => {
+    const loan = deleteLoanTarget
+    if (!loan) return
+    // Deleting a loan also deletes its associated payment history through the database's ON DELETE CASCADE constraint.
     if (!accessToken) {
       setError("Your session has expired. Please sign in again.")
       return
@@ -277,6 +284,7 @@ export default function LoanTracker() {
       await apiRequest<void>(`${API.loans}/${loan.id}`, accessToken, {
         method: "DELETE",
       })
+      setDeleteLoanTarget(null)
       setSuccess("Loan and its payment history deleted successfully.")
       await fetchData()
     } catch (error) {
@@ -427,8 +435,9 @@ export default function LoanTracker() {
     }
   }
 
-  const handleDeletePayment = async (payment: Payment) => {
-    if (!confirm("Are you sure you want to delete this payment?")) return
+  const handleDeletePayment = async () => {
+    const payment = deletePaymentTarget
+    if (!payment) return
     if (!accessToken) {
       setError("Your session has expired. Please sign in again.")
       return
@@ -442,6 +451,7 @@ export default function LoanTracker() {
         accessToken,
         { method: "DELETE" }
       )
+      setDeletePaymentTarget(null)
       setSuccess("Payment deleted successfully!")
       await fetchData()
     } catch (error) {
@@ -479,9 +489,21 @@ export default function LoanTracker() {
     })),
     displayCurrency,
   )
-  const paymentPageCount = Math.max(1, Math.ceil(payments.length / paymentPageSize))
+  const filteredLoans = loans.filter((loan) => {
+    const query = loanSearchTerm.trim().toLowerCase()
+    return (!query || [loan.loanName, loan.lender || "", loan.loanType || ""].some((value) => value.toLowerCase().includes(query))) &&
+      (loanStatusFilter === "all" || loan.status === loanStatusFilter)
+  })
+  const filteredPayments = payments.filter((payment) => {
+    const query = paymentSearchTerm.trim().toLowerCase()
+    const matchesSearch = !query || [payment.loan?.loanName || "", payment.paymentDate, payment.notes || "", payment.paymentMethod || "", String(payment.amount)]
+      .some((value) => value.toLowerCase().includes(query))
+    return matchesSearch && (paymentLoanFilter === "all" || payment.loanId === paymentLoanFilter) &&
+      (!paymentDateFrom || payment.paymentDate >= paymentDateFrom) && (!paymentDateTo || payment.paymentDate <= paymentDateTo)
+  })
+  const paymentPageCount = Math.max(1, Math.ceil(filteredPayments.length / paymentPageSize))
   const safePaymentPage = Math.min(currentPaymentPage, paymentPageCount)
-  const visiblePayments = payments.slice((safePaymentPage - 1) * paymentPageSize, safePaymentPage * paymentPageSize)
+  const visiblePayments = filteredPayments.slice((safePaymentPage - 1) * paymentPageSize, safePaymentPage * paymentPageSize)
 
   if (loading && loans.length === 0) {
     return (
@@ -792,7 +814,17 @@ export default function LoanTracker() {
             </div>
           ) : (
             <div className="space-y-4">
-              {loans.map((loan) => (
+              <WorkflowTableToolbar
+                searchValue={loanSearchTerm}
+                onSearchChange={(value) => setLoanSearchTerm(value)}
+                searchPlaceholder="Search loan name or lender..."
+                filterValue={loanStatusFilter}
+                onFilterChange={setLoanStatusFilter}
+                filterOptions={[{ label: "Active", value: "active" }, { label: "Paid off", value: "paid_off" }]}
+                filterPlaceholder="All loan statuses"
+                onClear={() => { setLoanSearchTerm(""); setLoanStatusFilter("all") }}
+              />
+              {filteredLoans.length === 0 ? <p className="py-5 text-center text-sm text-muted-foreground">No loans match these filters.</p> : filteredLoans.map((loan) => (
                 <div key={loan.id} className="flex items-center justify-between p-4 border rounded-lg">
                   <div className="flex items-center space-x-4">
                     <div className="flex-shrink-0">
@@ -823,7 +855,7 @@ export default function LoanTracker() {
                       size="sm"
                       aria-label={`Delete ${loan.loanName}`}
                       title="Delete loan and its payment history"
-                      onClick={() => handleDeleteLoan(loan)}
+                      onClick={() => setDeleteLoanTarget(loan)}
                       disabled={loading}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
@@ -853,6 +885,21 @@ export default function LoanTracker() {
             </div>
           ) : (
             <>
+              <WorkflowTableToolbar
+                searchValue={paymentSearchTerm}
+                onSearchChange={(value) => { setPaymentSearchTerm(value); setCurrentPaymentPage(1) }}
+                searchPlaceholder="Search loan, notes or payment date..."
+                filterValue={paymentLoanFilter}
+                onFilterChange={(value) => { setPaymentLoanFilter(value); setCurrentPaymentPage(1) }}
+                filterOptions={loans.map((loan) => ({ label: loan.loanName, value: loan.id }))}
+                filterPlaceholder="All loans"
+                dateFrom={paymentDateFrom}
+                dateTo={paymentDateTo}
+                onDateFromChange={(value) => { setPaymentDateFrom(value); setCurrentPaymentPage(1) }}
+                onDateToChange={(value) => { setPaymentDateTo(value); setCurrentPaymentPage(1) }}
+                onClear={() => { setPaymentSearchTerm(""); setPaymentLoanFilter("all"); setPaymentDateFrom(""); setPaymentDateTo(""); setCurrentPaymentPage(1) }}
+              />
+              {filteredPayments.length === 0 ? <p className="py-5 text-center text-sm text-muted-foreground">No payments match these filters.</p> : <>
               <div className="ft-mobile-table-hint" aria-hidden="true">Swipe horizontally to view all payment details <span>→</span></div>
               <Table className="ft-mobile-ledger-table ft-loan-payment-table">
               <TableHeader>
@@ -917,7 +964,7 @@ export default function LoanTracker() {
                         <Button variant="ghost" size="sm" onClick={() => startEditPayment(payment)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDeletePayment(payment)}>
+                        <Button variant="ghost" size="sm" onClick={() => setDeletePaymentTarget(payment)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -926,6 +973,7 @@ export default function LoanTracker() {
                 ))}
               </TableBody>
               </Table>
+              </>}
             </>
           )}
           {payments.some((payment) => !isValidExchangeRate(Number(payment.exchangeRate))) && (
@@ -938,7 +986,7 @@ export default function LoanTracker() {
             <TablePagination
               page={safePaymentPage}
               pageSize={paymentPageSize}
-              totalItems={payments.length}
+              totalItems={filteredPayments.length}
               onPageChange={setCurrentPaymentPage}
               onPageSizeChange={setPaymentPageSize}
             />
@@ -1043,6 +1091,20 @@ export default function LoanTracker() {
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDeleteDialog
+        open={Boolean(deleteLoanTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteLoanTarget(null) }}
+        onConfirm={() => { void handleDeleteLoan() }}
+        title="Delete this loan and its history?"
+        description={deleteLoanTarget ? `Permanently delete “${deleteLoanTarget.loanName}” and all recorded payments against it? This cannot be undone.` : "This action cannot be undone."}
+      />
+      <ConfirmDeleteDialog
+        open={Boolean(deletePaymentTarget)}
+        onOpenChange={(open) => { if (!open) setDeletePaymentTarget(null) }}
+        onConfirm={() => { void handleDeletePayment() }}
+        title="Delete this loan payment?"
+        description={deletePaymentTarget ? `Delete the ${formatDate(deletePaymentTarget.paymentDate)} payment of ${formatFinancialAmount({ amount: deletePaymentTarget.amount, currency: deletePaymentTarget.currency, exchangeRate: deletePaymentTarget.exchangeRate }, displayCurrency)}? The loan balance will be recalculated.` : "This action cannot be undone."}
+      />
     </div>
   )
 }

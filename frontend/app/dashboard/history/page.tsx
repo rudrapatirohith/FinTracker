@@ -232,10 +232,11 @@ export default function TransactionHistoryPage() {
     ...transaction,
     exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate,
   }))
-  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund" && transaction.type !== "Transfer"), displayCurrency)
+  const incomeTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.amount > 0 && transaction.type !== "Refund" && transaction.type !== "International Transfer" && transaction.type !== "Loan Payment"), displayCurrency)
   // Refunds are positive expense adjustments: they reduce net outflow without inflating earned income.
-  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "Transfer")), displayCurrency)
-  const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Transfer"), displayCurrency)
+  const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "International Transfer" && transaction.type !== "Loan Payment")), displayCurrency)
+  // Match Analytics: loan payments are tracked separately; transfers reduce net cash flow.
+  const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Loan Payment"), displayCurrency)
   const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
   const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)

@@ -38,6 +38,8 @@ import {
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString } from "@/lib/utils"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
+import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
+import { ConfirmDeleteDialog } from "@/components/dashboard/confirm-delete-dialog"
 
 interface Income {
   id: string
@@ -67,6 +69,11 @@ export default function IncomeManagement() {
   const { displayCurrency } = useDisplayCurrency()
   const [incomes, setIncomes] = useState<Income[]>([])
   const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
+  const [searchTerm, setSearchTerm] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<Income | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(true)
@@ -154,9 +161,16 @@ export default function IncomeManagement() {
     ...income,
     exchangeRate: income.exchangeRate ?? historicalRates[income.date.slice(0, 10)],
   }))
-  const pageCount = Math.max(1, Math.ceil(incomesWithRates.length / pageSize))
+  const filteredIncomes = incomesWithRates.filter((income) => {
+    const query = searchTerm.trim().toLowerCase()
+    const matchesSearch = !query || [income.source, income.category || "", income.description || "", income.date]
+      .some((value) => value.toLowerCase().includes(query))
+    const matchesCategory = categoryFilter === "all" || income.category === categoryFilter
+    return matchesSearch && matchesCategory && (!dateFrom || income.date >= dateFrom) && (!dateTo || income.date <= dateTo)
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredIncomes.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleIncomes = incomesWithRates.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleIncomes = filteredIncomes.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -230,7 +244,9 @@ export default function IncomeManagement() {
     setDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async () => {
+    const target = deleteTarget
+    if (!target) return
     if (!accessToken) {
       setError("Your session has expired. Please sign in again.")
       return
@@ -238,7 +254,8 @@ export default function IncomeManagement() {
 
     try {
       setError("")
-      await apiRequest<void>(`${API.income}/${id}`, accessToken, { method: "DELETE" })
+      await apiRequest<void>(`${API.income}/${target.id}`, accessToken, { method: "DELETE" })
+      setDeleteTarget(null)
       setSuccess("Income deleted successfully!")
       await fetchIncomes()
       setTimeout(() => setSuccess(""), 3000)
@@ -561,6 +578,21 @@ export default function IncomeManagement() {
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <WorkflowTableToolbar
+                searchValue={searchTerm}
+                onSearchChange={(value) => { setSearchTerm(value); setCurrentPage(1) }}
+                searchPlaceholder="Search source, category or description..."
+                filterValue={categoryFilter}
+                onFilterChange={(value) => { setCategoryFilter(value); setCurrentPage(1) }}
+                filterOptions={incomeCategories.map((category) => ({ label: category, value: category }))}
+                filterPlaceholder="All categories"
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onDateFromChange={(value) => { setDateFrom(value); setCurrentPage(1) }}
+                onDateToChange={(value) => { setDateTo(value); setCurrentPage(1) }}
+                onClear={() => { setSearchTerm(""); setCategoryFilter("all"); setDateFrom(""); setDateTo(""); setCurrentPage(1) }}
+              />
+              {filteredIncomes.length === 0 ? <div className="py-8 text-center text-sm text-muted-foreground">No income records match these search and filter settings.</div> : <>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -608,7 +640,7 @@ export default function IncomeManagement() {
                           <Button variant="ghost" size="sm" onClick={() => handleEdit(income)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleDelete(income.id)}>
+                          <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(income)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -620,14 +652,22 @@ export default function IncomeManagement() {
               <TablePagination
                 page={safePage}
                 pageSize={pageSize}
-                totalItems={incomes.length}
+                totalItems={filteredIncomes.length}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
               />
+              </>}
             </div>
           )}
         </CardContent>
       </Card>
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onConfirm={() => { void handleDelete() }}
+        title="Delete this income record?"
+        description={deleteTarget ? `Delete “${deleteTarget.source}” (${formatDate(deleteTarget.date)})? This action cannot be undone.` : "This action cannot be undone."}
+      />
     </div>
   )
 }

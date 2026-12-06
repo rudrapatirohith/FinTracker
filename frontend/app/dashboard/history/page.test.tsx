@@ -149,7 +149,9 @@ describe("TransactionHistoryPage", () => {
     expect(screen.getByText("From: BofA Debit Card")).toBeInTheDocument();
     expect(screen.getByText("From: Chase Credit Card")).toBeInTheDocument();
     expect(screen.getAllByText("USD 5000.00")).toHaveLength(2);
-    expect(screen.getByText("USD -552.34")).toBeInTheDocument();
+    expect(screen.getByText("USD -202.34")).toBeInTheDocument();
+    // Net includes the completed transfer and paid scheduled bill, but excludes loan repayment tracking.
+    expect(screen.getByText("USD 4697.66")).toBeInTheDocument();
 
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(6);
     expect(mocks.apiGetAllPages).toHaveBeenCalledWith(
