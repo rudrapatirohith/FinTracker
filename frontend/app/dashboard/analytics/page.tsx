@@ -316,9 +316,15 @@ export default function AnalyticsPage() {
         weeklyMap.set(row.period, point)
       })
 
+    // Cashback is a refund/expense reduction, not a purchase category.
+    // Keep it out of the pie chart so a negative reward cannot create an invalid slice.
+    const cashbackRewards = rows.categories
+      .filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric) && row.category === "Cashback & Rewards")
+      .reduce((sum, row) => sum + Number(row.totalAmount), 0)
+
     const categoryMap = new Map<string, CategoryPoint>()
     rows.categories
-      .filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric))
+      .filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric) && row.category !== "Cashback & Rewards")
       .forEach((row) => {
         const category = row.category || "Uncategorized"
         const point = categoryMap.get(category) || { category, amount: 0, count: 0, percentage: 0 }
@@ -357,6 +363,8 @@ export default function AnalyticsPage() {
       monthly: monthValues,
       weekly: Array.from(weeklyMap.entries()).sort(([left], [right]) => left.localeCompare(right)).slice(-10).map(([, value]) => value),
       categories,
+      categorySpending: categoryTotal,
+      cashbackRewards: Math.abs(cashbackRewards),
       incomeSources,
       currentDebt,
       debtSnapshotDate,
@@ -469,14 +477,14 @@ export default function AnalyticsPage() {
 
       <section className="ft-analytics-grid ft-scroll-scene">
         <Card className="ft-analytics-panel">
-          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">02 / SPENDING MIX</span><CardTitle>What everyday spending is made of</CardTitle><CardDescription>Only expense records are included here. Loan payments and transfers stay separate.</CardDescription></div></CardHeader>
+          <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">02 / SPENDING MIX</span><CardTitle>What everyday spending is made of</CardTitle><CardDescription>Purchase categories net of merchant refunds. Cashback rewards are shown separately; loan payments and transfers stay separate.</CardDescription></div></CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-[minmax(170px,.85fr)_1fr] md:items-center">
             {analytics.categories.length > 0 ? <>
               <div className="relative h-[230px]">
                 <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartCategories} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{chartCategories.map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
-                <div className="ft-analytics-donut-center"><strong>{format(analytics.current.spending)}</strong><span>EVERYDAY SPEND</span></div>
+                <div className="ft-analytics-donut-center"><strong>{format(analytics.categorySpending)}</strong><span>CATEGORY NET SPEND</span></div>
               </div>
-              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}</div>
+              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}{analytics.cashbackRewards > 0 && <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm"><span className="text-muted-foreground">Cashback &amp; rewards (expense reduction)</span><strong className="text-emerald-600">−{format(analytics.cashbackRewards)}</strong></div>}</div>
             </> : <div className="ft-analytics-no-data"><Receipt size={22} /><strong>No everyday spending recorded</strong><span>Once expense records are available, category analysis will appear here.</span></div>}
           </CardContent>
         </Card>
