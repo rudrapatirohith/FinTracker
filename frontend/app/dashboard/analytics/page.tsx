@@ -116,7 +116,9 @@ function addMetric(totals: PeriodTotals, metric: string, amount: number, count: 
 }
 
 function finishTotals(totals: PeriodTotals): PeriodTotals {
-  totals.outflow = totals.spending + totals.debtService + totals.transfers
+  // Loan repayments and scheduled-payment tracking are displayed separately;
+  // the user's primary net cash-flow metric is income minus expenses and transfers.
+  totals.outflow = totals.spending + totals.transfers
   totals.net = totals.income - totals.outflow
   return totals
 }
