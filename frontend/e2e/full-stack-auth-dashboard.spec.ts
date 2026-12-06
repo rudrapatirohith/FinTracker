@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
+async function confirmDelete(page: Page, title: string): Promise<void> {
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).click();
+}
+
 async function registerAndSignIn(page: Page): Promise<void> {
   const email = `e2e-${randomUUID()}@example.test`;
   const password = [randomUUID(), randomUUID().toUpperCase()].join("-");
@@ -88,6 +95,7 @@ async function verifyIncomeCrud(page: Page): Promise<void> {
   await expect(incomeRow).toContainText("1,750.00");
 
   await incomeRow.getByRole("button").last().click();
+  await confirmDelete(page, "Delete this income record?");
   await expect(page.getByText("Income deleted successfully!")).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: source })).toHaveCount(0);
 }
@@ -153,14 +161,14 @@ async function verifyLoanPaymentLifecycle(page: Page): Promise<void> {
 
   // Deleting the payment must reverse the principal reduction atomically.
   paymentRow = page.locator("tr").filter({ hasText: loanName });
-  page.once("dialog", (confirmation) => confirmation.accept());
   await paymentRow.getByRole("button").last().click();
+  await confirmDelete(page, "Delete this loan payment?");
   await expect(page.getByText("No payments recorded")).toBeVisible();
   await expect(page.getByText("₹1,000.00 remaining")).toBeVisible();
 
   // Loan deletion is explicit because it also removes associated payment history.
-  page.once("dialog", (confirmation) => confirmation.accept());
   await page.getByRole("button", { name: `Delete ${loanName}` }).click();
+  await confirmDelete(page, "Delete this loan and its history?");
   await expect(page.getByText("No loans found")).toBeVisible();
 }
 

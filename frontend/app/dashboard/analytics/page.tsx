@@ -179,7 +179,10 @@ export default function AnalyticsPage() {
       const today = new Date()
       const [selectedYear, selectedMonthNumber] = selectedMonth.split("-").map(Number)
       const selectedMonthStart = new Date(selectedYear, selectedMonthNumber - 1, 1)
-      const selectedMonthEnd = new Date(selectedYear, selectedMonthNumber, 0)
+      const requestedMonthEnd = new Date(selectedYear, selectedMonthNumber, 0)
+      // The API rejects future end dates. For the current month, report only
+      // activity through today rather than requesting the not-yet-recorded days.
+      const selectedMonthEnd = requestedMonthEnd > today ? today : requestedMonthEnd
       const currentStart = isMonthView ? selectedMonthStart : new Date(today.getFullYear(), today.getMonth() - monthsBack + 1, 1)
       const previousStart = isMonthView
         ? new Date(selectedYear, selectedMonthNumber - 2, 1)
@@ -194,9 +197,12 @@ export default function AnalyticsPage() {
       // Fetch two equal windows so comparisons use real prior-period activity.
       // Category totals are fetched for the current window only.
       const [monthly, weekly, categories] = await Promise.all([
-        apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}?from=${from}&to=${to}`, accessToken),
-        apiRequest<FinancialTrendRow[]>(`${API.analyticsWeeklyTrends}?from=${currentFrom}&to=${currentTo}`, accessToken),
-        apiRequest<FinancialReportRow[]>(`${API.analyticsCategories}?from=${currentFrom}&to=${currentTo}`, accessToken),
+        apiRequest<FinancialTrendRow[]>(`${API.analyticsMonthlyTrends}?from=${from}&to=${to}`, accessToken)
+          .catch((cause) => { throw new Error(`Monthly trends: ${cause instanceof Error ? cause.message : "request failed"}`) }),
+        apiRequest<FinancialTrendRow[]>(`${API.analyticsWeeklyTrends}?from=${currentFrom}&to=${currentTo}`, accessToken)
+          .catch((cause) => { throw new Error(`Weekly trends: ${cause instanceof Error ? cause.message : "request failed"}`) }),
+        apiRequest<FinancialReportRow[]>(`${API.analyticsCategories}?from=${currentFrom}&to=${currentTo}`, accessToken)
+          .catch((cause) => { throw new Error(`Category analytics: ${cause instanceof Error ? cause.message : "request failed"}`) }),
       ])
 
       setRows({ monthly, weekly, categories })
