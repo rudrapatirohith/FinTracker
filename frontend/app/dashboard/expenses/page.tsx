@@ -61,8 +61,6 @@ const EXPENSE_CATEGORIES = [
   "Travel",
   "Rent",
   "Insurance",
-  "Food & Dining",
-  "Healthcare",
   "Other",
 ]
 
@@ -90,7 +88,7 @@ export default function ExpenseTrackerPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [currentExchangeRate, setCurrentExchangeRate] = useState("")
   const [newExpense, setNewExpense] = useState({
-    category: "Food & Dining",
+    category: "Dining",
     amount: "",
     currency: "USD",
     exchangeRate: "",
@@ -503,7 +501,7 @@ export default function ExpenseTrackerPage() {
         </Dialog>
       </div>
 
-      {!isAddDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
+      {!isAddDialogOpen && !isEditDialogOpen && actionError && <div role="alert" className="ft-inline-error">{actionError}</div>}
 
       {/* Monthly totals are converted record-by-record using saved historical rates. */}
       <div className="ft-expense-summary grid grid-cols-1 gap-4 md:grid-cols-3">
