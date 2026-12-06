@@ -49,20 +49,27 @@ const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
 }
 
 const EXPENSE_CATEGORIES = [
-  "Dining",
-  "Groceries",
-  "Transportation",
-  "Health",
-  "Entertainment",
-  "Shopping",
-  "Bills & Utilities",
-  "Subscriptions",
-  "Education",
-  "Travel",
   "Rent",
+  "Bills & Utilities",
+  "Groceries",
+  "Dining",
+  "Transportation",
+  "Travel",
+  "Shopping",
+  "Health",
   "Insurance",
+  "Personal Care",
+  "Education & Professional",
+  "Entertainment",
+  "Subscriptions",
+  "Taxes & Government Fees",
+  "Fees & Interest",
+  "Gifts & Donations",
+  "Cashback & Rewards",
   "Other",
 ]
+
+const PURCHASE_CATEGORIES = EXPENSE_CATEGORIES.filter((category) => category !== "Cashback & Rewards")
 
 export default function ExpenseTrackerPage() {
   const { accessToken } = useAuth()
@@ -411,7 +418,7 @@ export default function ExpenseTrackerPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXPENSE_CATEGORIES.map((cat) => (
+                    {PURCHASE_CATEGORIES.map((cat) => (
                       <SelectItem key={cat} value={cat}>
                         {cat}
                       </SelectItem>

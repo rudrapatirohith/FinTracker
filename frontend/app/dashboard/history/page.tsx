@@ -48,23 +48,36 @@ const statementAccountLabels: Record<string, string> = {
 
 const categories = [
   "All",
+  // Current expense categories used by Expense Tracker.
+  "Rent",
+  "Bills & Utilities",
+  "Groceries",
+  "Dining",
+  "Transportation",
+  "Travel",
+  "Shopping",
+  "Health",
+  "Insurance",
+  "Personal Care",
+  "Education & Professional",
+  "Entertainment",
+  "Subscriptions",
+  "Taxes & Government Fees",
+  "Fees & Interest",
+  "Gifts & Donations",
+  "Cashback & Rewards",
+  "Other",
+  // Retain legacy values so older records remain filterable.
   "Salary",
   "Freelance",
   "Business",
   "Investment",
-  "Rent",
   "Food & Dining",
   "Food",
-  "Transportation",
   "Healthcare",
-  "Entertainment",
-  "Shopping",
-  "Bills & Utilities",
   "Credit Card Payment",
   "Education",
-  "Travel",
   "Utilities",
-  "Other",
 ]
 
 type IncomeHistoryRow = { id: string; category: string | null; amount: number; currency: string | null; exchangeRate: number | null; inrEquivalent: number | null; description: string | null; date: string; source: string; sourceAccountCode?: string | null }

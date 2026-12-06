@@ -128,7 +128,7 @@ describe("TransactionHistoryPage", () => {
           expenseDate: "2026-11-08", category: "Travel", notes: "Imported test refund", exchangeRate: 83.25, inrEquivalent: 416.25,
         }, {
           id: "expense-1", expenseName: "Groceries", amount: 120, currency: "USD",
-          expenseDate: "2026-11-04", category: "Food & Dining", notes: "Weekly groceries", exchangeRate: 83.25, inrEquivalent: 9990,
+          expenseDate: "2026-11-04", category: "Dining", notes: "Weekly groceries", exchangeRate: 83.25, inrEquivalent: 9990,
         }];
       }
       return [];
@@ -180,8 +180,8 @@ describe("TransactionHistoryPage", () => {
     await screen.findByText("Monthly salary");
     const initialCalls = mocks.apiGetAllPages.mock.calls.length;
     const categoryFilter = screen.getAllByRole("combobox")[1];
-    expect(screen.getByRole("option", { name: "Food & Dining" })).toBeInTheDocument();
-    await user.selectOptions(categoryFilter, "Food & Dining");
+    expect(screen.getByRole("option", { name: "Dining" })).toBeInTheDocument();
+    await user.selectOptions(categoryFilter, "Dining");
 
     await waitFor(() => {
       expect(screen.getByText("Weekly groceries")).toBeInTheDocument();
