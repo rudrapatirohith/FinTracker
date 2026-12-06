@@ -109,7 +109,7 @@ describe("AnalyticsPage", () => {
     mocks.apiRequest.mockRejectedValueOnce(new Error("Reporting API unavailable."));
     render(<AnalyticsPage />);
 
-    expect(await screen.findByText("Reporting API unavailable.")).toBeInTheDocument();
+    expect(await screen.findByText("Monthly trends: Reporting API unavailable.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /retry/i }));
 
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(6));
