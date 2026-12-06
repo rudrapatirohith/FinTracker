@@ -132,7 +132,7 @@ describe("financial workspace components", () => {
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
     expect(mocks.apiRequest).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/monthly-expenses/expense-confirm-1",
       "workspace-test-token",
@@ -355,7 +355,7 @@ describe("financial workspace components", () => {
     const row = await screen.findByRole("row", { name: /Delete recipient/ });
     await user.click(within(row).getAllByRole("button")[1]);
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/international-transfers/transfer-delete-1",
       "workspace-test-token", { method: "DELETE" },
@@ -430,7 +430,7 @@ describe("financial workspace components", () => {
     const row = await screen.findByRole("row", { name: /Payment deletion loan/ });
     await user.click(within(row).getAllByRole("button")[1]);
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       `/api/v1/loans/${loan.id}/payments/${payment.id}`,
       "workspace-test-token", { method: "DELETE" },
@@ -453,7 +453,7 @@ describe("financial workspace components", () => {
     await screen.findByText("Delete this loan");
     await user.click(screen.getByRole("button", { name: "Delete Delete this loan" }));
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/api/v1/loans/loan-delete-1", "workspace-test-token",
       { method: "DELETE" },
