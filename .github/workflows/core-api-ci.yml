@@ -38,7 +38,7 @@ jobs:
         run: ./mvnw --batch-mode --no-transfer-progress clean test
       - name: Upload unit test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: core-api-unit-test-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: services/core-api/target/surefire-reports/
@@ -68,7 +68,7 @@ jobs:
         run: ./mvnw --batch-mode --no-transfer-progress -Ppostgres-integration clean verify
       - name: Upload unit and integration test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: core-api-post-merge-test-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
