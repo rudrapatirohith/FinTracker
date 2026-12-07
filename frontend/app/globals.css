@@ -2562,24 +2562,26 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 .ft-overview { gap: clamp(26px, 3.2vw, 42px) !important; }
 .ft-overview-hero {
   grid-template-columns: minmax(250px, .72fr) minmax(0, 1.28fr) !important;
-  min-height: 430px !important;
+  min-height: 370px !important;
   border-radius: 25px !important;
 }
 .ft-overview-copy {
-  padding: clamp(28px, 3.1vw, 44px) !important;
+  padding: clamp(24px, 2.6vw, 36px) !important;
 }
 .ft-overview-copy h1 {
   max-width: 460px;
-  font-size: clamp(43px, 4.2vw, 61px) !important;
+  margin: 18px 0 12px !important;
+  font-size: clamp(39px, 3.6vw, 53px) !important;
   line-height: .99 !important;
   letter-spacing: -.075em !important;
 }
 .ft-overview-intro {
   max-width: 350px;
-  font-size: 13px !important;
-  line-height: 1.72 !important;
+  font-size: 12px !important;
+  line-height: 1.62 !important;
 }
-.ft-overview-lead-metric { margin-top: 24px !important; }
+.ft-overview-actions { margin-top: 18px !important; }
+.ft-overview-lead-metric { margin-top: 20px !important; }
 .ft-overview-lead-metric strong {
   font-size: clamp(30px, 3vw, 42px) !important;
   font-variant-numeric: tabular-nums;
@@ -2640,9 +2642,9 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 }
 .ft-overview-art .ft-flow-explainer-stage {
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .95fr) !important;
-  gap: 13px !important;
-  min-height: 285px !important;
-  padding: 27px 3px 20px !important;
+  gap: 10px !important;
+  min-height: 235px !important;
+  padding: 18px 3px 13px !important;
 }
 .ft-overview-art .ft-flow-connector { display: none !important; }
 .ft-overview-art .ft-flow-income,
@@ -2652,11 +2654,11 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   border-radius: 16px !important;
 }
 .ft-overview-art .ft-flow-income {
-  padding: 18px 14px !important;
+  padding: 14px 12px !important;
 }
 .ft-overview-art .ft-flow-result {
-  min-height: 210px !important;
-  padding: 20px 16px !important;
+  min-height: 180px !important;
+  padding: 16px 13px !important;
 }
 .ft-overview-art .ft-flow-outflows {
   display: grid !important;
@@ -2664,7 +2666,7 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   gap: 12px !important;
 }
 .ft-overview-art .ft-flow-outflow-card {
-  padding: 15px 13px !important;
+  padding: 12px 11px !important;
 }
 .ft-overview-art .ft-flow-card-heading { gap: 9px !important; }
 .ft-overview-art .ft-flow-overline {
@@ -3183,6 +3185,7 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 .ft-report-no-data > strong { font-size:12px; font-weight:600; }
 .ft-report-no-data > span { max-width:280px; color:hsl(var(--muted-foreground)); font-size:10px; line-height:1.5; }
 .ft-report-detail-grid > .ft-report-panel { min-height:100%; }
+.ft-theme-icon-button { width:34px !important; height:34px !important; border-radius:10px !important; }
 @media (max-width: 980px) {
   .ft-report-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ft-report-visual-grid { grid-template-columns:minmax(0,1fr); }

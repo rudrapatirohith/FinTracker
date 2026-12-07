@@ -36,6 +36,7 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { AnimatedFinancialValue } from "@/components/dashboard/animated-financial-value"
 
 interface FinancialTrendRow {
   period: string
@@ -431,7 +432,7 @@ export default function AnalyticsPage() {
       <section className="ft-analytics-lead ft-scroll-scene">
         <div className="ft-analytics-lead-copy">
           <span className="ft-analytics-kicker">NET CASH FLOW / SELECTED PERIOD</span>
-          <strong className={netPositive ? "is-positive" : "is-negative"}>{format(analytics.current.net)}</strong>
+          <strong className={netPositive ? "is-positive" : "is-negative"}><AnimatedFinancialValue value={analytics.current.net} currency={currency} /></strong>
           <p>{netPositive ? "More money entered than left" : "More money left than entered"} during this period.</p>
           <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : isMonthView ? new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
         </div>
@@ -444,10 +445,10 @@ export default function AnalyticsPage() {
       </section>
 
       <section className="ft-analytics-metrics ft-scroll-scene">
-        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
-        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
-        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> LOAN PAYMENTS (TRACKED)</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments are tracked separately and excluded from net cash flow</small></article>
-        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
+        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong><AnimatedFinancialValue value={analytics.current.income} currency={currency} /></strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
+        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong><AnimatedFinancialValue value={analytics.current.spending} currency={currency} /></strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
+        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> LOAN PAYMENTS (TRACKED)</span><strong><AnimatedFinancialValue value={analytics.current.debtService} currency={currency} /></strong><small>Loan repayments are tracked separately and excluded from net cash flow</small></article>
+        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong><AnimatedFinancialValue value={analytics.current.transfers} currency={currency} /></strong><small>Completed records only; pending and failed are excluded</small></article>
       </section>
 
       <section className="ft-analytics-section ft-scroll-scene">
@@ -510,7 +511,7 @@ export default function AnalyticsPage() {
 
       <section className="ft-analytics-balance-band ft-scroll-scene">
         <div><span className="ft-analytics-kicker">05 / CURRENT OBLIGATIONS</span><h2>Debt is a balance, not a monthly expense.</h2><p>Outstanding principal is shown separately from payments made during the selected period.</p></div>
-        <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong>{format(analytics.currentDebt)}</strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
+        <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong><AnimatedFinancialValue value={analytics.currentDebt} currency={currency} /></strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
       </section>
 
       <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>

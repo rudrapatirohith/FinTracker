@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { API, apiGetAllPages, apiRequest } from "@/lib/api"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { AnimatedFinancialValue } from "@/components/dashboard/animated-financial-value"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Calendar } from "@/components/ui/calendar"
@@ -452,7 +453,7 @@ export default function ExportReportsPage() {
                 <TrendingUp />
               </CardHeader>
               <CardContent className="ft-report-kpi-content">
-                <strong>{formatCurrencyAmount(reportData.totalIncome, reportData.currency)}</strong>
+                <strong><AnimatedFinancialValue value={reportData.totalIncome} currency={reportData.currency} /></strong>
                 <span>Recorded in this period</span>
               </CardContent>
             </Card>
@@ -463,7 +464,7 @@ export default function ExportReportsPage() {
                 <TrendingDown />
               </CardHeader>
               <CardContent className="ft-report-kpi-content">
-                <strong>{formatCurrencyAmount(reportData.totalExpenses, reportData.currency)}</strong>
+                <strong><AnimatedFinancialValue value={reportData.totalExpenses} currency={reportData.currency} /></strong>
                 <span>Net of refunds · paid bills included</span>
               </CardContent>
             </Card>
@@ -474,7 +475,7 @@ export default function ExportReportsPage() {
                 <BarChart3 />
               </CardHeader>
               <CardContent className="ft-report-kpi-content">
-                <strong className={reportData.netCashFlow >= 0 ? "is-positive" : "is-negative"}>{formatCurrencyAmount(reportData.netCashFlow, reportData.currency)}</strong>
+                <strong className={reportData.netCashFlow >= 0 ? "is-positive" : "is-negative"}><AnimatedFinancialValue value={reportData.netCashFlow} currency={reportData.currency} /></strong>
                 <span>After completed transfers</span>
               </CardContent>
             </Card>

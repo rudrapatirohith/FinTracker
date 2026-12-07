@@ -31,12 +31,11 @@ describe("ThemeToggle appearance controls", () => {
     vi.unstubAllGlobals()
   })
 
-  it("offers light, dark and system modes and applies the selected mode", async () => {
+  it("switches directly to dark mode and starts the curved reveal", async () => {
     const user = userEvent.setup()
     render(<ThemeToggle />)
 
-    await user.click(screen.getByRole("button", { name: "Change colour theme" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Dark" }))
+    await user.click(screen.getByRole("button", { name: "Switch between light and dark mode" }))
 
     expect(setTheme).toHaveBeenCalledWith("dark")
     expect(document.querySelector(".ft-theme-wipe")?.getAttribute("data-direction")).toBe("forward")
@@ -47,8 +46,7 @@ describe("ThemeToggle appearance controls", () => {
     const user = userEvent.setup()
     render(<ThemeToggle />)
 
-    await user.click(screen.getByRole("button", { name: "Change colour theme" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Light" }))
+    await user.click(screen.getByRole("button", { name: "Switch between light and dark mode" }))
 
     expect(setTheme).toHaveBeenCalledWith("light")
     expect(document.querySelector(".ft-theme-wipe")?.getAttribute("data-direction")).toBe("reverse")
@@ -64,11 +62,19 @@ describe("ThemeToggle appearance controls", () => {
     const user = userEvent.setup()
     render(<ThemeToggle />)
 
-    await user.click(screen.getByRole("button", { name: "Change colour theme" }))
-    await user.click(await screen.findByRole("menuitem", { name: "Dark" }))
+    await user.click(screen.getByRole("button", { name: "Switch between light and dark mode" }))
 
     expect(setTheme).toHaveBeenCalledWith("dark")
     expect(document.querySelector(".ft-theme-wipe")).not.toBeInTheDocument()
+  })
+
+  it("keeps the system appearance option available without the Light/Dark menu", async () => {
+    const user = userEvent.setup()
+    render(<ThemeToggle />)
+
+    await user.click(await screen.findByRole("button", { name: "Use system appearance" }))
+
+    expect(setTheme).toHaveBeenCalledWith("system")
   })
 
   it("persists the chosen accent palette and applies its root theme token", async () => {

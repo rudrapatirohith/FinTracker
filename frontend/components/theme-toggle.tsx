@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, Moon, Palette, Sun } from "lucide-react"
+import { Check, Monitor, Moon, Palette, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
@@ -106,19 +106,27 @@ export function ThemeToggle() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="Change colour theme" title="Change theme">
-            <Sun className="h-[1.1rem] w-[1.1rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-            <Moon className="absolute h-[1.1rem] w-[1.1rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => changeTheme("light")}>Light</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => changeTheme("dark")}>Dark</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => changeTheme("system")}>System</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label="Switch between light and dark mode"
+        title="Switch light or dark mode"
+        onClick={() => changeTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")}
+        className="ft-theme-icon-button"
+      >
+        <Sun className="h-[1.1rem] w-[1.1rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+        <Moon className="absolute h-[1.1rem] w-[1.1rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label="Use system appearance"
+        title="Use system appearance"
+        onClick={() => changeTheme("system")}
+        className="ft-theme-icon-button"
+      >
+        <Monitor className="h-4 w-4" />
+      </Button>
     </div>
   )
 }

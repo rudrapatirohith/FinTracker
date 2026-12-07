@@ -44,9 +44,10 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { formatCurrency, convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount, formatDate, formatDateOnly } from "@/lib/utils";
+import { convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount, formatDate, formatDateOnly } from "@/lib/utils";
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
+import { AnimatedFinancialValue } from "@/components/dashboard/animated-financial-value";
 
 // -----------------------------------------------------------------------------
 // 1. Dashboard data structure
@@ -367,19 +368,19 @@ export default function DashboardOverview() {
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income this month</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyIncome, displayCurrency)}</strong><span>Recorded income</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedFinancialValue value={monthlyIncome} currency={displayCurrency} /></strong><span>Recorded income</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyExpenses, displayCurrency)}</strong><span>Recorded everyday spending</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedFinancialValue value={monthlyExpenses} currency={displayCurrency} /></strong><span>Recorded everyday spending</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Completed transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyTransfers, displayCurrency)}</strong><span>Amount sent during this month</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedFinancialValue value={monthlyTransfers} currency={displayCurrency} /></strong><span>Amount sent during this month</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(currentDebt, displayCurrency)}</strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedFinancialValue value={currentDebt} currency={displayCurrency} /></strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
           </Card>
         </div>
       </section>
