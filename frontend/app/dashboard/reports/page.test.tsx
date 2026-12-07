@@ -51,11 +51,20 @@ describe("ExportReportsPage", () => {
         return [
           { metric: "INCOME", category: "Salary", currency: "USD", totalAmount: 5000, recordCount: 1, snapshotDate: null },
           { metric: "MONTHLY_EXPENSE", category: "Groceries", currency: "USD", totalAmount: 1000, recordCount: 1, snapshotDate: null },
+          { metric: "MONTHLY_EXPENSE", category: "Cashback & Rewards", currency: "USD", totalAmount: -25, recordCount: 1, snapshotDate: null },
+          { metric: "SCHEDULED_PAYMENT", category: "Utilities", currency: "USD", totalAmount: 50, recordCount: 1, snapshotDate: null },
+          { metric: "LOAN_PAYMENT", category: "Loan Payments", currency: "USD", totalAmount: 250, recordCount: 1, snapshotDate: null },
+          { metric: "TRANSFER", category: "Transfers", currency: "USD", totalAmount: 100, recordCount: 1, snapshotDate: null },
+          { metric: "LOAN_OUTSTANDING", category: "active", currency: "USD", totalAmount: 800, recordCount: 1, snapshotDate: null },
         ];
       }
       return [
         { period: "2026-12", metric: "INCOME", currency: "USD", totalAmount: 5000, recordCount: 1 },
         { period: "2026-12", metric: "MONTHLY_EXPENSE", currency: "USD", totalAmount: 1000, recordCount: 1 },
+        { period: "2026-12", metric: "MONTHLY_EXPENSE", currency: "USD", totalAmount: -25, recordCount: 1 },
+        { period: "2026-12", metric: "SCHEDULED_PAYMENT", currency: "USD", totalAmount: 50, recordCount: 1 },
+        { period: "2026-12", metric: "LOAN_PAYMENT", currency: "USD", totalAmount: 250, recordCount: 1 },
+        { period: "2026-12", metric: "TRANSFER", currency: "USD", totalAmount: 100, recordCount: 1 },
       ];
     });
     mocks.apiGetAllPages.mockImplementation(async (path: string) => {
@@ -64,21 +73,32 @@ describe("ExportReportsPage", () => {
       }
       return [{
         transferDate: "2026-12-01", amountSent: 100, currencySent: "USD",
-        transferFee: 2, exchangeRate: 83.25,
+        transferFee: 2, exchangeRate: 83.25, status: "completed",
+      }, {
+        transferDate: "2026-12-02", amountSent: 200, currencySent: "USD",
+        transferFee: 4, exchangeRate: 83.25, status: "pending",
+      }, {
+        transferDate: "2026-12-03", amountSent: 300, currencySent: "USD",
+        transferFee: 6, exchangeRate: 83.25, status: "failed",
       }];
     });
   });
 
-  it("aggregates report totals from summary, trend, loan, and transfer APIs", async () => {
+  it("calculates cash flow without double-counting loans and pending transfers", async () => {
     render(<ExportReportsPage />);
 
     expect(await screen.findByRole("heading", { name: "Export Reports" })).toBeInTheDocument();
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(2));
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(2);
     expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
-    expect(screen.getAllByText("USD 1000.00")).toHaveLength(2);
-    expect(screen.getByText("USD 4000.00")).toBeInTheDocument();
+    expect(screen.getByText("USD 1025.00")).toBeInTheDocument();
+    expect(screen.getByText("USD 3875.00")).toBeInTheDocument();
     expect(screen.getByText("Groceries")).toBeInTheDocument();
+    expect(screen.getByText("USD 100.00")).toBeInTheDocument();
+    expect(screen.getByText("USD 2.00")).toBeInTheDocument();
+    expect(screen.queryByText("USD 600.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loan Payments")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cashback & Rewards")).not.toBeInTheDocument();
   });
 
   it("exports a CSV file from the same report data shown on screen", async () => {

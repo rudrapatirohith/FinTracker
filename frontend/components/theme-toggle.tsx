@@ -67,6 +67,7 @@ export function ThemeToggle() {
     const canvas = computed.getPropertyValue("--ft-canvas").trim()
     const overlay = document.createElement("div")
     overlay.className = "ft-theme-wipe"
+    overlay.dataset.direction = currentIsDark ? "reverse" : "forward"
     overlay.setAttribute("aria-hidden", "true")
     overlay.style.backgroundColor = canvas ? `hsl(${canvas})` : getComputedStyle(document.body).backgroundColor
     document.body.appendChild(overlay)

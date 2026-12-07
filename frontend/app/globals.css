@@ -2983,17 +2983,31 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 :root[data-accent="blue"] {
   --primary: 220 82% 54%;
   --ring: 220 82% 54%;
+  --accent: 220 70% 96%;
   --accent-foreground: 220 82% 42%;
   --chart-1: 220 82% 54%;
+  --chart-2: 195 58% 40%;
+  --chart-3: 218 56% 48%;
+  --chart-4: 238 52% 55%;
+  --chart-5: 260 48% 58%;
   --sidebar-primary: 220 82% 54%;
+  --sidebar-accent: 220 70% 96%;
+  --sidebar-accent-foreground: 220 82% 35%;
   --sidebar-ring: 220 82% 54%;
 }
 .dark[data-accent="blue"] {
   --primary: 220 92% 68%;
   --ring: 220 92% 68%;
+  --accent: 220 36% 18%;
   --accent-foreground: 220 95% 78%;
   --chart-1: 220 92% 68%;
+  --chart-2: 195 66% 60%;
+  --chart-3: 218 76% 66%;
+  --chart-4: 238 70% 72%;
+  --chart-5: 260 68% 76%;
   --sidebar-primary: 220 92% 68%;
+  --sidebar-accent: 220 36% 18%;
+  --sidebar-accent-foreground: 220 95% 82%;
   --sidebar-ring: 220 92% 68%;
 }
 :root[data-accent="emerald"] {
@@ -3002,6 +3016,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 155 42% 94%;
   --accent-foreground: 158 66% 30%;
   --chart-1: 158 66% 36%;
+  --chart-2: 142 48% 36%;
+  --chart-3: 172 52% 38%;
+  --chart-4: 124 43% 40%;
+  --chart-5: 188 54% 36%;
   --sidebar-primary: 158 66% 36%;
   --sidebar-accent: 155 42% 94%;
   --sidebar-accent-foreground: 158 66% 30%;
@@ -3013,6 +3031,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 158 34% 17%;
   --accent-foreground: 156 68% 72%;
   --chart-1: 156 58% 55%;
+  --chart-2: 142 52% 57%;
+  --chart-3: 172 58% 58%;
+  --chart-4: 124 48% 59%;
+  --chart-5: 188 62% 57%;
   --sidebar-primary: 156 58% 55%;
   --sidebar-accent: 158 34% 17%;
   --sidebar-accent-foreground: 156 68% 72%;
@@ -3024,6 +3046,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 258 55% 96%;
   --accent-foreground: 258 58% 42%;
   --chart-1: 258 58% 55%;
+  --chart-2: 276 52% 48%;
+  --chart-3: 240 53% 52%;
+  --chart-4: 294 48% 50%;
+  --chart-5: 222 58% 50%;
   --sidebar-primary: 258 58% 55%;
   --sidebar-accent: 258 55% 96%;
   --sidebar-accent-foreground: 258 58% 42%;
@@ -3035,6 +3061,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 258 32% 20%;
   --accent-foreground: 258 86% 82%;
   --chart-1: 258 76% 72%;
+  --chart-2: 276 72% 68%;
+  --chart-3: 240 70% 72%;
+  --chart-4: 294 68% 70%;
+  --chart-5: 222 76% 70%;
   --sidebar-primary: 258 76% 72%;
   --sidebar-accent: 258 32% 20%;
   --sidebar-accent-foreground: 258 86% 82%;
@@ -3046,6 +3076,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 38 75% 94%;
   --accent-foreground: 32 84% 34%;
   --chart-1: 34 82% 43%;
+  --chart-2: 18 74% 43%;
+  --chart-3: 48 76% 40%;
+  --chart-4: 4 68% 48%;
+  --chart-5: 66 60% 36%;
   --sidebar-primary: 34 82% 43%;
   --sidebar-accent: 38 75% 94%;
   --sidebar-accent-foreground: 32 84% 34%;
@@ -3057,6 +3091,10 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
   --accent: 35 38% 18%;
   --accent-foreground: 40 92% 76%;
   --chart-1: 38 88% 64%;
+  --chart-2: 18 78% 62%;
+  --chart-3: 48 84% 62%;
+  --chart-4: 4 76% 68%;
+  --chart-5: 66 72% 58%;
   --sidebar-primary: 38 88% 64%;
   --sidebar-accent: 35 38% 18%;
   --sidebar-accent-foreground: 40 92% 76%;
@@ -3074,10 +3112,18 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
 .ft-theme-wipe.is-running {
   animation: ft-theme-wipe-reveal 760ms cubic-bezier(.76, 0, .24, 1) forwards;
 }
+.ft-theme-wipe[data-direction="reverse"].is-running {
+  animation-name: ft-theme-wipe-reveal-reverse;
+}
 @keyframes ft-theme-wipe-reveal {
   0% { clip-path: ellipse(155% 155% at 0% 50%); }
   58% { clip-path: ellipse(82% 145% at 56% 50%); }
   100% { clip-path: ellipse(0% 0% at 100% 50%); }
+}
+@keyframes ft-theme-wipe-reveal-reverse {
+  0% { clip-path: ellipse(155% 155% at 100% 50%); }
+  58% { clip-path: ellipse(82% 145% at 44% 50%); }
+  100% { clip-path: ellipse(0% 0% at 0% 50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ft-theme-wipe { display: none !important; animation: none !important; }

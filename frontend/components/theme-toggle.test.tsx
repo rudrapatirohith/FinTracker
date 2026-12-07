@@ -13,15 +13,21 @@ describe("ThemeToggle appearance controls", () => {
     document.documentElement.removeAttribute("data-accent")
     document.documentElement.classList.remove("dark")
     setTheme.mockClear()
-    vi.stubGlobal("matchMedia", () => ({
-      matches: true,
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }))
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0)
+      return 1
+    })
   })
 
   afterEach(() => {
     cleanup()
+    document.querySelectorAll(".ft-theme-wipe").forEach((overlay) => overlay.remove())
     vi.unstubAllGlobals()
   })
 
@@ -33,6 +39,36 @@ describe("ThemeToggle appearance controls", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Dark" }))
 
     expect(setTheme).toHaveBeenCalledWith("dark")
+    expect(document.querySelector(".ft-theme-wipe")?.getAttribute("data-direction")).toBe("forward")
+  })
+
+  it("reverses the curved reveal when switching back to light mode", async () => {
+    document.documentElement.classList.add("dark")
+    const user = userEvent.setup()
+    render(<ThemeToggle />)
+
+    await user.click(screen.getByRole("button", { name: "Change colour theme" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Light" }))
+
+    expect(setTheme).toHaveBeenCalledWith("light")
+    expect(document.querySelector(".ft-theme-wipe")?.getAttribute("data-direction")).toBe("reverse")
+  })
+
+  it("switches themes immediately when reduced motion is preferred", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const user = userEvent.setup()
+    render(<ThemeToggle />)
+
+    await user.click(screen.getByRole("button", { name: "Change colour theme" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Dark" }))
+
+    expect(setTheme).toHaveBeenCalledWith("dark")
+    expect(document.querySelector(".ft-theme-wipe")).not.toBeInTheDocument()
   })
 
   it("persists the chosen accent palette and applies its root theme token", async () => {

@@ -20,7 +20,7 @@ interface ReportData {
   currency: string
   totalIncome: number
   totalExpenses: number
-  netIncome: number
+  netCashFlow: number
   topCategories: Array<{ category: string; amount: number; percentage: number }>
   monthlyTrends: Array<{ month: string; income: number; expenses: number }>
   loanSummary: {
@@ -75,7 +75,11 @@ interface TransferReportRow {
   currencySent: string
   transferFee: number | null
   exchangeRate: number
+  status?: string | null
 }
+
+const INCOME_METRICS = new Set(["INCOME", "TRANSACTION_INCOME"])
+const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE", "SCHEDULED_PAYMENT"])
 
 export default function ExportReportsPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
@@ -143,18 +147,18 @@ export default function ExportReportsPage() {
       const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0] || "USD"
       if (currency !== selectedCurrency) setSelectedCurrency(currency)
 
-      const incomeRows = summaryRows.filter((row) =>
-        row.currency === currency && (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME")
-      )
-      const expenseRows = summaryRows.filter((row) =>
-        row.currency === currency && !["INCOME", "TRANSACTION_INCOME", "LOAN_OUTSTANDING"].includes(row.metric)
-      )
+      const incomeRows = summaryRows.filter((row) => row.currency === currency && INCOME_METRICS.has(row.metric))
+      const expenseRows = summaryRows.filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric))
       const totalIncome = incomeRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
       const totalExpenses = expenseRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
-      const netIncome = totalIncome - totalExpenses
+      // Loan payments are tracking-only. Completed transfers reduce cash flow,
+      // but neither transfers nor loan payments belong in everyday spending.
+      const completedTransferRows = summaryRows.filter((row) => row.currency === currency && row.metric === "TRANSFER")
+      const completedTransferTotal = completedTransferRows.reduce((sum, row) => sum + Number(row.totalAmount), 0)
+      const netCashFlow = totalIncome - totalExpenses - completedTransferTotal
 
       const categoryMap = new Map<string, number>()
-      expenseRows.forEach((row) => {
+      expenseRows.filter((row) => row.category !== "Cashback & Rewards").forEach((row) => {
         const category = row.category || "Other"
         categoryMap.set(category, (categoryMap.get(category) || 0) + Number(row.totalAmount))
       })
@@ -174,6 +178,7 @@ export default function ExportReportsPage() {
       const averageProgress = totalPrincipal > 0 ? (totalPaid / totalPrincipal) * 100 : 0
 
       const transfersInRange = transferPage.filter((transfer) =>
+        transfer.status?.toUpperCase() === "COMPLETED" &&
         transfer.currencySent === currency &&
         transfer.transferDate >= asLocalDate(startDate) && transfer.transferDate <= asLocalDate(endDate)
       )
@@ -188,8 +193,8 @@ export default function ExportReportsPage() {
         if (row.currency !== currency) return
         const current = monthlyMap.get(row.period) ?? { income: 0, expenses: 0 }
         const amount = Number(row.totalAmount)
-        if (row.metric === "INCOME" || row.metric === "TRANSACTION_INCOME") current.income += amount
-        else current.expenses += amount
+        if (INCOME_METRICS.has(row.metric)) current.income += amount
+        else if (SPENDING_METRICS.has(row.metric)) current.expenses += amount
         monthlyMap.set(row.period, current)
       })
       const monthlyTrends = Array.from(monthlyMap.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([period, values]) => ({
@@ -199,7 +204,7 @@ export default function ExportReportsPage() {
       }))
 
       setReportData({
-        currency, totalIncome, totalExpenses, netIncome, topCategories, monthlyTrends,
+        currency, totalIncome, totalExpenses, netCashFlow, topCategories, monthlyTrends,
         loanSummary: { totalDebt, totalPaid, averageProgress },
         transferSummary: { totalSent, totalFees, averageRate },
       })
@@ -233,7 +238,7 @@ export default function ExportReportsPage() {
         ["Section", "Metric", "Value", "Currency", "Details"],
         ["Summary", "Total income", reportData.totalIncome, reportData.currency, ""],
         ["Summary", "Total expenses", reportData.totalExpenses, reportData.currency, ""],
-        ["Summary", "Net income", reportData.netIncome, reportData.currency, ""],
+        ["Summary", "Net cash flow", reportData.netCashFlow, reportData.currency, ""],
         ...reportData.topCategories.map((item) => [
           "Category breakdown", item.category, item.amount, reportData.currency, `${item.percentage.toFixed(2)}% of expenses`,
         ]),
@@ -440,12 +445,12 @@ export default function ExportReportsPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Net Income</CardTitle>
+                <CardTitle className="text-sm font-medium">Net Cash Flow</CardTitle>
                 <BarChart3 className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-            <div className={`text-2xl font-bold ${reportData.netIncome >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {formatCurrencyAmount(reportData.netIncome, reportData.currency)}
+            <div className={`text-2xl font-bold ${reportData.netCashFlow >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {formatCurrencyAmount(reportData.netCashFlow, reportData.currency)}
             </div>
               </CardContent>
             </Card>
@@ -462,7 +467,7 @@ export default function ExportReportsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {reportData.topCategories.map((category, index) => (
+                {reportData.topCategories.map((category) => (
                   <div key={category.category} className="space-y-2">
                     <div className="flex justify-between items-center">
                       <span className="font-medium">{category.category}</span>
