@@ -44,7 +44,8 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { formatCurrency, convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount, formatDate, formatDateOnly } from "@/lib/utils";
+import { convertFinancialAmount, roundCurrencyAmount, formatFinancialAmount, formatDate, formatDateOnly } from "@/lib/utils";
+import { AnimatedCurrencyValue, AnimatedNumberValue } from "@/components/dashboard/animated-currency-value";
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider";
 import { CapitalFlowScene } from "@/components/dashboard/capital-flow-scene";
 
@@ -323,6 +324,7 @@ export default function DashboardOverview() {
   const monthlyExpenses = data.monthlyExpensesByCurrency[displayCurrency] ?? 0;
   const monthlyTransfers = data.monthlyTransfersByCurrency[displayCurrency] ?? 0;
   const currentDebt = data.loanBalancesByCurrency[displayCurrency] ?? 0;
+  const animationScope = `${user?.id ?? "anonymous"}:${displayCurrency}`;
 
   return (
     <div className="ft-overview space-y-9">
@@ -354,7 +356,7 @@ export default function DashboardOverview() {
             <span>MONTHLY MONEY MOVEMENT</span>
             <span>INCOME · SPENDING · TRANSFERS</span>
           </div>
-          <CapitalFlowScene income={monthlyIncome} expenses={monthlyExpenses} transfers={monthlyTransfers} debt={currentDebt} currency={displayCurrency} />
+          <CapitalFlowScene income={monthlyIncome} expenses={monthlyExpenses} transfers={monthlyTransfers} debt={currentDebt} currency={displayCurrency} resetKey={animationScope} />
           <div className="ft-art-footnote">CURRENT DEBT IS SHOWN SEPARATELY · {displayCurrency}</div>
         </div>
       </section>
@@ -367,19 +369,19 @@ export default function DashboardOverview() {
         <div className="ft-snapshot-grid">
           <Card className="ft-snapshot-card ft-snapshot-income" role="link" tabIndex={0} aria-label="Open income records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/income"); } }} onClick={() => handleNavigation("/dashboard/income")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Income this month</CardTitle><DollarSign className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyIncome, displayCurrency)}</strong><span>Recorded income</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedCurrencyValue value={monthlyIncome} currency={displayCurrency} resetKey={animationScope} /></strong><span>Recorded income</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open expense records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/expenses"); } }} onClick={() => handleNavigation("/dashboard/expenses")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Expenses this month</CardTitle><ShoppingCart className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyExpenses, displayCurrency)}</strong><span>Recorded everyday spending</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedCurrencyValue value={monthlyExpenses} currency={displayCurrency} resetKey={animationScope} /></strong><span>Recorded everyday spending</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open transfer records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/transfers"); } }} onClick={() => handleNavigation("/dashboard/transfers")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Completed transfers this month</CardTitle><Send className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(monthlyTransfers, displayCurrency)}</strong><span>Amount sent during this month</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedCurrencyValue value={monthlyTransfers} currency={displayCurrency} resetKey={animationScope} /></strong><span>Amount sent during this month</span></CardContent>
           </Card>
           <Card className="ft-snapshot-card" role="link" tabIndex={0} aria-label="Open loan records" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleNavigation("/dashboard/loans"); } }} onClick={() => handleNavigation("/dashboard/loans")}>
             <CardHeader className="ft-snapshot-header"><CardTitle className="ft-snapshot-title">Outstanding debt</CardTitle><CreditCard className="ft-snapshot-icon" /></CardHeader>
-            <CardContent className="ft-snapshot-content"><strong>{formatCurrency(currentDebt, displayCurrency)}</strong><span>{data.activeLoans} active loans · current balance</span></CardContent>
+            <CardContent className="ft-snapshot-content"><strong><AnimatedCurrencyValue value={currentDebt} currency={displayCurrency} resetKey={animationScope} /></strong><span><AnimatedNumberValue value={data.activeLoans} resetKey={animationScope} /> active loans · current balance</span></CardContent>
           </Card>
         </div>
       </section>

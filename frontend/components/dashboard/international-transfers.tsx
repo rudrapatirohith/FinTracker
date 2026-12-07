@@ -35,6 +35,7 @@ import {
   Info,
 } from "lucide-react"
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
 import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
@@ -93,7 +94,7 @@ const transferPurposes = [
 ]
 
 export default function InternationalTransfers() {
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [searchTerm, setSearchTerm] = useState("")
@@ -401,7 +402,7 @@ export default function InternationalTransfers() {
             <IndianRupee className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatCurrencyAmount(totalSent.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-blue-600"><AnimatedCurrencyValue value={totalSent.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <div className="text-sm text-muted-foreground">{totalSent.unavailableCount > 0 ? `${totalSent.unavailableCount} transfer(s) lack a convertible INR/USD rate` : "Converted with each transfer’s saved rate"}</div>
           </CardContent>
         </Card>
@@ -413,7 +414,7 @@ export default function InternationalTransfers() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              {formatCurrencyAmount(totalToIndia.total, displayCurrency)}
+              <AnimatedCurrencyValue value={totalToIndia.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} />
             </div>
             <div className="text-sm text-muted-foreground">Indian Rupees received</div>
           </CardContent>
@@ -425,7 +426,7 @@ export default function InternationalTransfers() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalFees.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-orange-600"><AnimatedCurrencyValue value={totalFees.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <div className="text-sm text-muted-foreground">{totalFees.unavailableCount > 0 ? `${totalFees.unavailableCount} fee(s) lack a saved rate` : "Total fees paid"}</div>
           </CardContent>
         </Card>

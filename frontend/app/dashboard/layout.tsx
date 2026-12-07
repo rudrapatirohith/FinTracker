@@ -88,7 +88,7 @@ export default function DashboardLayout({
               </div>
             </header>
             <main className="ft-page-stage min-w-0 flex-1 px-5 pb-10 pt-7 md:px-8 md:pt-9">
-              <div className="ft-page-stage-inner mx-auto w-full">
+              <div key={pathname} className="ft-page-stage-inner mx-auto w-full" data-route-transition>
                 {children}
               </div>
             </main>

@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart, BarChart3 } from "lucide-react"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { cn, formatCurrencyAmount } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -78,7 +79,7 @@ interface TransferReportRow {
 }
 
 export default function ExportReportsPage() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { user, accessToken, isLoading: authLoading } = useAuth()
   const [reportData, setReportData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
@@ -424,7 +425,7 @@ export default function ExportReportsPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(reportData.totalIncome, reportData.currency)}</div>
+                <div className="text-2xl font-bold text-green-600"><AnimatedCurrencyValue value={reportData.totalIncome} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} /></div>
               </CardContent>
             </Card>
 
@@ -434,7 +435,7 @@ export default function ExportReportsPage() {
                 <TrendingDown className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(reportData.totalExpenses, reportData.currency)}</div>
+                <div className="text-2xl font-bold text-red-600"><AnimatedCurrencyValue value={reportData.totalExpenses} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} /></div>
               </CardContent>
             </Card>
 
@@ -445,7 +446,7 @@ export default function ExportReportsPage() {
               </CardHeader>
               <CardContent>
             <div className={`text-2xl font-bold ${reportData.netIncome >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {formatCurrencyAmount(reportData.netIncome, reportData.currency)}
+              <AnimatedCurrencyValue value={reportData.netIncome} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} />
             </div>
               </CardContent>
             </Card>
@@ -492,12 +493,12 @@ export default function ExportReportsPage() {
               <CardContent className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span>Total Debt Remaining</span>
-                  <span className="font-semibold text-red-600">{formatCurrencyAmount(reportData.loanSummary.totalDebt, reportData.currency)}</span>
+                  <span className="font-semibold text-red-600"><AnimatedCurrencyValue value={reportData.loanSummary.totalDebt} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} /></span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Total Paid Off</span>
                   <span className="font-semibold text-green-600">
-                    {formatCurrencyAmount(reportData.loanSummary.totalPaid, reportData.currency)}
+                    <AnimatedCurrencyValue value={reportData.loanSummary.totalPaid} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} />
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -519,13 +520,13 @@ export default function ExportReportsPage() {
                 <div className="flex justify-between items-center">
                   <span>Total Sent</span>
                   <span className="font-semibold text-blue-600">
-                    {formatCurrencyAmount(reportData.transferSummary.totalSent, reportData.currency)}
+                    <AnimatedCurrencyValue value={reportData.transferSummary.totalSent} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} />
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Total Fees</span>
                   <span className="font-semibold text-orange-600">
-                    {formatCurrencyAmount(reportData.transferSummary.totalFees, reportData.currency)}
+                    <AnimatedCurrencyValue value={reportData.transferSummary.totalFees} currency={reportData.currency} resetKey={`${user?.id ?? "anonymous"}:${reportData.currency}`} />
                   </span>
                 </div>
                 <div className="flex justify-between items-center">

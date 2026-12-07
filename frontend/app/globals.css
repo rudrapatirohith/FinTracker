@@ -2977,3 +2977,44 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
     gap: 8px !important;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   FinTracker motion language — one restrained system across every workspace.
+   Keep route changes, chart reveals and numeric transitions short and legible.
+   -------------------------------------------------------------------------- */
+@keyframes ft-route-enter {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); filter: blur(2px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-route-transition] {
+    animation: ft-route-enter 320ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .ft-analytics-metric,
+  .ft-analytics-panel,
+  .ft-ledger-card,
+  .ft-expense-summary > [data-slot="card"] {
+    transition: border-color 220ms ease, box-shadow 260ms ease, transform 260ms cubic-bezier(.2,.75,.25,1);
+  }
+  .ft-analytics-metric:hover,
+  .ft-analytics-panel:hover,
+  .ft-ledger-card:hover,
+  .ft-expense-summary > [data-slot="card"]:hover {
+    border-color: hsl(var(--primary) / .28);
+    box-shadow: 0 16px 38px hsl(var(--ft-shadow) / .075);
+  }
+  .ft-category-track > i {
+    transition: width 760ms cubic-bezier(.2,.75,.25,1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-route-transition] { animation: none !important; }
+  .ft-analytics-metric,
+  .ft-analytics-panel,
+  .ft-ledger-card,
+  .ft-expense-summary > [data-slot="card"],
+  .ft-category-track > i {
+    transition: none !important;
+  }
+}

@@ -36,6 +36,7 @@ import {
   RefreshCw,
 } from "lucide-react"
 import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
 import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
@@ -67,7 +68,7 @@ const frequencies = [
 ]
 
 export default function IncomeManagement() {
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [incomes, setIncomes] = useState<Income[]>([])
   const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
@@ -346,7 +347,7 @@ export default function IncomeManagement() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(totalIncome.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-green-600"><AnimatedCurrencyValue value={totalIncome.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <div className="text-sm text-muted-foreground">{totalIncome.unavailableCount > 0 ? `${totalIncome.unavailableCount} record(s) have no available historical rate` : "Converted using each record’s saved rate"}</div>
           </CardContent>
         </Card>
@@ -357,7 +358,7 @@ export default function IncomeManagement() {
             <Repeat className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatCurrencyAmount(monthlyRecurringIncome.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-blue-600"><AnimatedCurrencyValue value={monthlyRecurringIncome.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <div className="text-sm text-muted-foreground">{monthlyRecurringIncome.unavailableCount > 0 ? `${monthlyRecurringIncome.unavailableCount} record(s) need a saved rate` : "Monthly recurring income"}</div>
           </CardContent>
         </Card>

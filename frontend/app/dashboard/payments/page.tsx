@@ -27,7 +27,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly, convertFinancialAmount } from "@/lib/utils"
+import { formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly, convertFinancialAmount } from "@/lib/utils"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
 import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
@@ -74,7 +75,7 @@ const frequencies = [
 ]
 
 export default function ScheduledPaymentsPage() {
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [payments, setPayments] = useState<ScheduledPayment[]>([])
@@ -316,7 +317,7 @@ export default function ScheduledPaymentsPage() {
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalUpcoming.total, displayCurrency)}
+            <div className="text-2xl font-bold text-orange-600"><AnimatedCurrencyValue value={totalUpcoming.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} />
             <p className="text-xs text-muted-foreground">{totalUpcoming.unavailableCount} record(s) without a saved rate</p></div>
           </CardContent>
         </Card>

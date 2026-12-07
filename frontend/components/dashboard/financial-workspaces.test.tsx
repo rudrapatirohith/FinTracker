@@ -481,9 +481,11 @@ describe("financial workspace components", () => {
     expect(await screen.findByText("Gross expenses (USD)")).toBeInTheDocument();
     expect(screen.getByText("Net monthly spending (USD)")).toBeInTheDocument();
     expect(screen.getByText("Total refunds (USD)")).toBeInTheDocument();
-    expect(screen.getByText("$100.00")).toBeInTheDocument();
-    expect(screen.getByText("$80.00")).toBeInTheDocument();
-    expect(screen.getByText("$20.00")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("$100.00")).toBeInTheDocument();
+      expect(screen.getByText("$80.00")).toBeInTheDocument();
+      expect(screen.getByText("$20.00")).toBeInTheDocument();
+    });
     expect(screen.queryByText("Expense entries")).not.toBeInTheDocument();
   });
 

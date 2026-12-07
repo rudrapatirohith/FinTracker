@@ -34,6 +34,7 @@ import {
   Info,
 } from "lucide-react"
 import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
 import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
@@ -79,7 +80,7 @@ function formatLoanStatus(status: string): string {
 }
 
 export default function LoanTracker() {
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [currentExchangeRate, setCurrentExchangeRate] = useState(0)
   const [loans, setLoans] = useState<Loan[]>([])
@@ -773,7 +774,7 @@ export default function LoanTracker() {
             <CreditCard className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(totalDebt.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-red-600"><AnimatedCurrencyValue value={totalDebt.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <p className="text-xs text-muted-foreground">
               {loans.filter((loan) => loan.status === "active").length} active loans · {totalDebt.unavailableCount} without a usable rate
             </p>
@@ -786,7 +787,7 @@ export default function LoanTracker() {
             <TrendingDown className="h-4 w-4 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{formatCurrencyAmount(totalInterestPaid.total, displayCurrency)}</div>
+            <div className="text-2xl font-bold text-orange-600"><AnimatedCurrencyValue value={totalInterestPaid.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <p className="text-xs text-muted-foreground">From {payments.length} payments · {totalInterestPaid.unavailableCount} without a usable rate</p>
           </CardContent>
         </Card>
