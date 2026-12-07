@@ -3,7 +3,7 @@
 # keyword-only signature, causing every request to fail in FastAPI telemetry.
 # Keep the compatible API version explicit until FastAPI updates its call site.
 opentelemetry-api==1.45.3
-fastapi>=0.165.0,<1.0
+fastapi>=0.165.1,<1.0
 uvicorn[standard]>=0.54.0,<1.0
 SQLAlchemy>=2.1.9,<2.2
 psycopg[binary]>=3.3.9,<4
