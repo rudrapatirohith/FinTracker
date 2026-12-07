@@ -6,7 +6,6 @@ import { formatCurrencyAmount } from "@/lib/utils"
 type AnimatedValueProps = {
   value: number
   duration?: number
-  resetKey?: string | number
 }
 
 type AnimatedCurrencyValueProps = AnimatedValueProps & {
@@ -100,9 +99,9 @@ export function AnimatedCurrencyValue({
 }
 
 /** Counts integer record totals with the same motion and accessibility rules. */
-export function AnimatedNumberValue({ value, duration = 620, resetKey }: AnimatedValueProps) {
+export function AnimatedNumberValue({ value, duration = 620 }: AnimatedValueProps) {
   const finalValue = Number.isFinite(value) ? value : 0
-  const displayedValue = useAnimatedValue(finalValue, duration, resetKey)
+  const displayedValue = useAnimatedValue(finalValue, duration)
   const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 })
 
   return (
