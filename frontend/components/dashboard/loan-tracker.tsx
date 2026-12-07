@@ -33,7 +33,9 @@ import {
   AlertCircle,
   Info,
 } from "lucide-react"
-import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent, formatDate, getTodayDateString } from "@/lib/utils"
+import { roundCurrencyAmount, aggregateFinancialAmounts, formatFinancialAmount, formatCurrencyAmount, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, calculateINREquivalent, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
@@ -93,6 +95,7 @@ export default function LoanTracker() {
   const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
   const [currentPaymentPage, setCurrentPaymentPage] = useState(1)
   const [paymentPageSize, setPaymentPageSize] = useState(10)
+  const [paymentSortConfig, setPaymentSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [formError, setFormError] = useState("")
@@ -501,9 +504,14 @@ export default function LoanTracker() {
     return matchesSearch && (paymentLoanFilter === "all" || payment.loanId === paymentLoanFilter) &&
       (!paymentDateFrom || payment.paymentDate >= paymentDateFrom) && (!paymentDateTo || payment.paymentDate <= paymentDateTo)
   })
-  const paymentPageCount = Math.max(1, Math.ceil(filteredPayments.length / paymentPageSize))
+  const sortedFilteredPayments = sortTableRows(filteredPayments, paymentSortConfig.direction, (payment) => paymentSortConfig.field === "date" ? payment.paymentDate : convertFinancialAmount(payment, displayCurrency))
+  const paymentPageCount = Math.max(1, Math.ceil(sortedFilteredPayments.length / paymentPageSize))
   const safePaymentPage = Math.min(currentPaymentPage, paymentPageCount)
-  const visiblePayments = filteredPayments.slice((safePaymentPage - 1) * paymentPageSize, safePaymentPage * paymentPageSize)
+  const visiblePayments = sortedFilteredPayments.slice((safePaymentPage - 1) * paymentPageSize, safePaymentPage * paymentPageSize)
+  const togglePaymentSort = (field: "date" | "amount") => {
+    setPaymentSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPaymentPage(1)
+  }
 
   if (loading && loans.length === 0) {
     return (
@@ -905,10 +913,10 @@ export default function LoanTracker() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Loan</TableHead>
-                  <TableHead>Date</TableHead>
+                  <SortableTableHead label="Date" field="date" activeField={paymentSortConfig.field} direction={paymentSortConfig.direction} onSort={togglePaymentSort} />
                   <TableHead>Principal</TableHead>
                   <TableHead>Interest</TableHead>
-                  <TableHead>Total</TableHead>
+                  <SortableTableHead label={`Total (${displayCurrency})`} field="amount" activeField={paymentSortConfig.field} direction={paymentSortConfig.direction} onSort={togglePaymentSort} />
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>

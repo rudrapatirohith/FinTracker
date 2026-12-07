@@ -35,7 +35,9 @@ import {
   Info,
   RefreshCw,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, getHistoricalExchangeRate, isValidExchangeRate, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
@@ -76,6 +78,7 @@ export default function IncomeManagement() {
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sortConfig, setSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingIncome, setEditingIncome] = useState<Income | null>(null)
@@ -168,9 +171,14 @@ export default function IncomeManagement() {
     const matchesCategory = categoryFilter === "all" || income.category === categoryFilter
     return matchesSearch && matchesCategory && (!dateFrom || income.date >= dateFrom) && (!dateTo || income.date <= dateTo)
   })
-  const pageCount = Math.max(1, Math.ceil(filteredIncomes.length / pageSize))
+  const sortedFilteredIncomes = sortTableRows(filteredIncomes, sortConfig.direction, (income) => sortConfig.field === "date" ? income.date : convertFinancialAmount(income, displayCurrency))
+  const pageCount = Math.max(1, Math.ceil(sortedFilteredIncomes.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleIncomes = filteredIncomes.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleIncomes = sortedFilteredIncomes.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const toggleSort = (field: "date" | "amount") => {
+    setSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPage(1)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -598,10 +606,10 @@ export default function IncomeManagement() {
                   <TableRow>
                     <TableHead>Source</TableHead>
                     <TableHead>Category</TableHead>
-                    <TableHead>Amount ({displayCurrency})</TableHead>
+                    <SortableTableHead label={`Amount (${displayCurrency})`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                     <TableHead>Original Amount</TableHead>
                     <TableHead>Exchange Rate</TableHead>
-                    <TableHead>Date</TableHead>
+                    <SortableTableHead label="Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                     <TableHead>Type</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>

@@ -27,7 +27,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Plus, Edit, Trash2, CalendarIcon, Clock, Bell, CheckCircle } from "lucide-react"
-import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly } from "@/lib/utils"
+import { formatCurrencyAmount, formatDate, formatFinancialAmount, aggregateFinancialAmounts, getCurrentExchangeRate, calculateINREquivalent, isValidExchangeRate, parseDateOnly, formatDateOnly, getTodayDateString, addDaysToDateOnly, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
@@ -83,6 +85,7 @@ export default function ScheduledPaymentsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ScheduledPayment | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sortConfig, setSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<ScheduledPayment | null>(null)
@@ -266,9 +269,14 @@ export default function ScheduledPaymentsPage() {
     return matchesSearch && (statusFilter === "all" || payment.status === statusFilter) &&
       (!dateFrom || payment.dueDate >= dateFrom) && (!dateTo || payment.dueDate <= dateTo)
   })
-  const pageCount = Math.max(1, Math.ceil(filteredPayments.length / pageSize))
+  const sortedFilteredPayments = sortTableRows(filteredPayments, sortConfig.direction, (payment) => sortConfig.field === "date" ? payment.dueDate : convertFinancialAmount(payment, displayCurrency))
+  const pageCount = Math.max(1, Math.ceil(sortedFilteredPayments.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visiblePayments = filteredPayments.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visiblePayments = sortedFilteredPayments.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const toggleSort = (field: "date" | "amount") => {
+    setSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPage(1)
+  }
 
   if (loading) {
     return (
@@ -586,8 +594,8 @@ export default function ScheduledPaymentsPage() {
                 <TableRow>
                   <TableHead>Payment</TableHead>
                   <TableHead>Recipient</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Due Date</TableHead>
+                  <SortableTableHead label={`Amount (${displayCurrency})`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
+                  <SortableTableHead label="Due Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <TableHead>Status</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead className="text-right">Actions</TableHead>

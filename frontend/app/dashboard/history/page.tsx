@@ -15,7 +15,9 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Search, Filter, Download, CalendarIcon, TrendingUp, TrendingDown } from "lucide-react"
-import { formatDate, formatDateOnly, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, isValidExchangeRate } from "@/lib/utils"
+import { formatDate, formatDateOnly, cn, formatCurrencyAmount, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, isValidExchangeRate, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { format } from "date-fns"
@@ -101,6 +103,7 @@ export default function TransactionHistoryPage() {
   const [historicalRates, setHistoricalRates] = useState<Record<string, { rate: number; rateDate: string }>>({})
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sortConfig, setSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
 
   useEffect(() => {
     let filtered = [...transactions]
@@ -250,9 +253,14 @@ export default function TransactionHistoryPage() {
   const expenseTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type === "Refund" || (transaction.amount < 0 && transaction.type !== "International Transfer" && transaction.type !== "Loan Payment")), displayCurrency)
   // Match Analytics: loan payments are tracked separately; transfers reduce net cash flow.
   const netTotal = aggregateFinancialAmounts(transactionsWithRates.filter((transaction) => transaction.type !== "Loan Payment"), displayCurrency)
-  const pageCount = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
+  const sortedFilteredTransactions = sortTableRows(filteredTransactions, sortConfig.direction, (transaction) => sortConfig.field === "date" ? transaction.date : convertFinancialAmount({ ...transaction, exchangeRate: transaction.exchangeRate ?? historicalRates[transaction.date.slice(0, 10)]?.rate }, displayCurrency))
+  const pageCount = Math.max(1, Math.ceil(sortedFilteredTransactions.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleTransactions = filteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleTransactions = sortedFilteredTransactions.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const toggleSort = (field: "date" | "amount") => {
+    setSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPage(1)
+  }
 
   if (loading) {
     return (
@@ -465,11 +473,11 @@ export default function TransactionHistoryPage() {
               <Table className="ft-mobile-ledger-table ft-history-ledger-table">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <SortableTableHead label="Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <TableHead>Type</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead>Amount ({displayCurrency})</TableHead>
+                  <SortableTableHead label={`Amount (${displayCurrency})`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>

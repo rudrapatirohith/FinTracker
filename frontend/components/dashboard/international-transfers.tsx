@@ -34,7 +34,9 @@ import {
   IndianRupee,
   Info,
 } from "lucide-react"
-import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount, formatDate, getTodayDateString } from "@/lib/utils"
+import { formatUSD, formatINR, calculateINREquivalent, getCurrentExchangeRate, isValidExchangeRate, aggregateFinancialAmounts, formatCurrencyAmount, formatFinancialAmount, formatDate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
+import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { TablePagination } from "@/components/dashboard/table-pagination"
 import { WorkflowTableToolbar } from "@/components/dashboard/workflow-table-toolbar"
@@ -101,6 +103,7 @@ export default function InternationalTransfers() {
   const [deleteTarget, setDeleteTarget] = useState<Transfer | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sortConfig, setSortConfig] = useState<{ field: "date" | "amount"; direction: TableSortDirection }>({ field: "date", direction: "desc" })
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null)
@@ -330,9 +333,14 @@ export default function InternationalTransfers() {
     const matchesStatus = statusFilter === "all" || transfer.status === statusFilter
     return matchesSearch && matchesStatus && (!dateFrom || transfer.transferDate >= dateFrom) && (!dateTo || transfer.transferDate <= dateTo)
   })
-  const pageCount = Math.max(1, Math.ceil(filteredTransfers.length / pageSize))
+  const sortedFilteredTransfers = sortTableRows(filteredTransfers, sortConfig.direction, (transfer) => sortConfig.field === "date" ? transfer.transferDate : convertFinancialAmount({ amount: transfer.amountSent, currency: transfer.currencySent, exchangeRate: transfer.usdToInrRate, inrEquivalent: transfer.inrEquivalent }, displayCurrency))
+  const pageCount = Math.max(1, Math.ceil(sortedFilteredTransfers.length / pageSize))
   const safePage = Math.min(currentPage, pageCount)
-  const visibleTransfers = filteredTransfers.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const visibleTransfers = sortedFilteredTransfers.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const toggleSort = (field: "date" | "amount") => {
+    setSortConfig((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : field === "date" ? "desc" : "asc" }))
+    setCurrentPage(1)
+  }
   const totalToIndia = aggregateFinancialAmounts(transfers
     .filter((t) => t.recipientCountry === "India")
     .map((transfer) => ({
@@ -767,12 +775,12 @@ export default function InternationalTransfers() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Recipient & Country</TableHead>
-                    <TableHead>Amount Sent</TableHead>
+                    <SortableTableHead label="Amount Sent" field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                     <TableHead>Amount Received</TableHead>
                     <TableHead>Exchange Rate</TableHead>
                     <TableHead>INR Equivalent</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
+                    <SortableTableHead label="Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
