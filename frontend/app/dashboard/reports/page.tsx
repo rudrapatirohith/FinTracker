@@ -12,7 +12,19 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart, BarChart3 } from "lucide-react"
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
+import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart as PieChartIcon, BarChart3, Percent } from "lucide-react"
 import { cn, formatCurrencyAmount } from "@/lib/utils"
 import { format } from "date-fns"
 
@@ -21,7 +33,9 @@ interface ReportData {
   totalIncome: number
   totalExpenses: number
   netCashFlow: number
-  topCategories: Array<{ category: string; amount: number; percentage: number }>
+  savingsRate: number
+  categoryTotal: number
+  categoryBreakdown: Array<{ category: string; amount: number; percentage: number }>
   monthlyTrends: Array<{ month: string; income: number; expenses: number }>
   loanSummary: {
     totalDebt: number
@@ -80,6 +94,13 @@ interface TransferReportRow {
 
 const INCOME_METRICS = new Set(["INCOME", "TRANSACTION_INCOME"])
 const SPENDING_METRICS = new Set(["MONTHLY_EXPENSE", "TRANSACTION_EXPENSE", "SCHEDULED_PAYMENT"])
+const REPORT_CHART_COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
+]
 
 export default function ExportReportsPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
@@ -92,15 +113,19 @@ export default function ExportReportsPage() {
   const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD"])
   const [dateFrom, setDateFrom] = useState<Date>()
   const [dateTo, setDateTo] = useState<Date>()
+  const [reportError, setReportError] = useState("")
+  const [exportNotice, setExportNotice] = useState("")
 
   const generateReport = useCallback(async () => {
     if (authLoading) return
     if (!accessToken) {
       setLoading(false)
       setReportData(null)
+      setReportError("Sign in again to load your financial report.")
       return
     }
     setLoading(true)
+    setReportError("")
     try {
       let startDate: Date
       let endDate = new Date()
@@ -162,14 +187,16 @@ export default function ExportReportsPage() {
         const category = row.category || "Other"
         categoryMap.set(category, (categoryMap.get(category) || 0) + Number(row.totalAmount))
       })
-      const topCategories = Array.from(categoryMap.entries())
+      const categoryAmounts = Array.from(categoryMap.values())
+      const categoryTotal = categoryAmounts.reduce((sum, amount) => sum + amount, 0)
+      const positiveCategoryTotal = categoryAmounts.reduce((sum, amount) => sum + Math.max(0, amount), 0)
+      const categoryBreakdown = Array.from(categoryMap.entries())
         .map(([category, amount]) => ({
           category,
           amount,
-          percentage: totalExpenses > 0 ? (Math.abs(amount) / totalExpenses) * 100 : 0,
+          percentage: positiveCategoryTotal > 0 ? (Math.max(0, amount) / positiveCategoryTotal) * 100 : 0,
         }))
         .sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount))
-        .slice(0, 5)
 
       const loansInCurrency = loanPage.filter((loan) => loan.currency === currency)
       const totalDebt = loansInCurrency.reduce((sum, loan) => sum + Number(loan.currentBalance), 0)
@@ -204,13 +231,21 @@ export default function ExportReportsPage() {
       }))
 
       setReportData({
-        currency, totalIncome, totalExpenses, netCashFlow, topCategories, monthlyTrends,
+        currency,
+        totalIncome,
+        totalExpenses,
+        netCashFlow,
+        savingsRate: totalIncome > 0 ? (netCashFlow / totalIncome) * 100 : 0,
+        categoryTotal,
+        categoryBreakdown,
+        monthlyTrends,
         loanSummary: { totalDebt, totalPaid, averageProgress },
         transferSummary: { totalSent, totalFees, averageRate },
       })
     } catch (error) {
       console.error("Error generating report:", error)
       setReportData(null)
+      setReportError(error instanceof Error ? error.message : "We couldn't load your report.")
     } finally {
       setLoading(false)
     }
@@ -229,6 +264,7 @@ export default function ExportReportsPage() {
   const handleExport = async () => {
     if (!reportData) return
     setGenerating(true)
+    setExportNotice("")
     try {
       const escapeCsvCell = (value: string | number) => {
         const text = String(value)
@@ -239,7 +275,7 @@ export default function ExportReportsPage() {
         ["Summary", "Total income", reportData.totalIncome, reportData.currency, ""],
         ["Summary", "Total expenses", reportData.totalExpenses, reportData.currency, ""],
         ["Summary", "Net cash flow", reportData.netCashFlow, reportData.currency, ""],
-        ...reportData.topCategories.map((item) => [
+        ...reportData.categoryBreakdown.map((item) => [
           "Category breakdown", item.category, item.amount, reportData.currency, `${item.percentage.toFixed(2)}% of expenses`,
         ]),
         ...reportData.monthlyTrends.map((item) => [
@@ -262,8 +298,10 @@ export default function ExportReportsPage() {
       anchor.click()
       anchor.remove()
       window.setTimeout(() => window.URL.revokeObjectURL(url), 1000)
+      setExportNotice("CSV report downloaded.")
     } catch (error) {
       console.error("Error exporting report:", error)
+      setExportNotice("We couldn't export this report. Please try again.")
     } finally {
       setGenerating(false)
     }
@@ -273,43 +311,41 @@ export default function ExportReportsPage() {
     return (
       <div className="ft-page-workspace ft-reports-page space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Export Reports</h1>
-          <p className="text-muted-foreground">Generate and export comprehensive financial reports</p>
+          <h1 className="text-3xl font-bold tracking-tight">Reports</h1>
+          <p className="text-muted-foreground">A clear view of income, spending, and current obligations.</p>
         </div>
-        <div className="grid gap-6">
-          {[...Array(3)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <div className="h-6 bg-muted rounded w-32 animate-pulse" />
-                <div className="h-4 bg-muted rounded w-48 animate-pulse" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="h-10 bg-muted rounded animate-pulse" />
-                  <div className="h-10 bg-muted rounded animate-pulse" />
-                </div>
-              </CardContent>
-            </Card>
+        <div className="ft-report-kpi-grid">
+          {[...Array(4)].map((_, i) => (
+            <Card key={i} className="ft-report-kpi"><CardContent className="space-y-3 p-5"><div className="h-3 w-24 animate-pulse rounded bg-muted" /><div className="h-8 w-36 animate-pulse rounded bg-muted" /><div className="h-3 w-28 animate-pulse rounded bg-muted" /></CardContent></Card>
           ))}
         </div>
+        <Card className="ft-report-panel"><CardContent className="h-[340px] animate-pulse bg-muted/40" /></Card>
       </div>
     )
   }
 
+  const categoryChartData = reportData?.categoryBreakdown.filter((category) => category.amount > 0) ?? []
+
   return (
     <div className="ft-page-workspace ft-reports-page space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Export Reports</h1>
-        <p className="text-muted-foreground">Generate and export comprehensive financial reports</p>
-      </div>
+      <header className="ft-reports-heading">
+        <div>
+          <span className="ft-analytics-kicker">FINANCIAL OVERVIEW / SELECTED PERIOD</span>
+          <h1>Reports</h1>
+          <p>See the movement behind your money, with transfers and loan tracking kept clear.</p>
+        </div>
+        <div className="ft-reports-period-chip"><CalendarIcon size={14} /><span>{reportData?.currency ?? selectedCurrency} · {reportTypes.find((item) => item.value === selectedReportType)?.label}</span></div>
+      </header>
 
       {/* Report Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Report Configuration</CardTitle>
-          <CardDescription>Configure your report parameters and export format</CardDescription>
+      <Card className="ft-report-controls">
+        <CardHeader className="ft-report-controls-heading">
+          <div><CardTitle>Reporting period</CardTitle><CardDescription>Choose a time window and display currency.</CardDescription></div>
+          {reportData && <Button onClick={handleExport} disabled={generating} className="ft-report-export">
+            {generating ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-b-2 border-current" />Preparing CSV…</> : <><Download className="mr-2 h-4 w-4" />Export CSV</>}
+          </Button>}
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-0">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Report Type</label>
@@ -400,95 +436,94 @@ export default function ExportReportsPage() {
               </>
             )}
           </div>
-
-          <div className="flex justify-end mt-6">
-            <Button onClick={handleExport} disabled={generating || !reportData}>
-              {generating ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Download className="mr-2 h-4 w-4" />
-                  Export Report
-                </>
-              )}
-            </Button>
-          </div>
         </CardContent>
       </Card>
+
+      {exportNotice && <p className="ft-report-export-notice" role={exportNotice.startsWith("We couldn't") ? "alert" : "status"}>{exportNotice}</p>}
+      {!reportData && <Card className="ft-report-empty"><CardContent className="py-12 text-center"><FileText className="mx-auto mb-3 h-7 w-7 text-muted-foreground" /><h2 className="text-lg font-semibold">Your report is unavailable</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{reportError || "There is no report data to show right now."}</p><Button variant="outline" className="mt-5" onClick={() => void generateReport()}>Try again</Button></CardContent></Card>}
 
       {reportData && (
         <>
           {/* Financial Summary */}
-          <div className="grid gap-4 md:grid-cols-3">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          <section className="ft-report-kpi-grid" aria-label="Financial summary">
+            <Card className="ft-report-kpi ft-report-kpi-income">
+              <CardHeader className="ft-report-kpi-header">
+                <CardTitle>Income</CardTitle>
+                <TrendingUp />
               </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-green-600">{formatCurrencyAmount(reportData.totalIncome, reportData.currency)}</div>
+              <CardContent className="ft-report-kpi-content">
+                <strong>{formatCurrencyAmount(reportData.totalIncome, reportData.currency)}</strong>
+                <span>Recorded in this period</span>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-                <TrendingDown className="h-4 w-4 text-muted-foreground" />
+            <Card className="ft-report-kpi ft-report-kpi-expenses">
+              <CardHeader className="ft-report-kpi-header">
+                <CardTitle>Expenses</CardTitle>
+                <TrendingDown />
               </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-red-600">{formatCurrencyAmount(reportData.totalExpenses, reportData.currency)}</div>
+              <CardContent className="ft-report-kpi-content">
+                <strong>{formatCurrencyAmount(reportData.totalExpenses, reportData.currency)}</strong>
+                <span>Net of refunds · paid bills included</span>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Net Cash Flow</CardTitle>
-                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+            <Card className="ft-report-kpi ft-report-kpi-net">
+              <CardHeader className="ft-report-kpi-header">
+                <CardTitle>Net cash flow</CardTitle>
+                <BarChart3 />
               </CardHeader>
-              <CardContent>
-            <div className={`text-2xl font-bold ${reportData.netCashFlow >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {formatCurrencyAmount(reportData.netCashFlow, reportData.currency)}
-            </div>
+              <CardContent className="ft-report-kpi-content">
+                <strong className={reportData.netCashFlow >= 0 ? "is-positive" : "is-negative"}>{formatCurrencyAmount(reportData.netCashFlow, reportData.currency)}</strong>
+                <span>After completed transfers</span>
               </CardContent>
             </Card>
-          </div>
 
-          {/* Category Breakdown */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PieChart className="h-5 w-5" />
-                Category Breakdown
-              </CardTitle>
-              <CardDescription>Top spending categories in {reportData.currency}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {reportData.topCategories.map((category) => (
-                  <div key={category.category} className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium">{category.category}</span>
-                      <div className="text-right">
-                        <span className={`font-semibold ${category.amount >= 0 ? "text-green-600" : "text-red-600"}`}>
-                          {formatCurrencyAmount(category.amount, reportData.currency)}
-                        </span>
-                        <Badge variant="outline" className="ml-2">
-                          {category.percentage.toFixed(1)}%
-                        </Badge>
-                      </div>
-                    </div>
-                    <Progress value={category.percentage} className="h-2" />
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+            <Card className="ft-report-kpi ft-report-kpi-savings">
+              <CardHeader className="ft-report-kpi-header">
+                <CardTitle>Net retained</CardTitle>
+                <Percent />
+              </CardHeader>
+              <CardContent className="ft-report-kpi-content">
+                <strong className={reportData.savingsRate >= 0 ? "is-positive" : "is-negative"}>{reportData.totalIncome > 0 ? `${reportData.savingsRate.toFixed(1)}%` : "—"}</strong>
+                <span>Net cash flow ÷ recorded income</span>
+              </CardContent>
+            </Card>
+          </section>
+
+          <section className="ft-report-visual-grid">
+            <Card className="ft-report-panel ft-report-cashflow">
+              <CardHeader className="ft-report-panel-heading"><div><span className="ft-analytics-kicker">01 / PERIOD MOVEMENT</span><CardTitle>Income vs expenses</CardTitle><CardDescription>Recorded income and net expenses by month. Loan payments remain separate.</CardDescription></div><Badge variant="outline">{reportData.currency}</Badge></CardHeader>
+              <CardContent className="ft-report-chart-content">
+                {reportData.monthlyTrends.length > 0 ? <div className="ft-report-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={reportData.monthlyTrends} margin={{ top: 12, right: 8, left: -14, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="ftReportIncomeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--chart-2))" stopOpacity={0.24} /><stop offset="100%" stopColor="hsl(var(--chart-2))" stopOpacity={0} /></linearGradient>
+                    <linearGradient id="ftReportExpenseFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--chart-3))" stopOpacity={0.18} /><stop offset="100%" stopColor="hsl(var(--chart-3))" stopOpacity={0} /></linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={10} />
+                  <YAxis axisLine={false} tickLine={false} tickMargin={8} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))} />
+                  <Tooltip formatter={(value) => formatCurrencyAmount(Number(value ?? 0), reportData.currency)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} />
+                  <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-2))" strokeWidth={2.5} fill="url(#ftReportIncomeFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
+                  <Area type="monotone" dataKey="expenses" name="Expenses" stroke="hsl(var(--chart-3))" strokeWidth={2.25} fill="url(#ftReportExpenseFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
+                </AreaChart></ResponsiveContainer></div> : <div className="ft-report-no-data"><BarChart3 /><strong>No monthly activity in this period</strong><span>Income and expenses will appear when records are available.</span></div>}
+              </CardContent>
+            </Card>
+
+            <Card className="ft-report-panel ft-report-categories">
+              <CardHeader className="ft-report-panel-heading"><div><span className="ft-analytics-kicker">02 / SPENDING MIX</span><CardTitle>Expense categories</CardTitle><CardDescription>Category totals in {reportData.currency}; refunds reduce recorded expenses.</CardDescription></div></CardHeader>
+              <CardContent className="ft-report-category-content">
+                {categoryChartData.length > 0 ? <>
+                  <div className="ft-report-donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categoryChartData} dataKey="amount" nameKey="category" innerRadius={65} outerRadius={91} paddingAngle={3} stroke="none">{categoryChartData.map((category, index) => <Cell key={category.category} fill={REPORT_CHART_COLORS[index % REPORT_CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => formatCurrencyAmount(Number(value ?? 0), reportData.currency)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer><div className="ft-report-donut-center"><span>NET CATEGORIES</span><strong>{formatCurrencyAmount(reportData.categoryTotal, reportData.currency)}</strong></div></div>
+                  <div className="ft-report-category-list">{reportData.categoryBreakdown.map((category, index) => <div className="ft-report-category-row" key={category.category}><div className="ft-report-category-main"><span className="ft-report-category-dot" style={{ backgroundColor: REPORT_CHART_COLORS[index % REPORT_CHART_COLORS.length] }} /><span className="ft-report-category-name">{category.category}</span><strong className={category.amount < 0 ? "is-negative" : ""}>{formatCurrencyAmount(category.amount, reportData.currency)}</strong></div><div className="ft-report-category-track"><i style={{ width: `${Math.min(100, category.percentage)}%`, backgroundColor: REPORT_CHART_COLORS[index % REPORT_CHART_COLORS.length] }} /></div><small>{category.percentage.toFixed(1)}% of positive category totals</small></div>)}</div>
+                </> : <div className="ft-report-no-data"><PieChartIcon /><strong>No expense categories in this period</strong><span>Category analysis will appear once expenses are recorded.</span></div>}
+                {reportData.categoryBreakdown.some((category) => category.amount < 0) && <p className="ft-report-category-note">Refund-led categories are listed below and reduce net expenses; negative values are not drawn as pie slices.</p>}
+              </CardContent>
+            </Card>
+          </section>
 
           {/* Loan Summary */}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="ft-report-detail-grid grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
                 <CardTitle>Loan Summary</CardTitle>
@@ -515,7 +550,7 @@ export default function ExportReportsPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="ft-report-panel">
               <CardHeader>
                 <CardTitle>International Transfers</CardTitle>
                 <CardDescription>Summary of your international transactions</CardDescription>
@@ -545,3 +580,4 @@ export default function ExportReportsPage() {
     </div>
   )
 }
+

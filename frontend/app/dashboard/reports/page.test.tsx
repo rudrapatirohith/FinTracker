@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,15 @@ vi.mock("@/lib/utils", () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
 }));
+
+vi.mock("recharts", () => {
+  const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  return {
+    Area: Stub, AreaChart: Stub, CartesianGrid: Stub, Cell: Stub,
+    Pie: Stub, PieChart: Stub, ResponsiveContainer: Stub, Tooltip: Stub,
+    XAxis: Stub, YAxis: Stub,
+  };
+});
 
 describe("ExportReportsPage", () => {
   const createObjectURL = vi.fn(() => "blob:fintracker-report");
@@ -87,12 +97,16 @@ describe("ExportReportsPage", () => {
   it("calculates cash flow without double-counting loans and pending transfers", async () => {
     render(<ExportReportsPage />);
 
-    expect(await screen.findByRole("heading", { name: "Export Reports" })).toBeInTheDocument();
+    expect(await screen.findByText("Groceries")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(2));
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Income vs expenses")).toBeInTheDocument();
+    expect(screen.getByText("Expense categories")).toBeInTheDocument();
     expect(screen.getByText("USD 5000.00")).toBeInTheDocument();
     expect(screen.getByText("USD 1025.00")).toBeInTheDocument();
     expect(screen.getByText("USD 3875.00")).toBeInTheDocument();
+    expect(screen.getByText("77.5%")).toBeInTheDocument();
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.getByText("USD 100.00")).toBeInTheDocument();
     expect(screen.getByText("USD 2.00")).toBeInTheDocument();
@@ -107,7 +121,7 @@ describe("ExportReportsPage", () => {
     render(<ExportReportsPage />);
 
     await screen.findByText("Groceries");
-    await user.click(screen.getAllByRole("button", { name: /^Export Report$/ })[0]);
+    await user.click(screen.getByRole("button", { name: "Export CSV" }));
 
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -116,3 +130,4 @@ describe("ExportReportsPage", () => {
     clickSpy.mockRestore();
   });
 });
+
