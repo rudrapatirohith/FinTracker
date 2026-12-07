@@ -36,6 +36,7 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { AnimatedCurrencyValue, AnimatedNumberValue } from "@/components/dashboard/animated-currency-value"
 
 interface FinancialTrendRow {
   period: string
@@ -153,13 +154,23 @@ function metricForRow(row: FinancialTrendRow) {
 }
 
 export default function AnalyticsPage() {
-  const { accessToken, isLoading: authLoading } = useAuth()
+  const { user, accessToken, isLoading: authLoading } = useAuth()
   const [rows, setRows] = useState<AnalyticsRows | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [selectedPeriod, setSelectedPeriod] = useState("6months")
   const [selectedMonth, setSelectedMonth] = useState(localDate(new Date()).slice(0, 7))
   const [selectedCurrency, setSelectedCurrency] = useState("USD")
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+    if (!motionPreference) return
+    const syncMotionPreference = () => setPrefersReducedMotion(motionPreference.matches)
+    syncMotionPreference()
+    motionPreference.addEventListener?.("change", syncMotionPreference)
+    return () => motionPreference.removeEventListener?.("change", syncMotionPreference)
+  }, [])
 
   const isAllTime = selectedPeriod === "alltime"
   const isMonthView = selectedPeriod === "month"
@@ -431,9 +442,9 @@ export default function AnalyticsPage() {
       <section className="ft-analytics-lead ft-scroll-scene">
         <div className="ft-analytics-lead-copy">
           <span className="ft-analytics-kicker">NET CASH FLOW / SELECTED PERIOD</span>
-          <strong className={netPositive ? "is-positive" : "is-negative"}>{format(analytics.current.net)}</strong>
+          <strong className={netPositive ? "is-positive" : "is-negative"}><AnimatedCurrencyValue value={analytics.current.net} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong>
           <p>{netPositive ? "More money entered than left" : "More money left than entered"} during this period.</p>
-          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : isMonthView ? new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span>{analytics.current.records.toLocaleString()} recorded events</span></div>
+          <div className="ft-analytics-lead-meta"><span><CalendarDays size={13} /> {isAllTime ? "All-time view" : isMonthView ? new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selectedPeriod === "3months" ? "3-month view" : selectedPeriod === "6months" ? "6-month view" : "12-month view"}</span><span><AnimatedNumberValue value={analytics.current.records} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /> recorded events</span></div>
         </div>
         <div className="ft-analytics-lead-side">
           <div className="ft-analytics-rate-ring" style={{ "--rate": `${Math.min(100, Math.max(0, analytics.savingsRate))}%` } as CSSProperties}>
@@ -444,10 +455,10 @@ export default function AnalyticsPage() {
       </section>
 
       <section className="ft-analytics-metrics ft-scroll-scene">
-        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong>{format(analytics.current.income)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
-        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong>{format(analytics.current.spending)}</strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
-        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> LOAN PAYMENTS (TRACKED)</span><strong>{format(analytics.current.debtService)}</strong><small>Loan repayments are tracked separately and excluded from net cash flow</small></article>
-        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong>{format(analytics.current.transfers)}</strong><small>Completed records only; pending and failed are excluded</small></article>
+        <article className="ft-analytics-metric ft-metric-income"><span><TrendingUp size={15} /> INCOME</span><strong><AnimatedCurrencyValue value={analytics.current.income} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.income, analytics.previous.income)} ${analytics.comparisonLabel}`}</small></article>
+        <article className="ft-analytics-metric ft-metric-spend"><span><Receipt size={15} /> EVERYDAY SPENDING</span><strong><AnimatedCurrencyValue value={analytics.current.spending} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><small>{isAllTime ? analytics.comparisonLabel : `${deltaLabel(analytics.current.spending, analytics.previous.spending)} ${analytics.comparisonLabel}`}</small></article>
+        <article className="ft-analytics-metric ft-metric-debt"><span><CreditCard size={15} /> LOAN PAYMENTS (TRACKED)</span><strong><AnimatedCurrencyValue value={analytics.current.debtService} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><small>Loan repayments are tracked separately and excluded from net cash flow</small></article>
+        <article className="ft-analytics-metric ft-metric-transfer"><span><ArrowUpDown size={15} /> COMPLETED TRANSFERS</span><strong><AnimatedCurrencyValue value={analytics.current.transfers} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><small>Completed records only; pending and failed are excluded</small></article>
       </section>
 
       <section className="ft-analytics-section ft-scroll-scene">
@@ -465,10 +476,10 @@ export default function AnalyticsPage() {
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={12} />
                 <YAxis axisLine={false} tickLine={false} tickMargin={10} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value)} />
                 <Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12, boxShadow: "0 16px 40px hsl(var(--ft-shadow) / .16)" }} />
-                <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-2))" strokeWidth={2.5} fill="url(#ftIncomeFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
-                <Area type="monotone" dataKey="spending" name="Everyday spending" stroke="hsl(var(--chart-3))" strokeWidth={2} fill="url(#ftSpendFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
-                <Area type="monotone" dataKey="debtService" name="Loan payments (tracking)" stroke="hsl(var(--chart-4))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
-                <Area type="monotone" dataKey="transfers" name="Transfers" stroke="hsl(var(--chart-5))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area isAnimationActive={!prefersReducedMotion} animationDuration={820} type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-2))" strokeWidth={2.5} fill="url(#ftIncomeFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
+                <Area isAnimationActive={!prefersReducedMotion} animationDuration={820} type="monotone" dataKey="spending" name="Everyday spending" stroke="hsl(var(--chart-3))" strokeWidth={2} fill="url(#ftSpendFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area isAnimationActive={!prefersReducedMotion} animationDuration={820} type="monotone" dataKey="debtService" name="Loan payments (tracking)" stroke="hsl(var(--chart-4))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
+                <Area isAnimationActive={!prefersReducedMotion} animationDuration={820} type="monotone" dataKey="transfers" name="Transfers" stroke="hsl(var(--chart-5))" strokeWidth={2} fill="transparent" activeDot={{ r: 4, strokeWidth: 0 }} />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -481,10 +492,10 @@ export default function AnalyticsPage() {
           <CardContent className="grid gap-4 md:grid-cols-[minmax(170px,.85fr)_1fr] md:items-center">
             {analytics.categories.length > 0 ? <>
               <div className="relative h-[230px]">
-                <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartCategories} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{chartCategories.map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
-                <div className="ft-analytics-donut-center"><strong>{format(analytics.categorySpending)}</strong><span>CATEGORY NET SPEND</span></div>
+                <ResponsiveContainer width="100%" height="100%"><PieChart><Pie isAnimationActive={!prefersReducedMotion} animationDuration={820} data={chartCategories} dataKey="amount" nameKey="category" innerRadius={66} outerRadius={94} paddingAngle={3} stroke="none">{chartCategories.map((item, index) => <Cell key={item.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}</Pie><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /></PieChart></ResponsiveContainer>
+                <div className="ft-analytics-donut-center"><strong><AnimatedCurrencyValue value={analytics.categorySpending} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><span>CATEGORY NET SPEND</span></div>
               </div>
-              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}{analytics.cashbackRewards > 0 && <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm"><span className="text-muted-foreground">Cashback &amp; rewards (expense reduction)</span><strong className="text-emerald-600">−{format(analytics.cashbackRewards)}</strong></div>}</div>
+              <div className="ft-category-list">{chartCategories.map((item, index) => <div className="ft-category-row" key={item.category}><div className="ft-category-line"><span><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{item.category}</span><strong>{format(item.amount)}</strong></div><div className="ft-category-track"><i style={{ width: `${item.percentage}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} /></div><small>{item.percentage.toFixed(1)}% · {item.count} {item.count === 1 ? "record" : "records"}</small></div>)}{analytics.cashbackRewards > 0 && <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm"><span className="text-muted-foreground">Cashback &amp; rewards (expense reduction)</span><strong className="text-emerald-600">{"−" + format(analytics.cashbackRewards)}</strong></div>}</div>
             </> : <div className="ft-analytics-no-data"><Receipt size={22} /><strong>No everyday spending recorded</strong><span>Once expense records are available, category analysis will appear here.</span></div>}
           </CardContent>
         </Card>
@@ -492,8 +503,8 @@ export default function AnalyticsPage() {
         <Card className="ft-analytics-panel">
           <CardHeader className="ft-analytics-card-heading"><div><span className="ft-analytics-kicker">03 / WEEKLY RHYTHM</span><CardTitle>Outflow through the weeks</CardTitle><CardDescription>Spending, debt and bills, and completed transfers — separated by type.</CardDescription></div></CardHeader>
           <CardContent className="pt-2">
-            {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar dataKey="debtService" name="Loan payments (tracking)" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
-            <div className="ft-analytics-weekly-note"><span><ArrowDownRight size={14} /> Cash leaving your tracked records</span><strong>{format(analytics.current.outflow)}</strong></div>
+            {analytics.weekly.length > 0 ? <ResponsiveContainer width="100%" height={280}><BarChart data={analytics.weekly} barSize={19} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 6" /><XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} tickFormatter={(value) => new Intl.NumberFormat("en-US", { notation: "compact" }).format(value)} /><Tooltip formatter={(value) => format(typeof value === "number" ? value : Number(value ?? 0))} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 12 }} /><Bar isAnimationActive={!prefersReducedMotion} animationDuration={720} dataKey="spending" name="Spending" stackId="outflow" fill="hsl(var(--chart-3))" radius={[0, 0, 3, 3]} /><Bar isAnimationActive={!prefersReducedMotion} animationDuration={720} dataKey="debtService" name="Loan payments (tracking)" stackId="outflow" fill="hsl(var(--chart-4))" /><Bar isAnimationActive={!prefersReducedMotion} animationDuration={720} dataKey="transfers" name="Transfers" stackId="outflow" fill="hsl(var(--chart-5))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="ft-analytics-no-data"><Activity size={22} /><strong>No weekly outflow in this period</strong><span>Recorded spending, payments and transfers will appear here.</span></div>}
+            <div className="ft-analytics-weekly-note"><span><ArrowDownRight size={14} /> Cash leaving your tracked records</span><strong><AnimatedCurrencyValue value={analytics.current.outflow} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong></div>
           </CardContent>
         </Card>
       </section>
@@ -510,7 +521,7 @@ export default function AnalyticsPage() {
 
       <section className="ft-analytics-balance-band ft-scroll-scene">
         <div><span className="ft-analytics-kicker">05 / CURRENT OBLIGATIONS</span><h2>Debt is a balance, not a monthly expense.</h2><p>Outstanding principal is shown separately from payments made during the selected period.</p></div>
-        <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong>{format(analytics.currentDebt)}</strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
+        <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong><AnimatedCurrencyValue value={analytics.currentDebt} currency={currency} resetKey={`${user?.id ?? "anonymous"}:${currency}`} /></strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
       </section>
 
       <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>

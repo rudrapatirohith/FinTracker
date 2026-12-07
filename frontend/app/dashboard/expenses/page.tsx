@@ -15,7 +15,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, ArrowRight, Pencil, Plus, ReceiptText, Trash2, TrendingDown, Wallet } from "lucide-react"
-import { formatCurrencyAmount, formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { formatDate, getCurrentExchangeRate, calculateINREquivalent, roundCurrencyAmount, isValidExchangeRate, formatFinancialAmount, aggregateFinancialAmounts, getHistoricalExchangeRate, getTodayDateString, convertFinancialAmount } from "@/lib/utils"
+import { AnimatedCurrencyValue } from "@/components/dashboard/animated-currency-value"
 import { SortableTableHead } from "@/components/dashboard/sortable-table-head"
 import { sortTableRows, type TableSortDirection } from "@/lib/table-sorting"
 import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
@@ -74,7 +75,7 @@ const EXPENSE_CATEGORIES = [
 const PURCHASE_CATEGORIES = EXPENSE_CATEGORIES.filter((category) => category !== "Cashback & Rewards")
 
 export default function ExpenseTrackerPage() {
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const { displayCurrency } = useDisplayCurrency()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [historicalRates, setHistoricalRates] = useState<Record<string, number>>({})
@@ -526,7 +527,7 @@ export default function ExpenseTrackerPage() {
             <TrendingDown className="h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(grossExpenses.total, displayCurrency)}</div>
+            <div className="text-3xl font-bold tracking-tight"><AnimatedCurrencyValue value={grossExpenses.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <p className="mt-1 text-xs text-muted-foreground">{grossExpenses.unavailableCount > 0 ? `${grossExpenses.unavailableCount} record(s) have no available historical rate` : `Recorded in ${format(currentDate, "MMMM yyyy")}`}</p>
           </CardContent>
         </Card>
@@ -536,7 +537,7 @@ export default function ExpenseTrackerPage() {
             <ReceiptText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight">{formatCurrencyAmount(netMonthlySpending.total, displayCurrency)}</div>
+            <div className="text-3xl font-bold tracking-tight"><AnimatedCurrencyValue value={netMonthlySpending.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <p className="mt-1 text-xs text-muted-foreground">Gross expenses minus refunds</p>
           </CardContent>
         </Card>
@@ -546,7 +547,7 @@ export default function ExpenseTrackerPage() {
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-green-600">{formatCurrencyAmount(totalRefunds.total, displayCurrency)}</div>
+            <div className="text-3xl font-bold tracking-tight text-green-600"><AnimatedCurrencyValue value={totalRefunds.total} currency={displayCurrency} resetKey={`${user?.id ?? "anonymous"}:${displayCurrency}`} /></div>
             <p className="mt-1 text-xs text-muted-foreground">Money returned or credited back</p>
           </CardContent>
         </Card>

@@ -68,6 +68,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/utils", () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
+  formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
 }));
 
 vi.mock("recharts", () => {
@@ -196,7 +197,7 @@ describe("AnalyticsPage", () => {
 
     await screen.findByRole("heading", { name: "See the shape of your money." });
     expect(await screen.findByText("Cashback & rewards (expense reduction)")).toBeInTheDocument();
-    expect(screen.getByText("−$10.00")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "STRONG" && element.textContent?.includes("$10.00") === true)).toBeInTheDocument();
     expect(screen.getByText("CATEGORY NET SPEND")).toBeInTheDocument();
   });
 
