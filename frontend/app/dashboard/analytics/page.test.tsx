@@ -90,6 +90,8 @@ describe("AnalyticsPage", () => {
     render(<AnalyticsPage />);
 
     expect(await screen.findByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
+    expect(screen.getByLabelText("Recorded currency")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("No activity is recorded in USD");
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
     expect(mocks.apiRequest).toHaveBeenCalledWith(
       expect.stringMatching(/^\/api\/v1\/analytics\/monthly-trends\?from=/),

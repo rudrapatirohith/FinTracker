@@ -99,6 +99,7 @@ describe("ExportReportsPage", () => {
 
     expect(await screen.findByText("Groceries")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getByText(/original currency recorded on transactions/i)).toBeInTheDocument();
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(2));
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Income vs expenses")).toBeInTheDocument();

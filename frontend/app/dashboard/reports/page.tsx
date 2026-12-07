@@ -31,6 +31,7 @@ import { format } from "date-fns"
 
 interface ReportData {
   currency: string
+  activityCount: number
   totalIncome: number
   totalExpenses: number
   netCashFlow: number
@@ -233,6 +234,7 @@ export default function ExportReportsPage() {
 
       setReportData({
         currency,
+        activityCount: [...incomeRows, ...expenseRows, ...completedTransferRows].reduce((sum, row) => sum + row.recordCount, 0),
         totalIncome,
         totalExpenses,
         netCashFlow,
@@ -341,7 +343,7 @@ export default function ExportReportsPage() {
       {/* Report Configuration */}
       <Card className="ft-report-controls">
         <CardHeader className="ft-report-controls-heading">
-          <div><CardTitle>Reporting period</CardTitle><CardDescription>Choose a time window and display currency.</CardDescription></div>
+          <div><CardTitle>Reporting period</CardTitle><CardDescription>Choose a time window and the original currency recorded on transactions. This does not convert historical amounts.</CardDescription></div>
           {reportData && <Button onClick={handleExport} disabled={generating} className="ft-report-export">
             {generating ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-b-2 border-current" />Preparing CSV…</> : <><Download className="mr-2 h-4 w-4" />Export CSV</>}
           </Button>}
@@ -365,9 +367,9 @@ export default function ExportReportsPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Currency</label>
+              <label className="text-sm font-medium" htmlFor="report-recorded-currency">Recorded currency</label>
               <Select value={selectedCurrency} onValueChange={setSelectedCurrency}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="report-recorded-currency" aria-label="Recorded currency"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {availableCurrencies.map((currency) => (
                     <SelectItem key={currency} value={currency}>{currency}</SelectItem>
@@ -439,6 +441,10 @@ export default function ExportReportsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {reportData && reportData.activityCount === 0 && <div className="ft-analytics-empty-note" role="status">
+        No income, expenses, or completed transfers are recorded in {reportData.currency} for this period. Choose another recorded currency or period to view activity.
+      </div>}
 
       {exportNotice && <p className="ft-report-export-notice" role={exportNotice.startsWith("We couldn't") ? "alert" : "status"}>{exportNotice}</p>}
       {!reportData && <Card className="ft-report-empty"><CardContent className="py-12 text-center"><FileText className="mx-auto mb-3 h-7 w-7 text-muted-foreground" /><h2 className="text-lg font-semibold">Your report is unavailable</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{reportError || "There is no report data to show right now."}</p><Button variant="outline" className="mt-5" onClick={() => void generateReport()}>Try again</Button></CardContent></Card>}

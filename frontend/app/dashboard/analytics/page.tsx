@@ -422,12 +422,16 @@ export default function AnalyticsPage() {
         <div className="ft-analytics-controls">
           <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="month">Select month</SelectItem><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
           {isMonthView && <label><span>MONTH</span><Input type="month" value={selectedMonth} max={localDate(new Date()).slice(0, 7)} onChange={(event) => { if (event.target.value) setSelectedMonth(event.target.value) }} /></label>}
-          <label><span>CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
+          <label><span>RECORDED CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger aria-label="Recorded currency"><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
           <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
         </div>
       </header>
 
       {error && <div className="ft-analytics-error" role="alert">{error}</div>}
+
+      {analytics.current.records === 0 && <div className="ft-analytics-empty-note" role="status">
+        No activity is recorded in {currency} for this period. This filter uses each record’s original currency; the header currency switch changes display only where a saved conversion is available.
+      </div>}
 
       <section className="ft-analytics-lead ft-scroll-scene">
         <div className="ft-analytics-lead-copy">
