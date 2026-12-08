@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, CreditCard, Minus, Wallet } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { AnimatedFinancialValue } from "@/components/dashboard/animated-financial-value";
 
 interface Props {
   income: number;
@@ -97,7 +98,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
             <span className="ft-flow-overline">MONEY IN</span>
           </div>
           <span className="ft-flow-card-label">Income recorded</span>
-          <strong>{formatCurrency(income, currency)}</strong>
+          <strong><AnimatedFinancialValue value={income} currency={currency} /></strong>
           <small>All income entries this month</small>
         </section>
 
@@ -114,7 +115,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           <span className="ft-flow-card-label">Net recorded movement</span>
           <strong className={netMovement > 0 ? "is-positive" : netMovement < 0 ? "is-negative" : ""}>
             {netMovement > 0 ? "+" : netMovement < 0 ? "−" : ""}
-            {formatCurrency(Math.abs(netMovement), currency)}
+            <AnimatedFinancialValue value={Math.abs(netMovement)} currency={currency} />
           </strong>
           <small>{movementDescription}</small>
           <div className="ft-flow-formula">
@@ -132,7 +133,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
               <span className="ft-flow-icon spending"><ArrowUpRight /></span>
               <span className="ft-flow-overline">EVERYDAY SPENDING</span>
             </div>
-            <strong>{formatCurrency(expenses, currency)}</strong>
+            <strong><AnimatedFinancialValue value={expenses} currency={currency} /></strong>
             <small>Expenses recorded this month</small>
           </div>
           <div className="ft-flow-outflow-card transfers">
@@ -140,7 +141,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
               <span className="ft-flow-icon transfers"><ArrowUpRight /></span>
               <span className="ft-flow-overline">COMPLETED TRANSFERS</span>
             </div>
-            <strong>{formatCurrency(transfers, currency)}</strong>
+            <strong><AnimatedFinancialValue value={transfers} currency={currency} /></strong>
             <small>Money sent this month</small>
           </div>
         </section>
@@ -152,7 +153,7 @@ export function CapitalFlowScene({ income, expenses, transfers, debt, currency }
           <strong>Outstanding debt</strong>
           <small>Current balance across active loans · shown separately from monthly movement</small>
         </span>
-        <strong className="ft-flow-debt-value">{formatCurrency(debt, currency)}</strong>
+        <strong className="ft-flow-debt-value"><AnimatedFinancialValue value={debt} currency={currency} /></strong>
       </div>
 
       <style jsx>{`

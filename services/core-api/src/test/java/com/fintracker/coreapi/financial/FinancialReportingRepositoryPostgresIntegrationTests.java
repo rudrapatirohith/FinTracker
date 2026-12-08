@@ -91,6 +91,7 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
 
         // Include first-day and last-day rows to prove both date boundaries are inclusive.
         UUID salaryIncomeId = insertIncome(owner.getId(), "Salary", "1000.00", "USD", LocalDate.of(2026, 1, 1));
+        jdbc.update("UPDATE income SET exchange_rate = 80, inr_equivalent = 80000 WHERE id = ?", salaryIncomeId);
         insertIncome(owner.getId(), "Consulting", "500.00", "USD", LocalDate.of(2026, 1, 31));
         insertIncome(owner.getId(), "Contract", "700.00", "INR", LocalDate.of(2026, 1, 15));
         // This row is outside the requested period and must not be counted.
@@ -113,6 +114,11 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
                     (id, user_id, loan_name, principal_amount, current_balance, start_date, status, currency)
                 VALUES (?, ?, 'Auto loan', 5000.00, 4500.00, DATE '2025-12-01', 'active', 'INR')
                 """, loanId, owner.getId());
+        jdbc.update("""
+                INSERT INTO loans
+                    (id, user_id, loan_name, principal_amount, current_balance, start_date, status, currency, exchange_rate)
+                VALUES (?, ?, 'USD auto loan', 2000.00, 1000.00, DATE '2025-12-01', 'active', 'USD', 80.00)
+                """, UUID.randomUUID(), owner.getId());
         // The payment activity is in January; current_balance stores the currently outstanding amount.
         jdbc.update("""
                 INSERT INTO loan_payments
@@ -139,8 +145,8 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         jdbc.update("""
                 INSERT INTO international_transfers
                     (user_id, recipient_name, recipient_country, amount_sent, currency_sent,
-                     amount_received, currency_received, exchange_rate, transfer_date, status)
-                VALUES (?, 'Recipient', 'India', 100.00, 'USD', 8300.00, 'INR', 83.00,
+                     amount_received, currency_received, exchange_rate, usd_to_inr_rate, inr_equivalent, transfer_date, status)
+                VALUES (?, 'Recipient', 'India', 100.00, 'USD', 8300.00, 'INR', 83.00, 83.00, 8300.00,
                         DATE '2026-01-23', 'completed')
                 """, owner.getId());
 
@@ -198,7 +204,7 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         // Verify source totals, separate currencies, and record counts.
         assertThat(byMetricAndCurrency.get("INCOME:USD:Earnings").totalAmount()).isEqualByComparingTo("1500.00");
         assertThat(byMetricAndCurrency.get("INCOME:USD:Earnings").recordCount()).isEqualTo(2);
-        assertThat(byMetricAndCurrency.get("INCOME:INR:Earnings").totalAmount()).isEqualByComparingTo("700.00");
+        assertThat(byMetricAndCurrency.get("INCOME:INR:Earnings").totalAmount()).isEqualByComparingTo("80700.00");
         assertThat(byMetricAndCurrency.get("MONTHLY_EXPENSE:USD:Food").totalAmount())
                 .isEqualByComparingTo("225.00");
         assertThat(byMetricAndCurrency.get("MONTHLY_EXPENSE:USD:Food").recordCount()).isEqualTo(2);
@@ -207,6 +213,7 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         assertThat(byMetricAndCurrency.get("TRANSFER:USD:Transfers").totalAmount())
                 .isEqualByComparingTo("100.00");
         assertThat(byMetricAndCurrency.get("TRANSFER:USD:Transfers").recordCount()).isEqualTo(1);
+        assertThat(byMetricAndCurrency.get("TRANSFER:INR:Transfers").totalAmount()).isEqualByComparingTo("8300.00");
         assertThat(byMetricAndCurrency.get("SCHEDULED_PAYMENT:USD:Utilities").totalAmount())
                 .isEqualByComparingTo("75.00");
         assertThat(byMetricAndCurrency.get("SCHEDULED_PAYMENT:USD:Utilities").recordCount())
@@ -216,7 +223,9 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         // The linked generic income mirror must not be added on top of the canonical income row.
         assertThat(rows).noneMatch(row -> "TRANSACTION_INCOME".equals(row.metric()));
         assertThat(byMetricAndCurrency.get("LOAN_OUTSTANDING:INR:active").totalAmount())
-                .isEqualByComparingTo("4500.00");
+                .isEqualByComparingTo("84500.00");
+        assertThat(byMetricAndCurrency.get("LOAN_OUTSTANDING:USD:active").totalAmount())
+                .isEqualByComparingTo("1000.00");
         // The current loan amount is explicitly labelled with the database snapshot date.
         LocalDate databaseSnapshotDate = jdbc.queryForObject("SELECT CURRENT_DATE", LocalDate.class);
         assertThat(byMetricAndCurrency.get("LOAN_OUTSTANDING:INR:active").snapshotDate())
@@ -237,7 +246,7 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         // Every inserted activity date is in January, so all trend rows must use 2026-01.
         // The expected row count also ensures each source/currency group is represented.
         List<FinancialTrendRow> trends = reportingRepository.monthlyTrends(owner.getId(), from, to);
-        assertThat(trends).hasSize(7);
+        assertThat(trends).hasSize(8);
         assertThat(trends).allSatisfy(row -> assertThat(row.period()).isEqualTo("2026-01"));
         FinancialTrendRow expenseTrend = trends.stream()
                 .filter(row -> "MONTHLY_EXPENSE".equals(row.metric()) && "USD".equals(row.currency()))

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
  * <ul>
  *   <li><b>Privacy first:</b> Every search checks your personal User ID so you never see anyone else's money.</li>
  *   <li><b>Exact date window:</b> Activity records use your chosen Start Date and End Date. Loan balances are a separate current snapshot, not historical activity.</li>
- *   <li><b>Never mixes currencies:</b> Dollars (USD), Rupees (INR), and Canadian Dollars (CAD) are kept in separate totals—never added together.</li>
+ *   <li><b>Historical currency accuracy:</b> USD and INR views use each row's saved conversion data. Other currencies remain separate.</li>
  *   <li><b>Canonical event counting:</b> Dedicated domain records are the source of truth. A generic history mirror must reference its same-owner source row; reporting then counts the domain record once. Standalone generic transactions remain included.</li>
  * </ul>
  * </p>
@@ -33,7 +33,7 @@ public class FinancialReportingRepository {
      *
      * Think of this as collecting all supported financial events into one
      * standard list before deciding how to display them. Each SELECT returns
-     * the same five columns: event date, metric, category, currency, and amount.
+     * event date, metric, category, currency, amount, and saved USD/INR conversion data.
      *
      * Keeping the source definitions in one place prevents the dashboard query
      * and monthly chart query from quietly drifting apart when a source or
@@ -46,7 +46,7 @@ public class FinancialReportingRepository {
                 SELECT date AS event_date, 'INCOME' AS metric,
                        COALESCE(NULLIF(BTRIM(category), ''), 'Uncategorized') AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'USD')) AS currency,
-                       amount
+                       amount, exchange_rate, inr_equivalent
                 FROM income
                 WHERE user_id = ?
 
@@ -56,7 +56,8 @@ public class FinancialReportingRepository {
                 SELECT expense_date AS event_date, 'MONTHLY_EXPENSE' AS metric,
                        COALESCE(NULLIF(BTRIM(category), ''), 'Uncategorized') AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
-                       CASE WHEN expense_kind = 'REFUND' THEN -amount ELSE amount END AS amount
+                       CASE WHEN expense_kind = 'REFUND' THEN -amount ELSE amount END AS amount,
+                       exchange_rate, inr_equivalent
                 FROM monthly_expenses
                 WHERE user_id = ?
 
@@ -66,7 +67,7 @@ public class FinancialReportingRepository {
                 SELECT payment_date AS event_date, 'LOAN_PAYMENT' AS metric,
                        'Loan Payments' AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
-                       amount
+                       amount, exchange_rate, inr_equivalent
                 FROM loan_payments
                 WHERE user_id = ?
 
@@ -79,7 +80,7 @@ public class FinancialReportingRepository {
                 SELECT transfer_date AS event_date, 'TRANSFER' AS metric,
                        'Transfers' AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency_sent), ''), 'USD')) AS currency,
-                       amount_sent AS amount
+                       amount_sent AS amount, usd_to_inr_rate AS exchange_rate, inr_equivalent
                 FROM international_transfers
                 WHERE user_id = ? AND LOWER(COALESCE(status, '')) = 'completed'
 
@@ -90,7 +91,7 @@ public class FinancialReportingRepository {
                 SELECT due_date AS event_date, 'SCHEDULED_PAYMENT' AS metric,
                        COALESCE(NULLIF(BTRIM(category), ''), 'Uncategorized') AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'USD')) AS currency,
-                       amount
+                       amount, exchange_rate, inr_equivalent
                 FROM scheduled_payments
                 WHERE user_id = ? AND status = 'paid'
 
@@ -102,7 +103,7 @@ public class FinancialReportingRepository {
                 SELECT t.transaction_date AS event_date, 'TRANSACTION_' || UPPER(t.type) AS metric,
                        COALESCE(NULLIF(BTRIM(t.category), ''), 'Uncategorized') AS category,
                        UPPER(COALESCE(NULLIF(BTRIM(t.currency), ''), 'USD')) AS currency,
-                       t.amount
+                       t.amount, NULL::numeric AS exchange_rate, NULL::numeric AS inr_equivalent
                 FROM transactions t
                 WHERE t.user_id = ? AND UPPER(t.type) IN ('INCOME', 'EXPENSE')
                   -- A transaction may also appear in a domain table for unified history.
@@ -120,6 +121,24 @@ public class FinancialReportingRepository {
                       AND NOT EXISTS (SELECT 1 FROM scheduled_payments sp
                                       WHERE sp.id = t.reference_id AND sp.user_id = t.user_id)
                   ))
+            ), denominated_events AS (
+                -- Retain source values and add a USD/INR view only when the record has its
+                -- own saved equivalent or historical USD/INR rate. Never use today's rate.
+                SELECT event_date, metric, category, currency, amount FROM financial_events
+
+                UNION ALL
+                SELECT event_date, metric, category, 'INR' AS currency,
+                       CASE WHEN amount < 0 THEN -ABS(COALESCE(inr_equivalent, ROUND(amount * exchange_rate, 2)))
+                            ELSE ABS(COALESCE(inr_equivalent, ROUND(amount * exchange_rate, 2))) END AS amount
+                FROM financial_events
+                WHERE currency = 'USD' AND (inr_equivalent IS NOT NULL OR exchange_rate > 0)
+
+                UNION ALL
+                SELECT event_date, metric, category, 'USD' AS currency,
+                       CASE WHEN amount < 0 THEN -ABS(COALESCE(inr_equivalent, amount) / exchange_rate)
+                            ELSE ABS(COALESCE(inr_equivalent, amount) / exchange_rate) END AS amount
+                FROM financial_events
+                WHERE currency = 'INR' AND exchange_rate > 0
             )
             """;
 
@@ -127,16 +146,16 @@ public class FinancialReportingRepository {
      * QUERY 1: TOTALS FOR A SELECTED DATE RANGE
      *
      * The shared CTE above supplies the six source tables. This query decides
-     * how to summarize them: one row for each metric + category + currency.
+     * how to summarize them: one row for each metric + category + currency view.
      * SUM adds the money in each group; COUNT tells us how many records were used.
-     * Different currencies and different financial sources stay in separate rows.
+     * USD/INR alternate views are converted per record; unsupported currencies stay separate.
      */
     private static final String REPORT_SQL = FINANCIAL_EVENTS_CTE + """
             SELECT metric, category, currency,
                    SUM(amount) AS total_amount,
                    COUNT(*) AS record_count,
                    NULL::date AS snapshot_date
-            FROM financial_events
+            FROM denominated_events
             WHERE event_date >= ? AND event_date <= ?
             GROUP BY metric, category, currency
             ORDER BY metric, currency, category
@@ -156,7 +175,7 @@ public class FinancialReportingRepository {
                    currency,
                    SUM(amount) AS total_amount,
                    COUNT(*) AS record_count
-            FROM financial_events
+            FROM denominated_events
             WHERE event_date >= ? AND event_date <= ?
             GROUP BY DATE_TRUNC('month', event_date), metric, currency
             ORDER BY period, metric, currency
@@ -173,7 +192,7 @@ public class FinancialReportingRepository {
                    currency,
                    SUM(amount) AS total_amount,
                    COUNT(*) AS record_count
-            FROM financial_events
+            FROM denominated_events
             WHERE event_date >= ? AND event_date <= ?
             GROUP BY DATE_TRUNC('week', event_date), metric, currency
             ORDER BY period, metric, currency
@@ -194,18 +213,26 @@ public class FinancialReportingRepository {
      * not what the balance was back then. The response includes snapshotDate for clarity.
      */
     private static final String LOAN_BALANCE_SQL = """
-            SELECT 'LOAN_OUTSTANDING' AS metric,
-                   COALESCE(NULLIF(BTRIM(status), ''), 'unknown') AS category,
-                   UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
-                   SUM(current_balance) AS total_amount,
-                   COUNT(*) AS record_count,
+            WITH scoped_loans AS (
+                SELECT COALESCE(NULLIF(BTRIM(status), ''), 'unknown') AS category,
+                       UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
+                       current_balance, exchange_rate
+                FROM loans
+                WHERE user_id = ? AND start_date <= ?
+            ), loan_views AS (
+                SELECT category, currency, current_balance AS amount FROM scoped_loans
+                UNION ALL
+                SELECT category, 'INR' AS currency, current_balance * exchange_rate AS amount
+                FROM scoped_loans WHERE currency = 'USD' AND exchange_rate > 0
+                UNION ALL
+                SELECT category, 'USD' AS currency, current_balance / exchange_rate AS amount
+                FROM scoped_loans WHERE currency = 'INR' AND exchange_rate > 0
+            )
+            SELECT 'LOAN_OUTSTANDING' AS metric, category, currency,
+                   SUM(amount) AS total_amount, COUNT(*) AS record_count,
                    CURRENT_DATE AS snapshot_date
-            FROM loans
-            WHERE user_id = ? AND start_date <= ?
-            -- Group by the same normalized values returned to Java. Otherwise NULL, blank,
-            -- or whitespace-only statuses could appear as multiple rows all labelled 'unknown'.
-            GROUP BY COALESCE(NULLIF(BTRIM(status), ''), 'unknown'),
-                     UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR'))
+            FROM loan_views
+            GROUP BY category, currency
             ORDER BY currency, category
             """;
 

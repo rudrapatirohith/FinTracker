@@ -594,7 +594,7 @@ export default function ScheduledPaymentsPage() {
                 <TableRow>
                   <TableHead>Payment</TableHead>
                   <TableHead>Recipient</TableHead>
-                  <SortableTableHead label={`Amount (${displayCurrency})`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
+                  <SortableTableHead label={`${displayCurrency} equivalent (when available)`} field="amount" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <SortableTableHead label="Due Date" field="date" activeField={sortConfig.field} direction={sortConfig.direction} onSort={toggleSort} />
                   <TableHead>Status</TableHead>
                   <TableHead>Type</TableHead>

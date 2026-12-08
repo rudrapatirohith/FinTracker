@@ -184,9 +184,9 @@ test(
     await expect(page.getByText("Where your money moves")).toBeVisible();
 
     await page.getByRole("link", { name: "Reports", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Export Reports" }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reports" }).first()).toBeVisible();
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export Report", exact: true }).first().click();
+    await page.getByRole("button", { name: "Export CSV", exact: true }).first().click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^fintracker-report-\d{4}-\d{2}-\d{2}\.csv$/);
 
@@ -360,3 +360,4 @@ test(
     }
   },
 );
+

@@ -7,8 +7,9 @@ import java.math.BigDecimal;
  *
  * <p>Think of each object as one plotted value on a monthly chart. For example,
  * period=2026-01, metric=INCOME, currency=USD, totalAmount=5000.00 means the
- * database found USD 5,000.00 of income in January 2026. January INR income
- * and January expenses are separate lines/points, not mixed into this value.</p>
+ * database found USD 5,000.00 of income in January 2026. INR can also be
+ * reported as a separate view when records have saved conversion data; no
+ * current rate is applied.</p>
  *
  * <p>This object only carries the finished result to the frontend. PostgreSQL
  * calculates the monthly total; the frontend should display it, not recalculate it.</p>
