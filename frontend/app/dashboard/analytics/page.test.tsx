@@ -6,6 +6,7 @@ import AnalyticsPage from "@/app/dashboard/analytics/page";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
+  setDisplayCurrency: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -13,7 +14,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 
 vi.mock("@/components/dashboard/currency-display-provider", () => ({
-  useDisplayCurrency: () => ({ displayCurrency: "USD", setDisplayCurrency: vi.fn() }),
+  useDisplayCurrency: () => ({ displayCurrency: "USD", setDisplayCurrency: mocks.setDisplayCurrency }),
 }));
 
 
@@ -83,6 +84,7 @@ vi.mock("recharts", () => {
 describe("AnalyticsPage", () => {
   beforeEach(() => {
     mocks.apiRequest.mockReset();
+    mocks.setDisplayCurrency.mockReset();
     mocks.apiRequest.mockResolvedValue([]);
   });
 
@@ -90,8 +92,8 @@ describe("AnalyticsPage", () => {
     render(<AnalyticsPage />);
 
     expect(await screen.findByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
-    expect(screen.getByLabelText("Recorded currency")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("No activity is recorded in USD");
+    expect(screen.getByLabelText("Currency view")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("No activity is available in USD");
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
     expect(mocks.apiRequest).toHaveBeenCalledWith(
       expect.stringMatching(/^\/api\/v1\/analytics\/monthly-trends\?from=/),
@@ -137,6 +139,16 @@ describe("AnalyticsPage", () => {
       .map(([path]) => path);
     expect(monthlyRequests).toHaveLength(2);
     expect(monthlyRequests[1]).not.toBe(firstMonthlyRequest);
+  });
+
+  it("keeps the analytics currency view in sync with the shared USD/INR preference", async () => {
+    const user = userEvent.setup();
+    render(<AnalyticsPage />);
+
+    await screen.findByRole("heading", { name: "See the shape of your money." });
+    await user.selectOptions(screen.getByLabelText("Currency view"), "INR");
+
+    expect(mocks.setDisplayCurrency).toHaveBeenCalledWith("INR");
   });
 
   it("does not send a future end date when viewing the current month", async () => {

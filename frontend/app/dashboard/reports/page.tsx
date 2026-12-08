@@ -26,7 +26,8 @@ import {
   YAxis,
 } from "recharts"
 import { Download, FileText, CalendarIcon, TrendingUp, TrendingDown, PieChart as PieChartIcon, BarChart3, Percent } from "lucide-react"
-import { cn, formatCurrencyAmount } from "@/lib/utils"
+import { cn, convertFinancialAmount, formatCurrencyAmount } from "@/lib/utils"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 import { format } from "date-fns"
 
 interface ReportData {
@@ -84,6 +85,7 @@ interface LoanReportRow {
   currentBalance: number
   principalAmount: number
   currency: string
+  exchangeRate?: number | null
 }
 interface TransferReportRow {
   transferDate: string
@@ -91,6 +93,8 @@ interface TransferReportRow {
   currencySent: string
   transferFee: number | null
   exchangeRate: number
+  usdToInrRate?: number | null
+  inrEquivalent?: number | null
   status?: string | null
 }
 
@@ -106,17 +110,19 @@ const REPORT_CHART_COLORS = [
 
 export default function ExportReportsPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
+  const { displayCurrency, setDisplayCurrency } = useDisplayCurrency()
   const [reportData, setReportData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [selectedReportType, setSelectedReportType] = useState("monthly")
   const [selectedFormat, setSelectedFormat] = useState("csv")
-  const [selectedCurrency, setSelectedCurrency] = useState("USD")
-  const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD"])
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(null)
+  const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD", "INR"])
   const [dateFrom, setDateFrom] = useState<Date>()
   const [dateTo, setDateTo] = useState<Date>()
   const [reportError, setReportError] = useState("")
   const [exportNotice, setExportNotice] = useState("")
+  const requestedCurrency = currencyOverride ?? displayCurrency
 
   const generateReport = useCallback(async () => {
     if (authLoading) return
@@ -170,9 +176,16 @@ export default function ExportReportsPage() {
         ...loanPage.map((loan) => loan.currency),
         ...transferPage.map((transfer) => transfer.currencySent),
       ].filter(Boolean))).sort()
-      setAvailableCurrencies(currencies)
-      const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0] || "USD"
-      if (currency !== selectedCurrency) setSelectedCurrency(currency)
+      setAvailableCurrencies(Array.from(new Set(["USD", "INR", ...currencies])))
+      const currency = currencies.includes(requestedCurrency) || requestedCurrency === "USD" || requestedCurrency === "INR"
+        ? requestedCurrency
+        : currencies[0] || "USD"
+      const convertAmount = (amount: number, sourceCurrency: string, exchangeRate?: number | null, inrEquivalent?: number | null) => {
+        if (currency === "USD" || currency === "INR") {
+          return convertFinancialAmount({ amount, currency: sourceCurrency, exchangeRate, inrEquivalent }, currency)
+        }
+        return sourceCurrency === currency ? amount : null
+      }
 
       const incomeRows = summaryRows.filter((row) => row.currency === currency && INCOME_METRICS.has(row.metric))
       const expenseRows = summaryRows.filter((row) => row.currency === currency && SPENDING_METRICS.has(row.metric))
@@ -200,19 +213,25 @@ export default function ExportReportsPage() {
         }))
         .sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount))
 
-      const loansInCurrency = loanPage.filter((loan) => loan.currency === currency)
-      const totalDebt = loansInCurrency.reduce((sum, loan) => sum + Number(loan.currentBalance), 0)
-      const totalPrincipal = loansInCurrency.reduce((sum, loan) => sum + Number(loan.principalAmount), 0)
+      const loanBalances = loanPage.map((loan) => ({
+        current: convertAmount(Number(loan.currentBalance), loan.currency, loan.exchangeRate),
+        principal: convertAmount(Number(loan.principalAmount), loan.currency, loan.exchangeRate),
+      }))
+      const totalDebt = loanBalances.reduce((sum, loan) => sum + (loan.current ?? 0), 0)
+      const totalPrincipal = loanBalances.reduce((sum, loan) => sum + (loan.principal ?? 0), 0)
       const totalPaid = Math.max(0, totalPrincipal - totalDebt)
       const averageProgress = totalPrincipal > 0 ? (totalPaid / totalPrincipal) * 100 : 0
 
       const transfersInRange = transferPage.filter((transfer) =>
         transfer.status?.toUpperCase() === "COMPLETED" &&
-        transfer.currencySent === currency &&
         transfer.transferDate >= asLocalDate(startDate) && transfer.transferDate <= asLocalDate(endDate)
       )
-      const totalSent = transfersInRange.reduce((sum, item) => sum + Number(item.amountSent), 0)
-      const totalFees = transfersInRange.reduce((sum, item) => sum + Number(item.transferFee ?? 0), 0)
+      const totalSent = transfersInRange.reduce((sum, item) => sum + (convertAmount(
+        Number(item.amountSent), item.currencySent, item.usdToInrRate, item.inrEquivalent,
+      ) ?? 0), 0)
+      const totalFees = transfersInRange.reduce((sum, item) => sum + (convertAmount(
+        Number(item.transferFee ?? 0), item.currencySent, item.usdToInrRate,
+      ) ?? 0), 0)
       const averageRate = transfersInRange.length > 0
         ? transfersInRange.reduce((sum, item) => sum + Number(item.exchangeRate), 0) / transfersInRange.length
         : 0
@@ -252,7 +271,7 @@ export default function ExportReportsPage() {
     } finally {
       setLoading(false)
     }
-  }, [accessToken, authLoading, selectedReportType, dateFrom, dateTo, selectedCurrency])
+  }, [accessToken, authLoading, selectedReportType, dateFrom, dateTo, requestedCurrency])
 
   useEffect(() => {
     void generateReport()
@@ -337,13 +356,13 @@ export default function ExportReportsPage() {
           <h1>Reports</h1>
           <p>See the movement behind your money, with transfers and loan tracking kept clear.</p>
         </div>
-        <div className="ft-reports-period-chip"><CalendarIcon size={14} /><span>{reportData?.currency ?? selectedCurrency} · {reportTypes.find((item) => item.value === selectedReportType)?.label}</span></div>
+        <div className="ft-reports-period-chip"><CalendarIcon size={14} /><span>{reportData?.currency ?? requestedCurrency} · {reportTypes.find((item) => item.value === selectedReportType)?.label}</span></div>
       </header>
 
       {/* Report Configuration */}
       <Card className="ft-report-controls">
         <CardHeader className="ft-report-controls-heading">
-          <div><CardTitle>Reporting period</CardTitle><CardDescription>Choose a time window and the original currency recorded on transactions. This does not convert historical amounts.</CardDescription></div>
+          <div><CardTitle>Reporting period</CardTitle><CardDescription>Choose a time window and display currency. USD/INR views use saved per-record rates; rows without a rate and other currencies stay separate.</CardDescription></div>
           {reportData && <Button onClick={handleExport} disabled={generating} className="ft-report-export">
             {generating ? <><span className="mr-2 h-4 w-4 animate-spin rounded-full border-b-2 border-current" />Preparing CSV…</> : <><Download className="mr-2 h-4 w-4" />Export CSV</>}
           </Button>}
@@ -367,9 +386,9 @@ export default function ExportReportsPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="report-recorded-currency">Recorded currency</label>
-              <Select value={selectedCurrency} onValueChange={setSelectedCurrency}>
-                <SelectTrigger id="report-recorded-currency" aria-label="Recorded currency"><SelectValue /></SelectTrigger>
+              <label className="text-sm font-medium" htmlFor="report-display-currency">Display currency</label>
+              <Select value={currencyOverride ?? displayCurrency} onValueChange={(value) => { if (value === "USD" || value === "INR") { setCurrencyOverride(null); setDisplayCurrency(value) } else setCurrencyOverride(value) }}>
+                <SelectTrigger id="report-display-currency" aria-label="Display currency"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {availableCurrencies.map((currency) => (
                     <SelectItem key={currency} value={currency}>{currency}</SelectItem>

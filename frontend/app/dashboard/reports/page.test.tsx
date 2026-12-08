@@ -7,10 +7,16 @@ import ExportReportsPage from "@/app/dashboard/reports/page";
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
   apiGetAllPages: vi.fn(),
+  displayCurrency: "USD",
+  setDisplayCurrency: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ accessToken: "reports-test-token", isLoading: false }),
+}));
+
+vi.mock("@/components/dashboard/currency-display-provider", () => ({
+  useDisplayCurrency: () => ({ displayCurrency: mocks.displayCurrency, setDisplayCurrency: mocks.setDisplayCurrency }),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -27,6 +33,12 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/utils", () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
+  convertFinancialAmount: (record: { amount: number; currency: string; exchangeRate?: number | null; inrEquivalent?: number | null }, target: string) => {
+    if (record.currency === target) return record.amount;
+    if (target === "INR") return record.inrEquivalent ?? record.amount * (record.exchangeRate ?? 0);
+    if (target === "USD") return record.inrEquivalent != null && record.exchangeRate ? record.inrEquivalent / record.exchangeRate : record.amount / (record.exchangeRate ?? 1);
+    return null;
+  },
 }));
 
 vi.mock("recharts", () => {
@@ -45,6 +57,8 @@ describe("ExportReportsPage", () => {
   beforeEach(() => {
     mocks.apiRequest.mockReset();
     mocks.apiGetAllPages.mockReset();
+    mocks.displayCurrency = "USD";
+    mocks.setDisplayCurrency.mockReset();
     createObjectURL.mockClear();
     revokeObjectURL.mockClear();
     Object.defineProperty(window.URL, "createObjectURL", {
@@ -99,7 +113,7 @@ describe("ExportReportsPage", () => {
 
     expect(await screen.findByText("Groceries")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByText(/original currency recorded on transactions/i)).toBeInTheDocument();
+    expect(screen.getByText(/USD\/INR views use saved per-record rates/i)).toBeInTheDocument();
     await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(2));
     expect(mocks.apiGetAllPages).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Income vs expenses")).toBeInTheDocument();
@@ -129,6 +143,36 @@ describe("ExportReportsPage", () => {
     const anchor = document.querySelector('a[download^="fintracker-report-"]') as HTMLAnchorElement | null;
     expect(anchor).toBeNull(); // The component removes its temporary download link after activation.
     clickSpy.mockRestore();
+  });
+
+  it("uses the shared INR view for activity, loan balances, and completed transfers", async () => {
+    mocks.displayCurrency = "INR";
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/reports/summary")) return [
+        { metric: "INCOME", category: "Salary", currency: "INR", totalAmount: 5000, recordCount: 1, snapshotDate: null },
+        { metric: "MONTHLY_EXPENSE", category: "Groceries", currency: "INR", totalAmount: 1000, recordCount: 1, snapshotDate: null },
+        { metric: "TRANSFER", category: "Transfers", currency: "INR", totalAmount: 8000, recordCount: 1, snapshotDate: null },
+      ];
+      return [
+        { period: "2026-12", metric: "INCOME", currency: "INR", totalAmount: 5000, recordCount: 1 },
+        { period: "2026-12", metric: "MONTHLY_EXPENSE", currency: "INR", totalAmount: 1000, recordCount: 1 },
+      ];
+    });
+    mocks.apiGetAllPages.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/loans")) return [{ id: "loan-inr-view", currentBalance: 800, principalAmount: 1000, currency: "USD", exchangeRate: 80 }];
+      return [{
+        transferDate: "2026-12-01", amountSent: 100, currencySent: "USD",
+        transferFee: 2, exchangeRate: 83.25, usdToInrRate: 80, inrEquivalent: 8000, status: "completed",
+      }];
+    });
+
+    render(<ExportReportsPage />);
+
+    expect(await screen.findByText("INR 5000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("INR 1000.00").length).toBeGreaterThan(1);
+    expect(screen.getByText("INR 64000.00")).toBeInTheDocument();
+    expect(screen.getByText("INR 8000.00")).toBeInTheDocument();
+    expect(screen.getByText("INR 160.00")).toBeInTheDocument();
   });
 });
 

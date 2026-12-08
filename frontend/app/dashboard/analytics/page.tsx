@@ -37,6 +37,7 @@ import {
 } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { AnimatedFinancialValue } from "@/components/dashboard/animated-financial-value"
+import { useDisplayCurrency } from "@/components/dashboard/currency-display-provider"
 
 interface FinancialTrendRow {
   period: string
@@ -155,12 +156,13 @@ function metricForRow(row: FinancialTrendRow) {
 
 export default function AnalyticsPage() {
   const { accessToken, isLoading: authLoading } = useAuth()
+  const { displayCurrency, setDisplayCurrency } = useDisplayCurrency()
   const [rows, setRows] = useState<AnalyticsRows | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [selectedPeriod, setSelectedPeriod] = useState("6months")
   const [selectedMonth, setSelectedMonth] = useState(localDate(new Date()).slice(0, 7))
-  const [selectedCurrency, setSelectedCurrency] = useState("USD")
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(null)
 
   const isAllTime = selectedPeriod === "alltime"
   const isMonthView = selectedPeriod === "month"
@@ -221,15 +223,16 @@ export default function AnalyticsPage() {
   }, [fetchAnalyticsData])
 
   const availableCurrencies = useMemo(() => {
-    if (!rows) return ["USD"]
-    return Array.from(new Set([
+    if (!rows) return ["USD", "INR"]
+    return Array.from(new Set(["USD", "INR",
       ...rows.monthly.map((row) => row.currency),
       ...rows.categories.map((row) => row.currency),
     ].filter(Boolean))).sort()
   }, [rows])
 
-  const currency = availableCurrencies.includes(selectedCurrency)
-    ? selectedCurrency
+  const requestedCurrency = currencyOverride ?? displayCurrency
+  const currency = availableCurrencies.includes(requestedCurrency)
+    ? requestedCurrency
     : availableCurrencies[0] || "USD"
 
   const analytics = useMemo(() => {
@@ -398,7 +401,6 @@ export default function AnalyticsPage() {
   }
 
   const netPositive = analytics.current.net >= 0
-  const currencyCount = availableCurrencies.length
   const chartCategories = analytics.categories.length > 7
     ? [
         ...analytics.categories.slice(0, 6),
@@ -422,7 +424,8 @@ export default function AnalyticsPage() {
         <div className="ft-analytics-controls">
           <label><span>PERIOD</span><Select value={selectedPeriod} onValueChange={setSelectedPeriod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="month">Select month</SelectItem><SelectItem value="3months">Last 3 months</SelectItem><SelectItem value="6months">Last 6 months</SelectItem><SelectItem value="1year">Last 12 months</SelectItem><SelectItem value="alltime">All Time</SelectItem></SelectContent></Select></label>
           {isMonthView && <label><span>MONTH</span><Input type="month" value={selectedMonth} max={localDate(new Date()).slice(0, 7)} onChange={(event) => { if (event.target.value) setSelectedMonth(event.target.value) }} /></label>}
-          <label><span>RECORDED CURRENCY</span><Select value={currency} onValueChange={setSelectedCurrency}><SelectTrigger aria-label="Recorded currency"><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
+          <label><span>CURRENCY VIEW</span><Select value={currency} onValueChange={(value) => { if (value === "USD" || value === "INR") { setCurrencyOverride(null); setDisplayCurrency(value) } else setCurrencyOverride(value) }}><SelectTrigger aria-label="Currency view"><SelectValue /></SelectTrigger><SelectContent>{availableCurrencies.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></label>
+          {(currency === "USD" || currency === "INR") && <span className="ft-currency-view-note">Saved per-record rates only; missing rates and other currencies stay separate.</span>}
           <button type="button" className="ft-analytics-refresh" onClick={() => void fetchAnalyticsData()} aria-label="Refresh analytics"><RefreshCw size={15} /></button>
         </div>
       </header>
@@ -430,7 +433,7 @@ export default function AnalyticsPage() {
       {error && <div className="ft-analytics-error" role="alert">{error}</div>}
 
       {analytics.current.records === 0 && <div className="ft-analytics-empty-note" role="status">
-        No activity is recorded in {currency} for this period. This filter uses each record’s original currency; the header currency switch changes display only where a saved conversion is available.
+        No activity is available in {currency} for this period with saved conversion data. USD/INR totals use each record’s saved rate; other currencies remain separate.
       </div>}
 
       <section className="ft-analytics-lead ft-scroll-scene">
@@ -518,7 +521,7 @@ export default function AnalyticsPage() {
         <div className="ft-analytics-balance-value"><span><Landmark size={15} /> CURRENT LOAN BALANCE</span><strong><AnimatedFinancialValue value={analytics.currentDebt} currency={currency} /></strong><small>{analytics.debtSnapshotDate ? `Snapshot as of ${new Date(`${analytics.debtSnapshotDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "Current recorded balance"}</small></div>
       </section>
 
-      <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>{currencyCount > 1 ? "Currencies are kept separate; no estimated FX conversion is applied." : `All values are shown in ${currency}.`}</span></footer>
+      <footer className="ft-analytics-footnote"><span><Activity size={13} /> Based on recorded activity, not connected bank feeds. Completed transfers only.</span><span>USD/INR values use saved per-record rates; other currencies remain separate.</span></footer>
     </div>
   )
 }
