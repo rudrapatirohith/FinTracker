@@ -471,10 +471,9 @@ describe("financial workspace components", () => {
     await user.click(await screen.findByRole("button", { name: "Add Expense" }));
     const dialog = screen.getByRole("dialog");
     const paymentAccountSelect = within(dialog).getByRole("combobox", { name: "Payment Account" });
-    paymentAccountSelect.focus();
-    await user.keyboard("{Enter}");
-    await user.keyboard("c");
-    await user.keyboard("{Enter}");
+    await user.click(paymentAccountSelect);
+    await user.click(await screen.findByRole("option", { name: "Chase Credit Card" }));
+    await waitFor(() => expect(within(dialog).getByLabelText("USD/INR reference rate *")).toHaveValue(83.25));
     await user.type(within(dialog).getByLabelText("Amount"), "24.50");
     await user.click(within(dialog).getByRole("button", { name: "Add Expense" }));
 
