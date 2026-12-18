@@ -13,10 +13,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Verifies a populated PostgreSQL database can advance from V1 to the current V10 schema.
+ * Verifies a populated PostgreSQL database can advance from V1 to the current V11 schema.
  *
  * The test seeds an existing customer/profile after V1, advances through V4,
- * seeds financial and OAuth handoff records, and then applies V5-V10. The final
+ * seeds financial and OAuth handoff records, and then applies V5-V11. The final
  * checks prove identity and ledger data survive, legacy handoffs remain usable,
  * and the later historical-rate and cookie-independent schema changes are present.
  */
@@ -29,7 +29,7 @@ class FlywayUpgradePostgresIntegrationTests {
             .withPassword("test_password");
 
     @Test
-    void upgradesPopulatedV1DatabaseThroughV10WithoutLosingCustomerFinancialOrHandoffData() throws Exception {
+    void upgradesPopulatedV1DatabaseThroughV11WithoutLosingCustomerFinancialOrHandoffData() throws Exception {
         Flyway v1 = flywayAt("1");
         v1.migrate();
 
@@ -206,8 +206,8 @@ class FlywayUpgradePostgresIntegrationTests {
 
             try (var rows = history.executeQuery()) {
                 assertThat(rows.next()).isTrue();
-                assertThat(rows.getInt(1)).isEqualTo(10);
-                assertThat(rows.getString(2)).isEqualTo("10");
+                assertThat(rows.getInt(1)).isEqualTo(11);
+                assertThat(rows.getString(2)).isEqualTo("11");
             }
 
             assertThat(countForUser(connection, "income", userId)).isEqualTo(1);
