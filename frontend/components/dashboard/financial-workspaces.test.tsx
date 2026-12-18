@@ -463,13 +463,13 @@ describe("financial workspace components", () => {
 
   it("creates a manual expense with the selected payment account", async () => {
     const user = userEvent.setup();
-    const today = new Date();
-    const expenseDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     mocks.apiGetAllPages.mockResolvedValueOnce([]);
     render(<ExpenseTrackerPage />);
 
     await user.click(await screen.findByRole("button", { name: "Add Expense" }));
     const dialog = screen.getByRole("dialog");
+    // Read the form's deterministic default date (getTodayDateString is mocked in this suite).
+    const expenseDate = (within(dialog).getByLabelText("Date") as HTMLInputElement).value;
     const paymentAccountSelect = within(dialog).getByRole("combobox", { name: "Payment Account" });
     await user.click(paymentAccountSelect);
     await user.click(await screen.findByRole("option", { name: "Chase Credit Card" }));
