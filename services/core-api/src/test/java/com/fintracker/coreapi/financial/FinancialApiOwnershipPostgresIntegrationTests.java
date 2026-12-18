@@ -378,7 +378,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                 "food",
                 LocalDate.of(2026, 11, 1),
                 "card",
-                "weekly shopping");
+                "weekly shopping",
+                null);
         var created = monthlyExpenses.create(request);
         assertThat(monthlyExpenses
                         .getAll(org.springframework.data.domain.PageRequest.of(0, 20))
@@ -405,7 +406,8 @@ class FinancialApiOwnershipPostgresIntegrationTests {
                         "food",
                         LocalDate.of(2026, 11, 2),
                         "card",
-                        "updated"));
+                        "updated",
+                        null));
         assertThat(monthlyExpenses.getById(created.id()).amount()).isEqualByComparingTo("150.00");
         monthlyExpenses.delete(created.id());
         assertThat(monthlyExpenses

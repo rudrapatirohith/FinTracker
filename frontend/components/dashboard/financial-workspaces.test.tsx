@@ -461,6 +461,27 @@ describe("financial workspace components", () => {
     expect(await screen.findByText("Loan and its payment history deleted successfully.")).toBeInTheDocument();
   });
 
+  it("creates a manual expense with the selected payment account", async () => {
+    const user = userEvent.setup();
+    const today = new Date();
+    const expenseDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    mocks.apiGetAllPages.mockResolvedValueOnce([]);
+    render(<ExpenseTrackerPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Add Expense" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "Payment Account" }));
+    await user.click(await screen.findByRole("option", { name: "Chase Credit Card" }));
+    await user.type(within(dialog).getByLabelText("Amount"), "24.50");
+    await user.click(within(dialog).getByRole("button", { name: "Add Expense" }));
+
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/api/v1/monthly-expenses", "workspace-test-token", expect.objectContaining({ method: "POST" }),
+    ));
+    const request = mocks.apiRequest.mock.calls[0][2] as { body: string };
+    expect(JSON.parse(request.body)).toMatchObject({ amount: 24.5, expenseDate, paymentAccountCode: "CHASE_CREDIT" });
+  });
+
   it("shows gross expenses, refunds, and net monthly spending instead of an entry count", async () => {
     const today = new Date();
     const expenseDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;

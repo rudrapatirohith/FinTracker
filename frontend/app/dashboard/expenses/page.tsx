@@ -36,6 +36,7 @@ interface Expense {
   inrEquivalent: number | null
   expenseKind?: string
   sourceAccountCode?: string | null
+  paymentAccountCode?: string | null
   paymentMethod?: string | null
 }
 
@@ -48,6 +49,7 @@ const STATEMENT_ACCOUNT_LABELS: Record<string, string> = {
   BOFA_DEBIT: "BofA Debit Card",
   BOFA_CREDIT: "BofA Credit Card",
   CHASE_CREDIT: "Chase Credit Card",
+  CASH_OTHER: "Cash / Other",
 }
 
 const EXPENSE_CATEGORIES = [
@@ -92,7 +94,7 @@ export default function ExpenseTrackerPage() {
   const [editTarget, setEditTarget] = useState<Expense | null>(null)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [isSavingEdit, setIsSavingEdit] = useState(false)
-  const [editExpense, setEditExpense] = useState({ category: "", amount: "", currency: "USD", exchangeRate: "", date: getTodayDateString(), description: "" })
+  const [editExpense, setEditExpense] = useState({ category: "", amount: "", currency: "USD", exchangeRate: "", date: getTodayDateString(), description: "", paymentAccountCode: "UNSPECIFIED" })
 
   // Add Expense Dialog state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -104,6 +106,7 @@ export default function ExpenseTrackerPage() {
     exchangeRate: "",
     date: getTodayDateString(),
     description: "",
+    paymentAccountCode: "UNSPECIFIED",
   })
 
   // Load current exchange rate on mount
@@ -134,7 +137,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
-        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null; paymentMethod?: string | null
+        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null; paymentAccountCode?: string | null; paymentMethod?: string | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -145,7 +148,7 @@ export default function ExpenseTrackerPage() {
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
           exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
-          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode, paymentMethod: item.paymentMethod,
+          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode, paymentAccountCode: item.paymentAccountCode, paymentMethod: item.paymentMethod,
         }))
       setExpenses(monthExpenses)
 
@@ -187,7 +190,7 @@ export default function ExpenseTrackerPage() {
 
   const filteredExpenses = expenses.filter((expense) => {
     const query = searchTerm.trim().toLowerCase()
-    const matchesSearch = !query || [expense.description, expense.category, expense.date, expense.sourceAccountCode || ""]
+    const matchesSearch = !query || [expense.description, expense.category, expense.date, expense.paymentAccountCode || "", expense.sourceAccountCode || ""]
       .some((value) => value.toLowerCase().includes(query))
     const matchesCategory = categoryFilter === "all" || expense.category === categoryFilter
     const matchesFrom = !dateFrom || expense.date >= dateFrom
@@ -238,12 +241,13 @@ export default function ExpenseTrackerPage() {
           category: newExpense.category,
           expenseDate: newExpense.date,
           paymentMethod: null,
+          paymentAccountCode: newExpense.paymentAccountCode === "UNSPECIFIED" ? null : newExpense.paymentAccountCode,
           notes: newExpense.description || null,
         }),
       })
       setNewExpense({
         category: "Dining", amount: "", currency: "USD",
-        exchangeRate: currentExchangeRate, date: getTodayDateString(), description: "",
+        exchangeRate: currentExchangeRate, date: getTodayDateString(), description: "", paymentAccountCode: "UNSPECIFIED",
       })
       setIsAddDialogOpen(false)
       await fetchExpensesForMonth()
@@ -263,6 +267,7 @@ export default function ExpenseTrackerPage() {
       exchangeRate: String(expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)] ?? ""),
       date: expense.date.slice(0, 10),
       description: expense.description,
+      paymentAccountCode: expense.paymentAccountCode ?? "UNSPECIFIED",
     })
     setIsEditDialogOpen(true)
   }
@@ -307,6 +312,7 @@ export default function ExpenseTrackerPage() {
           category: editExpense.category,
           expenseDate: editExpense.date,
           paymentMethod: editTarget.paymentMethod ?? null,
+          paymentAccountCode: editExpense.paymentAccountCode === "UNSPECIFIED" ? null : editExpense.paymentAccountCode,
           notes: editExpense.description.trim() || null,
         }),
       })
@@ -431,6 +437,21 @@ export default function ExpenseTrackerPage() {
                         {cat}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Payment Account */}
+              <div className="space-y-2">
+                <Label htmlFor="expense-payment-account">Payment Account</Label>
+                <Select value={newExpense.paymentAccountCode} onValueChange={(value) => setNewExpense((previous) => ({ ...previous, paymentAccountCode: value }))}>
+                  <SelectTrigger id="expense-payment-account"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="UNSPECIFIED">Not specified</SelectItem>
+                    <SelectItem value="BOFA_DEBIT">BofA Debit Card</SelectItem>
+                    <SelectItem value="BOFA_CREDIT">BofA Credit Card</SelectItem>
+                    <SelectItem value="CHASE_CREDIT">Chase Credit Card</SelectItem>
+                    <SelectItem value="CASH_OTHER">Cash / Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -602,7 +623,7 @@ export default function ExpenseTrackerPage() {
                     <TableCell className="font-medium">{formatDate(expense.date)}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{expense.expenseKind === "REFUND" ? `Refund · ${expense.category}` : expense.category}</Badge>
-                      {expense.sourceAccountCode && <p className="text-xs text-muted-foreground">{STATEMENT_ACCOUNT_LABELS[expense.sourceAccountCode] || expense.sourceAccountCode}</p>}
+                      {(expense.paymentAccountCode || expense.sourceAccountCode) && <p className="text-xs text-muted-foreground">{STATEMENT_ACCOUNT_LABELS[expense.paymentAccountCode || expense.sourceAccountCode || ""] || expense.paymentAccountCode || expense.sourceAccountCode}</p>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>
                     <TableCell className={`text-right font-semibold ${expense.expenseKind === "REFUND" ? "text-green-600" : "text-red-600"}`}>
@@ -655,6 +676,18 @@ export default function ExpenseTrackerPage() {
               <Select value={editExpense.category} onValueChange={(value) => setEditExpense((previous) => ({ ...previous, category: value }))}>
                 <SelectTrigger id="edit-expense-category"><SelectValue /></SelectTrigger>
                 <SelectContent>{availableExpenseCategories.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label htmlFor="edit-expense-payment-account">Payment Account</Label>
+              <Select value={editExpense.paymentAccountCode} onValueChange={(value) => setEditExpense((previous) => ({ ...previous, paymentAccountCode: value }))}>
+                <SelectTrigger id="edit-expense-payment-account"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UNSPECIFIED">Not specified</SelectItem>
+                  <SelectItem value="BOFA_DEBIT">BofA Debit Card</SelectItem>
+                  <SelectItem value="BOFA_CREDIT">BofA Credit Card</SelectItem>
+                  <SelectItem value="CHASE_CREDIT">Chase Credit Card</SelectItem>
+                  <SelectItem value="CASH_OTHER">Cash / Other</SelectItem>
+                </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">

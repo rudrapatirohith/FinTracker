@@ -53,6 +53,9 @@ public class MonthlyExpense {
     @Column(name = "source_account_code", length = 30)
     private String sourceAccountCode;
 
+    @Column(name = "payment_account_code", length = 30)
+    private String paymentAccountCode;
+
     @Column(name = "expense_date", nullable = false)
     private LocalDate expenseDate;
 
@@ -139,6 +142,10 @@ public class MonthlyExpense {
         return sourceAccountCode;
     }
 
+    public String getPaymentAccountCode() {
+        return paymentAccountCode;
+    }
+
     public LocalDate getExpenseDate() {
         return expenseDate;
     }
@@ -169,7 +176,8 @@ public class MonthlyExpense {
             String category,
             LocalDate expenseDate,
             String paymentMethod,
-            String notes) {
+            String notes,
+            String paymentAccountCode) {
         this.expenseName = expenseName;
         this.amount = amount;
         this.currency = currency;
@@ -179,5 +187,6 @@ public class MonthlyExpense {
         this.expenseDate = expenseDate;
         this.paymentMethod = paymentMethod;
         this.notes = notes;
+        this.paymentAccountCode = paymentAccountCode;
     }
 }

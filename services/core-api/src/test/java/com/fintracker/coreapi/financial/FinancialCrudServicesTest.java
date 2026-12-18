@@ -98,7 +98,8 @@ class FinancialCrudServicesTest {
                 "Food",
                 LocalDate.of(2026, 11, 2),
                 "Card",
-                "Weekly shopping");
+                "Weekly shopping",
+                null);
 
         service.create(request);
 

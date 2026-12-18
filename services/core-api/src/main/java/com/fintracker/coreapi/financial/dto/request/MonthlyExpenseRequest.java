@@ -27,4 +27,5 @@ public record MonthlyExpenseRequest(
         @Size(max = 100) String category,
         @NotNull LocalDate expenseDate,
         @Size(max = 100) String paymentMethod,
-        @Size(max = 2000) String notes) {}
+        @Size(max = 2000) String notes,
+        @Pattern(regexp = "BOFA_DEBIT|BOFA_CREDIT|CHASE_CREDIT|CASH_OTHER") String paymentAccountCode) {}
