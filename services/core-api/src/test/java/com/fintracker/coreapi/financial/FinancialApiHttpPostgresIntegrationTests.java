@@ -106,6 +106,40 @@ class FinancialApiHttpPostgresIntegrationTests {
     }
 
     @Test
+    void monthlyExpensePaymentAccountPersistsWithoutCreatingStatementProvenance() throws Exception {
+        UUID ownerId = createUser("monthly-expense.account@example.test");
+        MvcResult created = postJson("/api/v1/monthly-expenses", ownerId,
+                        monthlyExpense("Manual groceries", "42.50", "CHASE_CREDIT"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentAccountCode").value("CHASE_CREDIT"))
+                .andReturn();
+        String id = responseId(created);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT payment_account_code FROM monthly_expenses WHERE id = ?::uuid", String.class, id))
+                .isEqualTo("CHASE_CREDIT");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM monthly_expenses WHERE id = ?::uuid AND source_account_code IS NULL AND source_row_key IS NULL AND source_import_batch_id IS NULL",
+                Integer.class, id)).isEqualTo(1);
+
+        putJson("/api/v1/monthly-expenses/" + id, ownerId,
+                        monthlyExpense("Manual groceries", "42.50", "BOFA_CREDIT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentAccountCode").value("BOFA_CREDIT"));
+        getJson("/api/v1/monthly-expenses/" + id, ownerId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentAccountCode").value("BOFA_CREDIT"));
+    }
+
+    @Test
+    void monthlyExpenseRejectsUnknownPaymentAccountCode() throws Exception {
+        UUID ownerId = createUser("monthly-expense.invalid-account@example.test");
+        postJson("/api/v1/monthly-expenses", ownerId,
+                        monthlyExpense("Invalid account", "10.00", "UNRECOGNIZED_ACCOUNT"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void loanAndNestedLoanPaymentHttpLifecycleMaintainsPrincipalBalance() throws Exception {
         UUID ownerId = createUser("loan-payment.http@example.test");
 
@@ -473,9 +507,13 @@ class FinancialApiHttpPostgresIntegrationTests {
     }
 
     private MonthlyExpenseRequest monthlyExpense(String name, String amount) {
+        return monthlyExpense(name, amount, null);
+    }
+
+    private MonthlyExpenseRequest monthlyExpense(String name, String amount, String paymentAccountCode) {
         return new MonthlyExpenseRequest(name, new BigDecimal(amount), "USD",
                 new BigDecimal("83.250000"), new BigDecimal(amount).multiply(new BigDecimal("83.25")).setScale(2, RoundingMode.HALF_UP),
-                "Housing", LocalDate.of(2026, 11, 1), "Bank", "HTTP integration test");
+                "Housing", LocalDate.of(2026, 11, 1), "Bank", "HTTP integration test", paymentAccountCode);
     }
 
     private LoanRequest loanRequest() {

@@ -60,3 +60,20 @@ if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
     value: TestResizeObserver,
   });
 }
+
+// Radix UI primitives call these browser APIs while opening Select menus.
+// jsdom does not implement them, so provide inert test-only implementations.
+if (typeof HTMLElement !== "undefined") {
+  if (!HTMLElement.prototype.scrollIntoView) {
+    HTMLElement.prototype.scrollIntoView = () => {};
+  }
+  if (!HTMLElement.prototype.hasPointerCapture) {
+    HTMLElement.prototype.hasPointerCapture = () => false;
+  }
+  if (!HTMLElement.prototype.setPointerCapture) {
+    HTMLElement.prototype.setPointerCapture = () => {};
+  }
+  if (!HTMLElement.prototype.releasePointerCapture) {
+    HTMLElement.prototype.releasePointerCapture = () => {};
+  }
+}

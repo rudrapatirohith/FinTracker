@@ -105,6 +105,7 @@ public class MonthlyExpenseService {
                 request.category(),
                 request.expenseDate(),
                 request.paymentMethod(),
-                request.notes());
+                request.notes(),
+                request.paymentAccountCode());
     }
 }
