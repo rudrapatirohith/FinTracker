@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
     <groupId>com.fintracker</groupId>
@@ -17,7 +17,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- Keep the existing Testcontainers 1.x APIs stable during the Boot 4 migration. -->
         <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
@@ -130,7 +130,7 @@
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.85</version>
+            <version>1.87</version>
         </dependency>
         <!-- Testcontainers: run real PostgreSQL during integration tests -->
         <dependency>
