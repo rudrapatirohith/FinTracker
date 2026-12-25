@@ -156,7 +156,7 @@ jobs:
         run: pnpm e2e --workers=1 --grep-invert @session-expiry
       - name: Upload browser traces and API logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-functional-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -264,7 +264,7 @@ jobs:
         run: pnpm e2e --workers=1 e2e/session-expiry.spec.ts
       - name: Upload session-expiry traces and API logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-session-expiry-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
