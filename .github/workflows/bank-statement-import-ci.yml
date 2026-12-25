@@ -100,7 +100,7 @@ jobs:
         run: bash scripts/data-migration/bank-statements/test-import-workflow.sh
       - name: Upload API startup log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bank-statement-import-sql-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/fintracker-import-ci-api.log
