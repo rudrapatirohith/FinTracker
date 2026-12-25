@@ -47,7 +47,7 @@ export function useDisplayCurrency() {
 export function CurrencyDisplayToggle() {
   const { displayCurrency, setDisplayCurrency } = useDisplayCurrency()
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 p-1" aria-label="Display currency">
+    <div className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 p-1" role="group" aria-label="Preferred display currency">
       <Button
         type="button"
         size="sm"

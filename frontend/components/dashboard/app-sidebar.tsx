@@ -66,7 +66,7 @@ interface AppSidebarProps {
 // Navigation configuration for the dashboard.
 const navigationGroups = [
   {
-    label: "Overview",
+    label: "Workspace",
     items: [
       {
         title: "Dashboard",
@@ -76,7 +76,7 @@ const navigationGroups = [
     ],
   },
   {
-    label: "Financial Management",
+    label: "Money",
     items: [
       {
         title: "Income",
@@ -84,7 +84,7 @@ const navigationGroups = [
         icon: TrendingUp,
       },
       {
-        title: "Loan Management",
+        title: "Loans",
         url: "/dashboard/loans",
         icon: CreditCard,
       },
@@ -99,19 +99,19 @@ const navigationGroups = [
         icon: ArrowUpDown,
       },
       {
-        title: "Transaction History",
+        title: "Activity",
         url: "/dashboard/history",
         icon: History,
       },
       {
-        title: "Expense Tracker",
+        title: "Expenses",
         url: "/dashboard/expenses",
         icon: Receipt,
       },
     ],
   },
   {
-    label: "Reports",
+    label: "Insights",
     items: [
       {
         title: "Analytics",

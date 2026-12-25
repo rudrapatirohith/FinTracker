@@ -106,6 +106,7 @@ describe("ScheduledPaymentsPage", () => {
     mocks.apiGetAllPages.mockResolvedValueOnce([payment]);
     render(<ScheduledPaymentsPage />);
 
+    expect(await screen.findByRole("columnheader", { name: /USD equivalent \(when available\)/i })).toBeInTheDocument();
     const row = await screen.findByRole("row", { name: /Electricity bill/ });
     await user.click(within(row).getAllByRole("button")[0]);
 

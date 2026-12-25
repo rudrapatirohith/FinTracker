@@ -42,6 +42,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/utils", () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(" "),
   formatCurrency: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
+  formatCurrencyAmount: (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
   convertFinancialAmount: (
     record: { amount: number; currency: string; exchangeRate?: number | null; inrEquivalent?: number | null },
     target: string,

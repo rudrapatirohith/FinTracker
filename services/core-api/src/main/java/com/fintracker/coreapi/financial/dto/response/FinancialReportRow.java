@@ -9,8 +9,9 @@ import java.time.LocalDate;
  * <p>Think of this as one line in a financial summary table. For example,
  * metric=INCOME, category=Salary, currency=USD, totalAmount=5000.00,
  * recordCount=2 means the database found two Salary income records whose
- * amounts add up to USD 5,000.00. INR income appears in a different line;
- * this response never converts or adds INR to USD.</p>
+ * amounts add up to USD 5,000.00. When records carry saved USD/INR conversion
+ * data, the same activity is also present in a separate INR view. No current
+ * exchange rate is applied, and unsupported currencies remain separate.</p>
  *
  * <p>This is a response-only object: it carries calculated results from the
  * repository to the API caller. It does not read or change database records.
