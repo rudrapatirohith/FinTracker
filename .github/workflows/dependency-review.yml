@@ -18,7 +18,7 @@ permissions:
 jobs:
   dependency-scan:
     name: Scan dependencies with OSV
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.0
     with:
       scan-args: |-
         --recursive
