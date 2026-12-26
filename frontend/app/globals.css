@@ -2977,3 +2977,31 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
     gap: 8px !important;
   }
 }
+
+
+/* Expense month controls: stack the action below navigation on phones. */
+@media (max-width: 680px) {
+  .ft-expense-month-nav {
+    align-items: stretch !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+  .ft-expense-month-controls {
+    display: grid !important;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px !important;
+  }
+  .ft-expense-month-controls button {
+    min-width: 0;
+    padding-inline: 7px !important;
+    white-space: nowrap;
+  }
+  .ft-expense-month-controls button svg {
+    flex: 0 0 auto;
+    margin-inline: 0 !important;
+  }
+  .ft-expense-month-nav > button {
+    width: 100%;
+  }
+}
