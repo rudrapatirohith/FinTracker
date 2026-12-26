@@ -396,8 +396,8 @@ export default function ExpenseTrackerPage() {
       </div>
 
       {/* Month Navigation */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex gap-2">
+      <div className="ft-expense-month-nav flex items-center justify-between gap-4">
+        <div className="ft-expense-month-controls flex gap-2">
           <Button variant="outline" size="sm" onClick={goToPreviousMonth}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             Previous
