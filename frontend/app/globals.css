@@ -3005,3 +3005,29 @@ html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .58); bac
     width: 100%;
   }
 }
+
+
+/* Keep the native month picker visually aligned with the other Analytics filters,
+   including iOS Safari's internally rendered date text. */
+.ft-analytics-controls input[type="month"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font-size: 11px !important;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ft-analytics-controls input[type="month"]::-webkit-datetime-edit {
+  padding: 0;
+  font-size: 11px;
+}
+.ft-analytics-controls input[type="month"]::-webkit-calendar-picker-indicator {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
