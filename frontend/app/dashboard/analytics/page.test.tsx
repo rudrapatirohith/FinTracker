@@ -104,6 +104,19 @@ describe("AnalyticsPage", () => {
     );
   });
 
+  it("defaults to All Time and requests the full recorded history", async () => {
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByRole("heading", { name: "See the shape of your money." })).toBeInTheDocument();
+    expect(await screen.findByText("All-time view")).toBeInTheDocument();
+    await waitFor(() => expect(mocks.apiRequest).toHaveBeenCalledTimes(3));
+
+    const monthlyRequest = mocks.apiRequest.mock.calls.find(([path]) =>
+      String(path).startsWith("/api/v1/analytics/monthly-trends?"),
+    )?.[0];
+    expect(String(monthlyRequest)).toContain("from=0001-01-01");
+  });
+
   it("shows an actionable error and retries the analytics request", async () => {
     const user = userEvent.setup();
     mocks.apiRequest.mockRejectedValueOnce(new Error("Reporting API unavailable."));
