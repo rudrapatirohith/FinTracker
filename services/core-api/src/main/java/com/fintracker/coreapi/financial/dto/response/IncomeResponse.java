@@ -23,7 +23,8 @@ public record IncomeResponse(
         Instant updatedAt,
         BigDecimal exchangeRate,
         BigDecimal inrEquivalent,
-        String sourceAccountCode) {
+        String sourceAccountCode,
+        String transactionStatus) {
     /**
      * Maps persisted entity fields into the public response record; keeping this allowlist explicit prevents internal ownership and JPA state from leaking into JSON.
      */
@@ -43,6 +44,7 @@ public record IncomeResponse(
                 income.getUpdatedAt(),
                 income.getExchangeRate(),
                 income.getInrEquivalent(),
-                income.getSourceAccountCode());
+                income.getSourceAccountCode(),
+                income.getTransactionStatus());
     }
 }

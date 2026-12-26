@@ -35,6 +35,7 @@ interface Expense {
   exchangeRate: number | null
   inrEquivalent: number | null
   expenseKind?: string
+  transactionStatus?: "PENDING" | "POSTED" | "CANCELLED" | "REVERSED"
   sourceAccountCode?: string | null
   paymentAccountCode?: string | null
   paymentMethod?: string | null
@@ -137,7 +138,7 @@ export default function ExpenseTrackerPage() {
       const page = await apiGetAllPages<{
         id: string; category: string | null; amount: number; currency: string
         expenseDate: string; expenseName: string; notes: string | null; createdAt: string
-        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; sourceAccountCode?: string | null; paymentAccountCode?: string | null; paymentMethod?: string | null
+        exchangeRate: number | null; inrEquivalent: number | null; expenseKind?: string; transactionStatus?: "PENDING" | "POSTED" | "CANCELLED" | "REVERSED"; sourceAccountCode?: string | null; paymentAccountCode?: string | null; paymentMethod?: string | null
       }>(`${API.monthlyExpenses}?sort=expenseDate,desc`, accessToken)
       const startDate = format(start, "yyyy-MM-dd")
       const endDate = format(end, "yyyy-MM-dd")
@@ -148,7 +149,7 @@ export default function ExpenseTrackerPage() {
           currency: item.currency, date: item.expenseDate,
           description: item.notes || item.expenseName, createdAt: item.createdAt,
           exchangeRate: item.exchangeRate, inrEquivalent: item.inrEquivalent,
-          expenseKind: item.expenseKind || "PURCHASE", sourceAccountCode: item.sourceAccountCode, paymentAccountCode: item.paymentAccountCode, paymentMethod: item.paymentMethod,
+          expenseKind: item.expenseKind || "PURCHASE", transactionStatus: item.transactionStatus || "POSTED", sourceAccountCode: item.sourceAccountCode, paymentAccountCode: item.paymentAccountCode, paymentMethod: item.paymentMethod,
         }))
       setExpenses(monthExpenses)
 
@@ -350,17 +351,19 @@ export default function ExpenseTrackerPage() {
     ...expense,
     exchangeRate: expense.exchangeRate ?? historicalRates[expense.date.slice(0, 10)],
   }))
-  // Show purchases, refunds, and the actual amount spent after money returned.
+  // Pending rows remain visible in the ledger, but only posted rows contribute to final totals.
+  const postedExpenses = expensesWithRates.filter((expense) => (expense.transactionStatus || "POSTED") === "POSTED")
+  const pendingExpenses = expensesWithRates.filter((expense) => (expense.transactionStatus || "POSTED") === "PENDING")
   // Refund rows reduce net spending but are never counted as new income.
-  const grossExpenses = aggregateFinancialAmounts(expensesWithRates
+  const grossExpenses = aggregateFinancialAmounts(postedExpenses
     .filter((expense) => expense.expenseKind !== "REFUND")
     .map((expense) => ({ ...expense, amount: Math.abs(expense.amount) })), displayCurrency)
-  const netMonthlySpending = aggregateFinancialAmounts(expensesWithRates
+  const netMonthlySpending = aggregateFinancialAmounts(postedExpenses
     .map((expense) => ({
       ...expense,
       amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount),
     })), displayCurrency)
-  const totalRefunds = aggregateFinancialAmounts(expensesWithRates
+  const totalRefunds = aggregateFinancialAmounts(postedExpenses
     .filter((expense) => expense.expenseKind === "REFUND")
     .map((expense) => ({ ...expense, amount: Math.abs(expense.amount) })), displayCurrency)
 
@@ -573,6 +576,18 @@ export default function ExpenseTrackerPage() {
         </Card>
       </div>
 
+      {pendingExpenses.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Pending transactions</CardTitle>
+            <CardDescription>{pendingExpenses.length} transaction(s) awaiting bank posting. Excluded from final monthly totals.</CardDescription>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            {formatCurrencyAmount(aggregateFinancialAmounts(pendingExpenses.map((expense) => ({ ...expense, amount: expense.expenseKind === "REFUND" ? -Math.abs(expense.amount) : Math.abs(expense.amount) })), displayCurrency).total, displayCurrency)} pending net activity
+          </CardContent>
+        </Card>
+      )}
+
       {/* Expenses Table */}
       <Card>
         <CardHeader>
@@ -622,7 +637,10 @@ export default function ExpenseTrackerPage() {
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{formatDate(expense.date)}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{expense.expenseKind === "REFUND" ? `Refund · ${expense.category}` : expense.category}</Badge>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant="outline">{expense.expenseKind === "REFUND" ? `Refund · ${expense.category}` : expense.category}</Badge>
+                        {(expense.transactionStatus || "POSTED") === "PENDING" && <Badge variant="secondary">Pending</Badge>}
+                      </div>
                       {(expense.paymentAccountCode || expense.sourceAccountCode) && <p className="text-xs text-muted-foreground">{STATEMENT_ACCOUNT_LABELS[expense.paymentAccountCode || expense.sourceAccountCode || ""] || expense.paymentAccountCode || expense.sourceAccountCode}</p>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{expense.description || "-"}</TableCell>

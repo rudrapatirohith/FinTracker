@@ -55,6 +55,7 @@ interface Income {
   recurringFrequency: string | null
   exchangeRate: number | null
   inrEquivalent: number | null
+  transactionStatus?: "PENDING" | "POSTED" | "CANCELLED" | "REVERSED"
 }
 
 const incomeCategories = ["Salary", "Freelance", "Business", "Investment", "Rental", "Bonus", "Commission", "Other"]
@@ -164,6 +165,8 @@ export default function IncomeManagement() {
     ...income,
     exchangeRate: income.exchangeRate ?? historicalRates[income.date.slice(0, 10)],
   }))
+  const postedIncomes = incomesWithRates.filter((income) => (income.transactionStatus || "POSTED") === "POSTED")
+  const pendingIncomes = incomesWithRates.filter((income) => (income.transactionStatus || "POSTED") === "PENDING")
   const filteredIncomes = incomesWithRates.filter((income) => {
     const query = searchTerm.trim().toLowerCase()
     const matchesSearch = !query || [income.source, income.category || "", income.description || "", income.date]
@@ -290,9 +293,10 @@ export default function IncomeManagement() {
   }
 
   // Convert each source record with its own saved historical rate before summing.
-  const totalIncome = aggregateFinancialAmounts(incomesWithRates, displayCurrency)
+  const totalIncome = aggregateFinancialAmounts(postedIncomes, displayCurrency)
+  const pendingIncomeTotal = aggregateFinancialAmounts(pendingIncomes, displayCurrency)
   const monthlyRecurringIncome = aggregateFinancialAmounts(
-    incomesWithRates.filter((income) => income.recurring && income.recurringFrequency === "monthly"),
+    postedIncomes.filter((income) => income.recurring && income.recurringFrequency === "monthly"),
     displayCurrency,
   )
 
@@ -337,6 +341,15 @@ export default function IncomeManagement() {
           <strong>Historical conversion:</strong> Every new income record saves its USD/INR reference rate, including INR entries. Switching display currency uses that record&apos;s saved rate, never today&apos;s rate. {currentExchangeRate > 0 ? `Current reference: ₹${currentExchangeRate} per $1.` : "Current reference rate unavailable; enter a verified rate before saving."}
         </AlertDescription>
       </Alert>
+
+      {pendingIncomes.length > 0 && (
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertDescription>
+            {pendingIncomes.length} pending income transaction(s) totaling {formatCurrencyAmount(pendingIncomeTotal.total, displayCurrency)}. They remain visible below but are excluded from posted income.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-3">
@@ -634,6 +647,7 @@ export default function IncomeManagement() {
                       </TableCell>
                       <TableCell>{formatDate(income.date)}</TableCell>
                       <TableCell>
+                        {(income.transactionStatus || "POSTED") === "PENDING" && <Badge variant="secondary">Pending</Badge>}
                         {income.recurring ? (
                           <Badge variant="default">
                             <Repeat className="mr-1 h-3 w-3" />

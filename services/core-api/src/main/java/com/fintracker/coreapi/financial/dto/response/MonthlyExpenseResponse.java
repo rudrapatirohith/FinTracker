@@ -24,7 +24,8 @@ public record MonthlyExpenseResponse(
         String notes,
         Instant createdAt,
         Instant updatedAt,
-        String paymentAccountCode) {
+        String paymentAccountCode,
+        String transactionStatus) {
     /**
      * Maps persisted entity fields into the public response record; keeping this allowlist explicit prevents internal ownership and JPA state from leaking into JSON.
      */
@@ -45,6 +46,7 @@ public record MonthlyExpenseResponse(
                 entity.getNotes(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                entity.getPaymentAccountCode());
+                entity.getPaymentAccountCode(),
+                entity.getTransactionStatus());
     }
 }

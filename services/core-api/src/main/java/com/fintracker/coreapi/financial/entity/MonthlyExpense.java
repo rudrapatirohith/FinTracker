@@ -50,6 +50,9 @@ public class MonthlyExpense {
     @Column(name = "expense_kind", nullable = false, length = 20)
     private String expenseKind = "PURCHASE";
 
+    @Column(name = "transaction_status", nullable = false, length = 20)
+    private String transactionStatus = "POSTED";
+
     @Column(name = "source_account_code", length = 30)
     private String sourceAccountCode;
 
@@ -136,6 +139,10 @@ public class MonthlyExpense {
 
     public String getExpenseKind() {
         return expenseKind;
+    }
+
+    public String getTransactionStatus() {
+        return transactionStatus;
     }
 
     public String getSourceAccountCode() {

@@ -93,12 +93,21 @@ class FinancialReportingRepositoryPostgresIntegrationTests {
         UUID salaryIncomeId = insertIncome(owner.getId(), "Salary", "1000.00", "USD", LocalDate.of(2026, 1, 1));
         insertIncome(owner.getId(), "Consulting", "500.00", "USD", LocalDate.of(2026, 1, 31));
         insertIncome(owner.getId(), "Contract", "700.00", "INR", LocalDate.of(2026, 1, 15));
+        jdbc.update("""
+                INSERT INTO income (user_id, source, amount, currency, category, date, transaction_status)
+                VALUES (?, 'Pending payroll', 250.00, 'USD', 'Earnings', DATE '2026-01-18', 'PENDING')
+                """, owner.getId());
         // This row is outside the requested period and must not be counted.
         insertIncome(owner.getId(), "Outside range", "999.00", "USD", LocalDate.of(2026, 2, 1));
         // These rows belong to another user and must never appear in the report.
         insertIncome(other.getId(), "Other tenant", "8000.00", "USD", LocalDate.of(2026, 1, 10));
 
         insertExpense(owner.getId(), "Groceries", "250.00", "USD", "Food", LocalDate.of(2026, 1, 20));
+        jdbc.update("""
+                INSERT INTO monthly_expenses
+                    (user_id, expense_name, amount, currency, category, expense_date, transaction_status)
+                VALUES (?, 'Pending groceries', 40.00, 'USD', 'Food', DATE '2026-01-19', 'PENDING')
+                """, owner.getId());
         // Refunds remain expense records but reduce the reported outflow for the same category.
         jdbc.update("""
                 INSERT INTO monthly_expenses

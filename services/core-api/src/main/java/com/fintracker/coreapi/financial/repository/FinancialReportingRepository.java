@@ -48,7 +48,7 @@ public class FinancialReportingRepository {
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'USD')) AS currency,
                        amount
                 FROM income
-                WHERE user_id = ?
+                WHERE user_id = ? AND transaction_status = 'POSTED'
 
                 UNION ALL
 
@@ -58,7 +58,7 @@ public class FinancialReportingRepository {
                        UPPER(COALESCE(NULLIF(BTRIM(currency), ''), 'INR')) AS currency,
                        CASE WHEN expense_kind = 'REFUND' THEN -amount ELSE amount END AS amount
                 FROM monthly_expenses
-                WHERE user_id = ?
+                WHERE user_id = ? AND transaction_status = 'POSTED'
 
                 UNION ALL
 
