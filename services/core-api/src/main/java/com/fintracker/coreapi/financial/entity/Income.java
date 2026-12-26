@@ -47,6 +47,9 @@ public class Income {
     @Column(name = "source_account_code", length = 30)
     private String sourceAccountCode;
 
+    @Column(name = "transaction_status", nullable = false, length = 20)
+    private String transactionStatus = "POSTED";
+
     @Column(name = "date", nullable = false)
     private LocalDate date;
 
@@ -129,6 +132,10 @@ public class Income {
 
     public String getSourceAccountCode() {
         return sourceAccountCode;
+    }
+
+    public String getTransactionStatus() {
+        return transactionStatus;
     }
 
     public LocalDate getDate() {
