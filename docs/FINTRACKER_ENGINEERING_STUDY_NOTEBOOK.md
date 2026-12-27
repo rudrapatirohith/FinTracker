@@ -657,3 +657,124 @@ Before calling a concept learned, be able to:
 ## Final principle
 
 **FinTracker is both a real application and a structured engineering laboratory.** A future technology is not complete because a dependency was installed or a diagram was drawn. A concept becomes completed in this notebook only after we understand it, make a justified design decision, implement it, test it, deliberately exercise failure cases, and can defend the trade-offs.
+
+
+---
+
+# Part IV — Adaptive learning and mid-level interview preparation
+
+## 49. Learning pace and evidence-based progression
+
+The roadmap is a scope map, not a fixed-speed schedule. Progress is calibrated from observed implementation work, debugging effort, independent reasoning, retention, and interview explanation—not from hours watched or PR count.
+
+### Working principles
+
+- Keep April 2027 as the target to begin applying, not as a deadline to finish every roadmap phase.
+- Adjust weekly scope to the learner's demonstrated pace. Increase difficulty when concepts are understood and applied independently; slow down and add practice when explanations, implementation, or recall are weak.
+- Do not equate long hours with mastery. Deliberate practice, rest, and spaced revision are part of the plan.
+- Keep applying preparation active while FinTracker implementation continues. Do not postpone applications until every advanced topic is complete.
+- Prioritize mid-level Java backend/full-stack competencies before advanced infrastructure breadth.
+
+### Progress evidence to record
+
+For each learning milestone, record:
+- Concept and the production problem it solves.
+- FinTracker feature, files, API, schema, or experiment where it appears.
+- What the learner designed and implemented independently versus with guidance.
+- Tests run and their results; relevant PR/commit references.
+- Failure cases debugged and the root cause.
+- Trade-offs the learner can explain.
+- Recall result: can the learner explain it without notes?
+- Next practice needed and a review date.
+
+Use these statuses:
+- **Planned:** not studied yet.
+- **Studying:** currently learning or implementing.
+- **Implemented:** code exists, but understanding/verification is incomplete.
+- **Verified:** tests and required behavior are evidenced.
+- **Explainable:** learner can independently explain, modify, debug, and defend it.
+- **Needs revision:** previously learned but recall or application needs reinforcement.
+
+Only mark a topic mastered when evidence supports **Explainable**. A merged PR alone is not proof of mastery.
+
+## 50. Mid-level software engineer competency matrix
+
+The target is a mid-level Java backend/full-stack role with applied AI as a differentiator. Build evidence for:
+
+- Independently implementing features across controller, service, repository, DTO, UI, and database layers.
+- Designing clear REST contracts, validation, status codes, and error handling.
+- Writing correct SQL and understanding joins, indexes, transactions, isolation, and query plans.
+- Enforcing authentication, authorization, and multi-tenant data isolation.
+- Writing useful unit, integration, contract, and end-to-end tests.
+- Debugging unfamiliar code, production-style failures, and regressions.
+- Explaining modular design, API boundaries, database trade-offs, and reliability choices.
+- Working effectively with Git, branches, pull requests, CI, code review, and technical documentation.
+- Communicating ownership, uncertainty, trade-offs, and lessons learned.
+
+## 51. Coding interview and problem-solving track
+
+Practice DSA consistently alongside project work. Prioritize:
+- Arrays and strings; hash maps and sets.
+- Two pointers and sliding windows.
+- Stack, queue, linked list.
+- Binary search and sorting.
+- Trees, binary search trees, and graph traversal.
+- Heaps and priority queues.
+- Recursion and backtracking.
+- Intervals and greedy reasoning.
+- Dynamic programming fundamentals.
+- Time and space complexity.
+
+For each problem: explain the brute-force approach, improve it, state complexity, implement cleanly, test edge cases, and explain the reasoning aloud. Use Java as the primary interview language unless a target role requires otherwise. Track patterns understood rather than counting solved problems only.
+
+## 52. Practical backend and system-design interview track
+
+Use FinTracker examples to practice:
+- API design, pagination, filtering, sorting, idempotency, and versioning.
+- Relational modeling, transaction boundaries, locking, and concurrency.
+- Authentication, authorization, tenant isolation, and secrets.
+- Caching, asynchronous processing, retries, timeouts, and circuit breakers.
+- Observability, debugging, deployment, rollback, and recovery.
+- Capacity estimation, bottleneck identification, consistency, and failure analysis.
+
+For every answer, distinguish what FinTracker currently implements, what was tested in an isolated lab, and what remains a design proposal. Never describe planned infrastructure as production experience.
+
+## 53. Interview recall and spaced revision
+
+Maintain a rolling revision queue:
+- Same session: summarize the concept from memory after implementation.
+- Next study session: answer a few questions without opening the notebook.
+- About one week later: explain and modify the implementation again.
+- Later review: solve a new scenario that uses the same concept.
+
+When recall fails, mark **Needs revision**, revisit the code, and add a simpler explanation or exercise. The notebook is a revision aid, not a script to memorize.
+
+## 54. April 2027 application-readiness gates
+
+Begin applying when the core evidence is credible; do not wait for all advanced phases. Review these gates together:
+
+1. Can independently implement and test a representative Java/Spring feature.
+2. Can design and explain a relational schema and a non-trivial SQL query; diagnose a basic query-plan or indexing issue.
+3. Can explain transaction boundaries, data integrity, and concurrent-update risks.
+4. Can demonstrate secure authenticated APIs and explain tenant isolation.
+5. Can debug a failing test or application issue systematically and show the regression test.
+6. Can solve common DSA patterns in Java while explaining complexity.
+7. Can design a moderately complex backend system and discuss scaling and failure trade-offs.
+8. Can describe FinTracker honestly, including personal contribution, team/tool assistance, trade-offs, and lessons learned.
+9. Can demonstrate the Phase 7 Python AI integration if it is ready; otherwise present it clearly as active work, not a completed production feature.
+
+Review readiness using actual mock interviews and feedback. These gates guide preparation; they do not guarantee a hiring outcome.
+
+## 55. Weekly adaptive review
+
+At the end of each week, record:
+- What was planned versus completed.
+- What was implemented independently.
+- What took longer than expected and why.
+- Bugs/failures understood and fixed.
+- Concepts recalled without notes.
+- Test and CI evidence.
+- Interview practice completed.
+- What should be accelerated, repeated, or deferred next week.
+
+Adjust the next week's scope based on this evidence. Keep Java/Spring, SQL, testing/debugging, DSA, and system design as recurring priorities while progressing through the PRD phases.
