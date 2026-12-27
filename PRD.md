@@ -1,8 +1,8 @@
 # FinTracker — Product Requirements Document (PRD)
 ## Production-Oriented Full-Stack, Backend Architecture, Distributed Systems & AI Engineering Project
 
-**Document Version:** 1.0  
-**Status:** Proposed — Updated Architecture  
+**Document Version:** 2.0  
+**Status:** Active roadmap — Phases 0–6 completed; Phase 7 planned  
 **Project:** FinTracker  
 **Architecture:** Next.js + Java Spring Boot + Python FastAPI + PostgreSQL  
 **Primary Objective:** Build a production-oriented financial management platform while gaining hands-on experience in senior backend engineering, system design, distributed systems, and AI engineering.
@@ -11,14 +11,14 @@
 
 # 1. Executive Summary
 
-FinTracker will evolve from an existing Supabase-powered financial tracking application into a full-stack application with a custom backend, custom database, authentication system, AI service, and production-oriented infrastructure.
+FinTracker is an existing full-stack financial application. Its core backend has transitioned from the initial Supabase/Python experimentation to Java Spring Boot with Neon PostgreSQL as the production database. Phases 0–6 (audit, foundations, architecture/database, authentication, financial APIs, data migration, and frontend integration) are considered complete. The next major product/engineering milestone is a clean, independently designed Python AI service.
 
-The project has two equally important objectives:
+The project has two complementary objectives:
 
 1. Deliver a functional, secure, maintainable financial management product.
 2. Use the product as a practical engineering environment to master backend development, system design, distributed systems, AI integration, and production engineering.
 
-The project must go beyond implementing CRUD operations. It must demonstrate architectural decision-making, database integrity, security, concurrency, scalability, reliability, observability, testing, deployment, and failure recovery.
+Product completeness and engineering-learning completeness are tracked separately: a product feature can be usable before its advanced engineering experiments are complete, and a learning exercise does not automatically become production infrastructure. The project must go beyond implementing CRUD operations. It must demonstrate architectural decision-making, database integrity, security, concurrency, scalability, reliability, observability, testing, deployment, and failure recovery.
 
 The existing Next.js frontend must be preserved and integrated incrementally.
 
@@ -114,7 +114,7 @@ Responsibilities:
 - Model evaluation.
 - AI guardrails and safety.
 
-The AI service will not own financial business logic or become an unrestricted database client.
+The AI service will not own financial business logic or become an unrestricted database client. Java remains the system of record and policy-enforcement boundary. The Python service receives only the minimum authorized context needed for an AI request; it does not connect directly to the production financial database.
 
 ## 3.4 Database
 
@@ -134,18 +134,19 @@ Financial amounts and exchange rates must use precise decimal representations.
 
 ## 3.5 Infrastructure and Supporting Technologies
 
-The project will progressively incorporate:
+The project will progressively evaluate and incorporate supporting infrastructure when a concrete requirement or learning experiment justifies it:
 
 - Docker and Docker Compose.
 - Redis.
-- Apache Kafka.
-- RabbitMQ.
-- NGINX.
+- Apache Kafka and/or RabbitMQ.
+- NGINX or another reverse proxy/load balancer.
 - OpenTelemetry.
 - Metrics and centralized logging.
 - CI/CD.
 - Cloud deployment.
 - Database backup and recovery.
+
+These are staged learning and engineering objectives, not a requirement to add every component to the current production deployment.
 
 # 4. High-Level Architecture
 
@@ -154,7 +155,7 @@ The project will progressively incorporate:
                            |
                            | HTTPS / REST
                            |
-                    NGINX / Gateway
+                 HTTPS / API entry point
                            |
                            v
                   Java Spring Boot API
@@ -179,10 +180,11 @@ The project will progressively incorporate:
                                    Embeddings / Models
 
 
+             Optional/staged infrastructure experiments:
              Redis — Cache / Rate Limiting
-             Kafka — Event Streaming
-             RabbitMQ — Task Queues
+             Kafka or RabbitMQ — Messaging
              Workers — Background Processing
+             NGINX — Reverse Proxy / Load Balancing
              OpenTelemetry — Observability
 ```
 
@@ -670,7 +672,7 @@ Every feature must have acceptance criteria and evidence that it works.
 
 # 10. Data Migration Requirements
 
-The existing Supabase database is the source of truth until migration is verified.
+The one-time migration from Supabase to Neon PostgreSQL has been completed and the Java/Spring application uses Neon as its production database. Supabase is no longer the active application source of truth. Historical migration backups and reconciliation evidence should be retained according to the project's data-retention and recovery practices.
 
 Requirements:
 
@@ -687,22 +689,24 @@ Requirements:
 - Preserve historical data.
 - Maintain a rollback strategy.
 
-The supplied dataset contains 62 records across seven populated tables, with the transactions table empty.
-
-The Supabase authentication export is still required before safely migrating existing login identities.
+Migration acceptance is based on verified ownership, row counts, financial totals, UUID preservation, date/currency semantics, duplicate/orphan checks, and the recorded migration results. Do not repeat the one-time import as part of routine development or assume the old source snapshot is current.
 
 # 11. Implementation Phases
 
 ## Phase 0 — Existing Application Audit
-Completed.
+<badge>Completed</badge>
+
+The existing application and initial architecture were reviewed before selecting the current Java core-backend direction.
 
 ## Phase 1 — Local Development Foundation
-Completed with FastAPI and PostgreSQL starter environment.
+<badge>Completed</badge>
 
-The Python starter is retained as a learning/reference artifact. The core backend direction is now Java.
+The initial local development foundation included an early Python/FastAPI and PostgreSQL starter scaffold. That scaffold was an initial experiment, not a completed standalone AI service. The core application backend direction subsequently moved to Java Spring Boot. The old Python starter is reference material only; Phase 7 will establish a clean Python AI service rather than extend that scaffold by default.
 
 ## Phase 2 — Architecture and Database Foundation
-Updated direction:
+<badge>Completed</badge>
+
+Implemented direction:
 
 - Finalize Java/Spring Boot architecture.
 - Establish Java project structure.
@@ -713,6 +717,8 @@ Updated direction:
 - Document architectural decisions.
 
 ## Phase 3 — Authentication and Authorization
+<badge>Completed</badge>
+
 
 - User registration and login.
 - Password security.
@@ -723,6 +729,8 @@ Updated direction:
 - Security tests.
 
 ## Phase 4 — Financial Backend APIs
+<badge>Completed</badge>
+
 
 - Income.
 - Expenses.
@@ -735,6 +743,8 @@ Updated direction:
 - Reports and analytics.
 
 ## Phase 5 — Data Migration
+<badge>Completed</badge>
+
 
 - Backup.
 - Migration scripts.
@@ -744,27 +754,76 @@ Updated direction:
 - Rollback testing.
 
 ## Phase 6 — Frontend Integration
+<badge>Completed</badge>
+
 
 - Integrate the existing Next.js frontend.
 - Replace Supabase dependencies incrementally.
 - Preserve UI behavior.
 - Test API compatibility.
 
-## Phase 7 — Python AI Service
+## Phase 7 — Fresh Python AI Service Implementation
 
-- FastAPI service.
-- Provider abstraction.
-- AI assistant.
-- Read-only financial tools.
-- Structured responses.
-- Security boundaries.
+**Status:** Planned — not started as a production-ready standalone service.
+
+The earlier Python/FastAPI scaffold was created during the initial backend experimentation and is not the foundation for this phase. Phase 7 starts with a clean service design and implementation. Audit the old scaffold and the current Java Gemini integration for requirements and useful reference behavior only; reuse code only after review.
+
+### 7.1 — Architecture, requirements, and boundaries
+- Define the Python service's responsibility and explicit non-responsibilities.
+- Review the current Java Gemini chat flow and the old Python starter to document existing behavior, gaps, and reusable ideas.
+- Define the Java-to-Python API contract, request/response schemas, error model, timeout behavior, and versioning.
+- Confirm the ownership boundary: Java owns identity, authorization, financial data, financial calculations, approval workflows, and frontend-facing application APIs; Python owns model-facing orchestration and provider integrations.
+- Record architecture decisions before implementation.
+
+### 7.2 — Clean Python service foundation
+- Create a clean FastAPI project structure rather than assuming the old scaffold is production-ready.
+- Add configuration management, Pydantic request/response models, dependency management, structured logging, health/readiness endpoints, and local development instructions.
+- Add unit and API tests from the beginning.
+- Keep secrets in server-side environment configuration; never expose provider credentials to the frontend.
+
+### 7.3 — LLM fundamentals and provider integration
+- Learn tokens, context windows, model parameters, prompt roles, and model selection as they are applied.
+- Integrate one selected provider behind a small provider interface.
+- Evaluate low-cost/local and hosted options (for example, Ollama or hosted inference providers) using quality, privacy, availability, latency, and cost rather than assuming a free tier is production-suitable.
+- Implement bounded timeouts, controlled retries, provider error mapping, and usage/cost instrumentation where available.
+
+### 7.4 — Prompting and reliable structured responses
+- Establish versioned prompts and clear system instructions.
+- Use structured outputs with schema validation and safe handling of malformed or incomplete model responses.
+- Add deterministic post-validation; never treat model output as authoritative financial data or calculations.
+
+### 7.5 — Controlled read-only financial tools
+- Define narrow, typed tool contracts for approved financial questions.
+- Java retrieves and authorizes financial context, then supplies only the minimum required context to Python.
+- No unrestricted Python-to-Neon connection and no model-generated SQL.
+- Any future financial mutation requires explicit user confirmation and Java-side authorization/business-rule validation.
+
+### 7.6 — Authenticated Java–Python integration
+- Implement service-to-service authentication and request correlation.
+- Add contract tests for valid requests, unauthorized calls, invalid payloads, timeouts, provider failures, and unavailable Python service.
+- Keep the existing Java Gemini implementation as a temporary compatibility fallback/reference while the new service is built; do not remove working behavior prematurely.
+
+### 7.7 — AI quality, safety, and resilience
+- Build a small representative evaluation dataset and baseline.
+- Test factuality, tool selection, structured-output validity, prompt-injection resistance, tenant isolation, latency, and cost.
+- Add bounded context, input/output validation, safe error handling, and observability.
+- Demonstrate graceful behavior when the model provider or Python service is unavailable.
+
+### 7.8 — Frontend cutover and verification
+- Route the existing assistant experience through the Java API and the new Python service only after contract and end-to-end tests pass.
+- Compare required behavior against the existing Java Gemini flow.
+- Use a controlled configuration/feature switch for rollout and rollback where practical.
+- Deprecate the old Java Gemini path only after the new path is verified and an explicit cleanup review is completed.
+
+**Phase 7 exit criteria:** a separately runnable and tested Python AI service; documented Java/Python boundary; authenticated integration; validated structured responses; controlled read-only financial tools; evaluation evidence; failure handling; and verified frontend end-to-end behavior.
+
+**Out of scope for Phase 7:** production RAG/pgvector, advanced agent memory, MCP integration, fine-tuning, LoRA/QLoRA, complex multi-agent workflows, and premature Kafka/RabbitMQ adoption. These remain later learning objectives unless a concrete Phase 7 requirement proves otherwise.
 
 ## Phase 8 — Distributed Systems
 
-- Redis.
-- Messaging.
-- Kafka.
-- RabbitMQ.
+- Identify a real asynchronous workflow and its delivery requirements.
+- Compare Redis-backed queues, Kafka, and RabbitMQ for appropriate use cases.
+- Select and implement a justified primary messaging approach; use the alternative for a focused comparison rather than deploying both without need.
 - Outbox.
 - Background workers.
 - Saga patterns.
@@ -793,14 +852,14 @@ Updated direction:
 
 ## Phase 11 — Advanced AI Engineering
 
-- Hugging Face.
-- Evaluation.
-- RAG.
-- pgvector.
-- Fine-tuning.
-- LoRA / QLoRA.
-- Controlled agents.
-- AI deployment and monitoring.
+- Hugging Face and open-source model experiments.
+- Deeper evaluation, golden datasets, and regression measurement.
+- RAG architecture, ingestion, chunking, embeddings, and retrieval evaluation.
+- pgvector and permission-aware retrieval.
+- MCP concepts and integration where justified.
+- Agent state and memory with explicit privacy boundaries.
+- Fine-tuning, LoRA, and QLoRA experiments only when evaluation shows a need.
+- AI deployment, monitoring, and cost/latency optimization.
 
 ## Phase 12 — Production Deployment and Interview Readiness
 
@@ -814,7 +873,18 @@ Updated direction:
 - System design presentations.
 - Interview preparation.
 
-# 12. Mandatory Learning Methodology
+# 12. Learning Resources and Study Mapping
+
+The project uses the following resources alongside implementation:
+
+- **Udemy — LLM Engineering: Master AI and Large Language Models:** https://www.udemy.com/course/llm-engineering-master-ai-and-large-language-models/
+- **AI Atlas:** https://aiatlas.codefirsttech.ai/
+- Guided architecture, implementation, testing, and interview practice within the FinTracker project.
+- `docs/FINTRACKER_ENGINEERING_STUDY_NOTEBOOK.md` as the record of concepts actually understood and applied.
+
+The resources support the roadmap; they do not override it. A course lesson being watched does not mark a project milestone complete. Add a concept to the study notebook as completed only after the learner can explain it, apply it in FinTracker or a deliberate experiment, test it, and defend the trade-offs. Keep future topics as headings until they are studied and implemented.
+
+# 13. Mandatory Learning Methodology
 
 Every feature follows this sequence:
 
@@ -829,7 +899,7 @@ Copying code without understanding it does not count as completing a milestone.
 
 The learner must be able to modify the implementation, debug it, test it, and defend the design.
 
-# 13. Definition of Done
+# 14. Definition of Done
 
 A feature is not complete merely because the endpoint returns HTTP 200.
 
@@ -847,11 +917,15 @@ Each milestone must have:
 - A practical explanation of trade-offs.
 - Relevant interview questions and answers.
 
-# 14. Architectural Guardrails
+# 15. Architectural Guardrails
 
 - Start with a modular monolith for the Java core backend.
 - Introduce separate services when a genuine boundary or learning objective justifies them.
-- Keep PostgreSQL authoritative for financial data.
+- Keep Neon PostgreSQL authoritative for production financial data.
+- Keep Java authoritative for financial business rules, calculations, identity, authorization, and data access.
+- Treat Python as a model-facing service with no direct unrestricted financial database access.
+- Validate every model response before it influences application behavior.
+- Require explicit user approval and Java-side validation for any future financial mutation.
 - Keep AI calculations separate from authoritative financial computations.
 - Do not expose API keys in the frontend.
 - Never trust client-supplied user IDs for authorization.
@@ -860,9 +934,9 @@ Each milestone must have:
 - Do not introduce infrastructure without understanding its operational cost.
 - Preserve frontend compatibility.
 - Use measured performance evidence when making scaling decisions.
-- Keep the original Supabase database unchanged until migration verification is complete.
+- Preserve migration backups and reconciliation evidence; do not rerun one-time imports casually.
 
-# 15. Final Deliverables
+# 16. Final Deliverables
 
 The completed project should include:
 
@@ -890,7 +964,7 @@ The completed project should include:
 22. System design case studies.
 23. Interview preparation notes and implementation explanations.
 
-# 16. Success Criteria
+# 17. Success Criteria
 
 The project is successful when the developer can independently:
 
@@ -910,3 +984,12 @@ The project is successful when the developer can independently:
 - Defend architectural choices during senior-level interviews.
 
 **Final project principle:** FinTracker is both a real application and a structured engineering laboratory. Product quality and engineering depth must advance together.
+
+# 18. Current Project Status and Roadmap Rules
+
+- Phases 0–6 are treated as completed based on the current project state and prior verification.
+- Phase 7 is the next planned engineering phase and has not yet started as a completed standalone Python AI service.
+- The existing Java Gemini integration remains the current compatibility path until the new Python service is verified; it is not evidence that Phase 7 is complete.
+- PRD.md defines product requirements and phase scope. The engineering study notebook records learning concepts and explanations. They should complement, not duplicate, each other.
+- Styling-only polish and optional product enhancements should not silently block the engineering roadmap; critical correctness, security, data integrity, and reliability issues take priority.
+- No phase is complete solely because code was generated or a lesson was watched. Completion requires agreed acceptance criteria and verification evidence.
