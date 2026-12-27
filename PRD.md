@@ -990,3 +990,61 @@ The project is successful when the developer can independently:
 - PRD.md defines product requirements and phase scope. The engineering study notebook records learning concepts and explanations. They should complement, not duplicate, each other.
 - Styling-only polish and optional product enhancements should not silently block the engineering roadmap; critical correctness, security, data integrity, and reliability issues take priority.
 - No phase is complete solely because code was generated or a lesson was watched. Completion requires agreed acceptance criteria and verification evidence.
+
+
+---
+
+# 19. Mid-Level Role Calibration and Adaptive Learning
+
+## 19.1 Target role
+
+The primary near-term target is **Mid-Level Software Engineer** with approximately 1–3 years of professional software development experience. Position the project toward Java Backend Software Engineer, Backend Software Engineer, Full Stack Software Engineer (Java + React/Next.js), Java Full Stack Developer, and selectively Applied AI / GenAI Software Engineer roles where backend engineering is central.
+
+Applied AI is a differentiator, not a reason to neglect core software engineering. Do not position the learner as a Senior/Staff engineer or pure ML researcher based only on this curriculum.
+
+## 19.2 Core competency expectations
+
+Prioritize evidence that the learner can independently implement and maintain features across API, service, persistence, and frontend boundaries; design REST contracts, validation, error handling, and backward-compatible changes; reason about SQL, relational models, indexes, transactions, isolation, locking, and concurrency; apply authentication, authorization, and tenant isolation; write and debug unit, integration, API, contract, and E2E tests; diagnose defects and prevent regressions; explain design choices and operational risks; use Git, pull requests, CI, code review, and documentation; and communicate technical decisions clearly.
+
+## 19.3 Coding interview preparation
+
+DSA and practical coding are required alongside project implementation. Use Java as the primary interview language. Cover arrays/strings, hash maps/sets, two pointers, sliding windows, stacks/queues, linked lists, binary search, sorting, trees, graphs, heaps, recursion/backtracking, intervals/greedy algorithms, and dynamic programming fundamentals.
+
+For each exercise, explain the baseline approach, optimize it, state time/space complexity, implement readable code, test edge cases, and explain the reasoning aloud. Measure pattern understanding and independent problem-solving—not just the number of problems solved.
+
+## 19.4 Adaptive pace and April 2027 application target
+
+April 2027 is the target to begin applying, not a deadline to finish all phases. The learner's demonstrated pace determines weekly scope. Reassess based on independent implementation, debugging, tests, retention, and mock-interview performance. Accelerate when concepts are understood and applied independently; slow down and add practice when they are not.
+
+Do not defer applications until all advanced phases are complete. Begin applying to suitable roles when core readiness evidence is credible and continue learning alongside the job search. The possible May 31, 2027 contract end date is uncertain and must not be treated as confirmed.
+
+## 19.5 Evidence-based learning status
+
+Track each concept as Planned, Studying, Implemented, Verified, Explainable, or Needs revision. A topic reaches Explainable only when the learner can describe it without notes, modify the implementation, debug a relevant failure, test it, and defend trade-offs. Course completion, generated code, or a merged PR alone does not establish mastery.
+
+For each milestone, retain the FinTracker example, code/PR reference, independent contribution, tests, failure/debugging notes, trade-offs, recall result, and next review action.
+
+## 19.6 Recurring interview preparation
+
+Maintain recurring practice in Java/Spring and backend fundamentals, SQL and database design, DSA and practical coding, backend/system design, debugging and testing, and behavioral examples covering ownership, ambiguity, mistakes, and learning.
+
+Use spaced recall: explain immediately after implementation, revisit in the next study session, repeat roughly a week later, and later solve a new scenario using the same concept. Update the notebook only with learning evidence, not aspirational claims.
+
+## 19.7 Advanced topics explicitly retained
+
+These topics remain in the curriculum and must not be silently removed, but are sequenced after the core mid-level foundations:
+- **Phase 11 (Advanced AI):** LangGraph; build a hands-on MCP server with typed, authenticated, permission-aware tools; hybrid lexical + vector retrieval; retrieval fusion and reranking; LLM-as-judge; and practical LLM tracing/evaluation with LangSmith or Langfuse (learn one deeply, compare the other).
+- **Phase 12 (Production/Platform):** Kubernetes and Terraform through a bounded deployment lab covering orchestration, configuration/secrets, health probes, networking, scaling, rollout/rollback, infrastructure as code, and cost/operational trade-offs.
+- **RAG progression:** first build and evaluate basic permission-aware RAG; then add hybrid search, fusion, reranking, and judge-based evaluation. Advanced retrieval is not a Phase 7 prerequisite.
+- **MCP progression:** build a narrow server with explicit authentication, authorization, tenant isolation, schema validation, auditability, and tests. Do not expose unrestricted financial operations.
+- **Platform progression:** Kubernetes and Terraform are learning outcomes, not prerequisites for starting the April job search or deploying the current application.
+
+## 19.8 Job-readiness gates
+
+Review evidence for: independently implementing and testing a Java/Spring feature; designing and explaining a relational schema and non-trivial SQL query; explaining transaction boundaries, integrity, and concurrency risks; demonstrating authenticated APIs and tenant isolation; debugging a failure and adding regression protection; solving common DSA patterns in Java with complexity analysis; designing a moderately complex backend system and discussing reliability/scaling trade-offs; explaining FinTracker accurately while separating implemented work from proposals; and demonstrating the Python AI service only if Phase 7 is verified. These gates guide preparation and do not guarantee hiring outcomes.
+
+# 20. Adaptive Weekly Operating Cycle
+
+At the end of each study week, review planned versus completed work, independent implementation, blockers and their causes, debugging lessons, tests/CI evidence, concepts recalled without notes, DSA practice, and mock-interview feedback. Use this evidence to set the next week's scope. Keep Java/Spring, SQL, testing/debugging, DSA, and system design recurring throughout the roadmap.
+
+The roadmap defines breadth and order of learning; demonstrated understanding determines pace. Do not accelerate merely to finish a phase, and do not delay applying solely to finish advanced topics.
