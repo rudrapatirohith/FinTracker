@@ -694,17 +694,17 @@ Migration acceptance is based on verified ownership, row counts, financial total
 # 11. Implementation Phases
 
 ## Phase 0 — Existing Application Audit
-<badge>Completed</badge>
+**Status: Completed**
 
 The existing application and initial architecture were reviewed before selecting the current Java core-backend direction.
 
 ## Phase 1 — Local Development Foundation
-<badge>Completed</badge>
+**Status: Completed**
 
 The initial local development foundation included an early Python/FastAPI and PostgreSQL starter scaffold. That scaffold was an initial experiment, not a completed standalone AI service. The core application backend direction subsequently moved to Java Spring Boot. The old Python starter is reference material only; Phase 7 will establish a clean Python AI service rather than extend that scaffold by default.
 
 ## Phase 2 — Architecture and Database Foundation
-<badge>Completed</badge>
+**Status: Completed**
 
 Completed foundation:
 
@@ -714,7 +714,7 @@ Completed foundation:
 - Documented the key architectural decisions.
 
 ## Phase 3 — Authentication and Authorization
-<badge>Completed</badge>
+**Status: Completed**
 
 
 - User registration and login.
@@ -726,7 +726,7 @@ Completed foundation:
 - Security tests.
 
 ## Phase 4 — Financial Backend APIs
-<badge>Completed</badge>
+**Status: Completed**
 
 
 - Income.
@@ -740,7 +740,7 @@ Completed foundation:
 - Reports and analytics.
 
 ## Phase 5 — Data Migration
-<badge>Completed</badge>
+**Status: Completed**
 
 
 - Backup.
@@ -751,7 +751,7 @@ Completed foundation:
 - Rollback testing.
 
 ## Phase 6 — Frontend Integration
-<badge>Completed</badge>
+**Status: Completed**
 
 
 - Integrate the existing Next.js frontend.
