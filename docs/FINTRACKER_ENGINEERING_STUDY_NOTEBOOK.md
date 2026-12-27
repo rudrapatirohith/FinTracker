@@ -3,8 +3,8 @@
 ## Project architecture, completed concepts, and progressive learning roadmap
 
 **Repository:** `rudrapatirohith/FinTracker`  
-**Status:** Updated after Phase 6 and PR #56 merge  
-**Current architecture:** Next.js + Java Spring Boot Core API + PostgreSQL. A separate Python FastAPI AI service is planned for Phase 7.
+**Status:** Reviewed and updated 2026-12-27 against current main documentation and available repository evidence.  
+**Current architecture:** Next.js + Java Spring Boot Core API + PostgreSQL. Java currently owns the authenticated AI endpoint and calls Gemini. A Python FastAPI scaffold exists, but it currently provides only basic service/health endpoints; the Phase 7 AI workflow is not implemented.
 
 This notebook is the long-term hands-on learning guide and interview reference for FinTracker. It distinguishes what is implemented from what remains on the roadmap. A topic is not complete just because it appears in the PRD or an architecture diagram.
 
@@ -69,7 +69,9 @@ PostgreSQL
 
 **Current AI flow:** The browser calls authenticated `POST /api/v1/ai/chat`. Java builds financial context using owner-scoped reporting queries and calls Gemini using the server-only `FINTRACKER_AI_GEMINI_API_KEY`. The browser does not call Gemini directly and never receives the provider key.
 
-**Future AI boundary:** A Python FastAPI starter exists, but the separate Python AI service is not yet the completed production service. Phase 7 will define and implement the Java-to-Python contract. Java remains the authority for authentication, authorization, user ownership, and financial data access. Python should receive only the minimum authorized context needed for an AI task; it must not have unrestricted access to the financial database.
+**Python service baseline (repository inspection, 2026-12-27):** services/ai-service contains a FastAPI application with a root endpoint and /api/v1/health/live plus /api/v1/health/ready. The readiness endpoint currently checks PostgreSQL with SELECT 1; the settings include DATABASE_URL. The inspected application has no chat route, provider adapter, Java-to-Python contract, internal service authentication, financial tools, or AI-specific tests. Its current health test covers the root and liveness routes. Treat this as a starter scaffold, not an operational AI service. Before Phase 7 exposes it to financial workflows, decide whether its database dependency is needed at all; the target design must not give Python direct access to FinTracker's financial tables.
+
+**Future AI boundary:** Phase 7 will define and implement the Java-to-Python contract. Java remains the authority for authentication, authorization, user ownership, and financial data access. Python receives only the minimum authorized context and may request only explicit, typed, read-only financial operations through a Java-controlled boundary. It must not have unrestricted database access or arbitrary SQL capability.
 
 **Not implemented merely because planned:** Redis, Kafka, RabbitMQ, NGINX load balancing, gRPC, WebSockets, sharding, RAG, and fine-tuning remain future learning topics until implemented and tested.
 
@@ -289,7 +291,7 @@ The entries below describe concepts already represented in the application. They
 
 **Plain English:** Unit tests isolate small behaviors. Integration tests verify components working together, often against a real database. Browser E2E tests exercise user journeys. Component tests verify UI behavior. These layers catch different failures.
 
-**FinTracker:** PR #56 reported 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 dedicated session-expiry journey — 264 passing tests across those named suites. Browser coverage includes password recovery and refresh-session expiry. PostgreSQL integration coverage includes deterministic Google OIDC callback and a populated Flyway upgrade path. AI CI also passed, but this regression PR focused on frontend and Core API.
+**FinTracker (historical evidence):** PR #56 reported 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 dedicated session-expiry journey — 264 passing tests across those named suites at the time of that PR. Browser coverage included password recovery and refresh-session expiry. PostgreSQL integration coverage included deterministic Google OIDC callback and a populated Flyway upgrade path. These are historical PR results, not a claim about the latest main test totals or current production behavior. Re-check the current required CI runs before any merge or release.
 
 **Interview defense:** Why can't a service unit test prove a browser login journey? Why can PostgreSQL behavior differ from an in-memory database?
 
@@ -297,7 +299,7 @@ The entries below describe concepts already represented in the application. They
 
 **Plain English:** Continuous integration runs automated checks on code changes before merge. It catches broken builds, failing tests, static-analysis findings, and known dependency vulnerabilities early.
 
-**FinTracker:** CI includes frontend lint/type/build checks, Java unit and PostgreSQL integration tests, browser E2E, AI service tests, CodeQL, OSV dependency scanning, and other security checks. PR #56 was merged after its checks passed.
+**FinTracker:** Repository workflows provide frontend quality/build checks, Java unit and PostgreSQL-backed integration tests, browser E2E, AI-service checks, and security/dependency scanning. PR #56 was merged after its checks passed. Workflow definitions describe what should run; only the checks attached to the exact commit being reviewed prove that commit's result. Do not treat an older green run as evidence for a newer main SHA.
 
 **Interview defense:** Why is a green CI run evidence rather than a guarantee of defect-free software?
 
@@ -456,19 +458,21 @@ These sections intentionally contain no explanations or project examples yet. We
 
 # 37. Python AI service engineering — Phase 7
 
-## FastAPI service architecture
+## FastAPI service architecture and service lifecycle
 ## Pydantic request and response models
-## Java-to-Python service contract
-## Internal service authentication
-## AI provider abstraction
-## Model routing
-## Structured model responses
+## Java-to-Python service contract and versioning
+## Internal service authentication and secret rotation
+## AI provider abstraction and configuration
+## Low-cost provider selection and model routing
+## Structured model responses and schema validation
 ## AI request validation and error handling
-## AI service timeouts, retries, and fallbacks
-## Token and cost tracking
-## Streaming AI responses
-## Read-only financial tools
-## AI service tests and CI integration
+## Java-owned identity, authorization, and financial context
+## Typed read-only financial tools; no arbitrary SQL
+## Prompt-injection and untrusted-input defenses
+## AI service timeouts, bounded retries, and fallbacks
+## Token, latency, and cost tracking
+## AI evaluation dataset and regression tests
+## AI service CI, deployment, and observability
 
 # 38. LLM foundations
 
@@ -608,15 +612,50 @@ These sections intentionally contain no explanations or project examples yet. We
 | 3 | Authentication and authorization | Completed |
 | 4 | Financial backend APIs, dashboard, analytics, and reporting | Completed |
 | 5 | Supabase-to-PostgreSQL data migration | Completed and reconciled |
-| 6 | Frontend integration and Supabase cutover | Completed; PR #56 merged |
-| 7 | Python AI service | Not started |
+| 6 | Frontend integration and Supabase cutover | Completed for the Phase 6 cutover scope; PR #56 merged |
+| 7 | Python AI service | Not started; health-check scaffold only |
 | 8 | Distributed systems | Not started |
 | 9 | Scalability and reliability | Not started |
 | 10 | Advanced database engineering | Not started |
 | 11 | Advanced AI engineering | Not started |
 | 12 | Production deployment and interview readiness | Not started |
 
-**Phase 6 evidence:** PR #56 (`test: complete frontend and core API regression coverage`) was merged to `main`. Its reported suite totals were 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 session-expiry browser journey: 264 passing tests across those suites. This is strong regression protection for tested behaviors, not a guarantee that every possible defect is covered.
+**Phase 6 evidence (historical):** PR #56 (test: complete frontend and core API regression coverage) was merged to main. Its reported suite totals were 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 session-expiry browser journey: 264 passing tests across those suites. This is regression evidence for the tested behaviors at that commit, not a guarantee that every possible defect is covered or that the same totals describe today's main.
+
+**Separate open work:** PR #79, “Complete the application-wide FinTracker redesign,” is still draft/open and unmerged as of this review. Its scope includes reporting aggregation and USD/INR historical-conversion behavior as well as UI/theme work. It is therefore not accurately described as styling-only. Do not count its changes as merged Phase 6 behavior or use its test claims as evidence for main. Keep it separate from Phase 7 until its financial/reporting changes receive a focused review and its branch is reconciled with current main.
+
+## Phase 0–6 release-readiness sign-off
+
+The Phase 0–6 implementation milestones can be marked complete while operational release readiness remains a separate evidence-based checklist. The repository documents the cutover design, but the items below must be verified against the live deployment and current production data before calling the system fully production-ready. “Needs verification” does not mean a failure has been observed; it means this review did not find sufficient current evidence to sign it off.
+
+| Area | Current status | Evidence required / next action |
+|---|---|---|
+| Financial data reconciliation | Needs explicit sign-off | Reconcile the previously observed approximately $18.80 difference between the displayed/reported net amount and the expected amount. Record the exact scope, source rows, accepted calculation, and final result; do not silently adjust financial records. |
+| Neon backup and restore | Needs verification | Confirm a recent managed-database backup and complete a restore rehearsal in an isolated target. Record restore steps, duration, and validation results. |
+| Production authentication | Needs verification | Exercise Google OAuth callback, refresh rotation, logout/revocation, CSRF-protected mutations, secure cookie behavior, and session expiry in the deployed HTTPS browser. |
+| Cross-user authorization | Needs verification | Use two distinct accounts to prove that reads, writes, deletes, reports, and AI context cannot cross user boundaries. |
+| Password recovery / SMTP | Needs verification or explicitly disabled | If password recovery is enabled, verify real SMTP delivery and one-time reset behavior. If SMTP is not configured, keep the feature disabled and verify the API does not claim an email was sent. |
+| Database and deployment configuration | Needs verification | Confirm hosted JDBC SSL settings, production profile, migration permissions, OAuth redirect URI, exact CORS/frontend origin, and that no local datasource is used in production. |
+| Monitoring and alerting | Needs verification | Identify where backend/frontend/DB errors are observed, configure actionable alerts for service and database failures, and document who responds. |
+| Pagination and large-history behavior | Known documented limitation; revisit before scale | Current client-side all-pages loading is bounded and validates page metadata, but offset pagination is not a consistent snapshot. Test the documented ceiling and plan server-side filtering/cursor pagination before data volume requires it. |
+| Current CI evidence | Must be checked per commit | Confirm all required checks are green on the exact main SHA and on each PR head; historical PR results are not current evidence. |
+
+**Phase 7 entry gate:** Before implementing the Python AI service against real financial workflows, close or explicitly accept the financial reconciliation item, verify production identity/tenant isolation, and establish the backup/restore recovery path. Confirm the password-recovery and monitoring decisions as part of the same release-readiness review. This is a readiness gate, not a demand to change production data or deploy anything during Phase 7 design.
+
+## Finalized Phase 7 execution approach
+
+Phase 7 is an incremental extraction of the AI/model-facing work from the existing Java Gemini integration into the Python FastAPI service. It is not a rewrite of the Core API, a migration of financial data, or permission for the model/service to query Neon directly.
+
+1. **7.0 — Baseline and boundaries:** Preserve the working Java /api/v1/ai/chat path while auditing the existing FastAPI scaffold. Record current behavior, configuration, tests, and deployment assumptions. Decide whether the scaffold's current DATABASE_URL/SQLAlchemy dependency should be removed; Python must not receive credentials or direct access to financial tables.
+2. **7.1 — Contract-first design:** Define versioned Java-to-Python request/response schemas, correlation/request IDs, validation, size limits, error mapping, and compatibility behavior before writing the integration. Java authenticates the user and constructs the minimum owner-scoped context.
+3. **7.2 — Internal trust boundary:** Keep Python private to service-to-service traffic. Add explicit service authentication, secret rotation, least-privilege configuration, and request validation. The browser must continue calling Java only; CORS is not a substitute for service authentication.
+4. **7.3 — Provider abstraction:** Add a provider interface and configuration-driven model selection. Prioritize low-cost/free options where their availability, limits, privacy terms, and quality are acceptable; keep provider keys server-side and avoid coupling application contracts to one provider.
+5. **7.4 — Safe financial capabilities:** Start with read-only, typed tools. Java remains the authority that validates the authenticated owner and executes allowlisted financial reads. Python/model output may request a declared tool; it may not submit SQL, choose arbitrary tables, supply a trusted owner ID, or perform writes/transfers/payments.
+6. **7.5 — Structured answers and failure behavior:** Validate model output against schemas; define safe fallback behavior, bounded timeouts, and retries only where the operation is safe. Keep the existing Java path available until the Python path passes acceptance tests and a deliberate cutover decision is made.
+7. **7.6 — Security and quality gates:** Add unit/contract/integration tests, two-user isolation tests, prompt-injection tests, tool-argument validation, malformed-output handling, provider outage/timeout tests, and a small golden evaluation set. Add CI coverage before production integration.
+8. **7.7 — Operations and controlled rollout:** Add structured logs without secrets or unnecessary financial payloads, request tracing, latency/token/cost metrics, budget limits, health/readiness checks, and deployment configuration. Roll out only after test evidence and an explicit cutover/rollback plan.
+
+**Phase 7 completion criteria:** Java-to-Python contract is versioned and authenticated; Java remains the source of truth for identity and financial reads; no direct model/database access or arbitrary SQL exists; provider switching does not change the public frontend contract; structured outputs are validated; user isolation and failure paths are tested; cost/latency are observable; CI and rollback are documented. Installing FastAPI or returning a health response alone does not complete Phase 7.
 
 ---
 
