@@ -26,7 +26,7 @@ The existing Next.js frontend must be preserved and integrated incrementally.
 
 ## 2.1 Product Goals
 
-- Replace Supabase-dependent backend functionality with a custom backend.
+- Maintain the completed migration from the legacy Supabase-backed application to the Java/Spring Boot API and Neon PostgreSQL.
 - Implement custom authentication and authorization.
 - Support Google OAuth.
 - Preserve existing financial records and their identifiers.
@@ -706,15 +706,12 @@ The initial local development foundation included an early Python/FastAPI and Po
 ## Phase 2 — Architecture and Database Foundation
 <badge>Completed</badge>
 
-Implemented direction:
+Completed foundation:
 
-- Finalize Java/Spring Boot architecture.
-- Establish Java project structure.
-- Configure PostgreSQL connectivity.
-- Establish database migration strategy.
-- Define domain boundaries.
-- Create authentication and financial data models.
-- Document architectural decisions.
+- Established the Java/Spring Boot architecture and project structure.
+- Configured PostgreSQL connectivity and the database migration strategy.
+- Defined domain boundaries and authentication/financial data models.
+- Documented the key architectural decisions.
 
 ## Phase 3 — Authentication and Authorization
 <badge>Completed</badge>
@@ -758,7 +755,7 @@ Implemented direction:
 
 
 - Integrate the existing Next.js frontend.
-- Replace Supabase dependencies incrementally.
+- Keep the completed frontend-to-Java API integration stable.
 - Preserve UI behavior.
 - Test API compatibility.
 
