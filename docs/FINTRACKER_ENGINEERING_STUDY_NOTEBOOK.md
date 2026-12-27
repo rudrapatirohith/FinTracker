@@ -289,7 +289,7 @@ The entries below describe concepts already represented in the application. They
 
 **Plain English:** Unit tests isolate small behaviors. Integration tests verify components working together, often against a real database. Browser E2E tests exercise user journeys. Component tests verify UI behavior. These layers catch different failures.
 
-**FinTracker (historical evidence):** PR #56 reported 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 dedicated session-expiry journey — 264 passing tests across those named suites at the time of that PR. Browser coverage included password recovery and refresh-session expiry. PostgreSQL integration coverage included deterministic Google OIDC callback and a populated Flyway upgrade path. These are historical PR results, not a claim about the latest main test totals or current production behavior. Re-check the current required CI runs before any merge or release.
+**FinTracker:** PR #56 reported 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 dedicated session-expiry journey — 264 passing tests across those named suites. Browser coverage includes password recovery and refresh-session expiry. PostgreSQL integration coverage includes deterministic Google OIDC callback and a populated Flyway upgrade path. AI CI also passed, but this regression PR focused on frontend and Core API.
 
 **Interview defense:** Why can't a service unit test prove a browser login journey? Why can PostgreSQL behavior differ from an in-memory database?
 
@@ -297,7 +297,7 @@ The entries below describe concepts already represented in the application. They
 
 **Plain English:** Continuous integration runs automated checks on code changes before merge. It catches broken builds, failing tests, static-analysis findings, and known dependency vulnerabilities early.
 
-**FinTracker:** Repository workflows provide frontend quality/build checks, Java unit and PostgreSQL-backed integration tests, browser E2E, AI-service checks, and security/dependency scanning. PR #56 was merged after its checks passed. Workflow definitions describe what should run; only the checks attached to the exact commit being reviewed prove that commit's result. Do not treat an older green run as evidence for a newer main SHA.
+**FinTracker:** CI includes frontend lint/type/build checks, Java unit and PostgreSQL integration tests, browser E2E, AI service tests, CodeQL, OSV dependency scanning, and other security checks. PR #56 was merged after its checks passed.
 
 **Interview defense:** Why is a green CI run evidence rather than a guarantee of defect-free software?
 
@@ -618,7 +618,7 @@ These sections intentionally contain no explanations or project examples yet. We
 | 11 | Advanced AI engineering | Not started |
 | 12 | Production deployment and interview readiness | Not started |
 
-**Phase 6 learning evidence (historical):** PR #56 (`test: complete frontend and core API regression coverage`) was merged to `main`. Its reported suite totals were 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 session-expiry browser journey: 264 passing tests across those suites at that point in time. These examples illustrate the different testing layers; they are not a current test-count claim.
+**Phase 6 evidence:** PR #56 (`test: complete frontend and core API regression coverage`) was merged to `main`. Its reported suite totals were 98 frontend component tests, 83 Core API unit tests, 74 PostgreSQL integration tests, 8 full-stack browser journeys, and 1 session-expiry browser journey: 264 passing tests across those suites. This is strong regression protection for tested behaviors, not a guarantee that every possible defect is covered.
 
 ---
 
