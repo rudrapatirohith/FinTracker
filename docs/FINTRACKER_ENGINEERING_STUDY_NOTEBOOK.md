@@ -3,10 +3,11 @@
 ## Project architecture, completed concepts, and progressive learning roadmap
 
 **Repository:** `rudrapatirohith/FinTracker`  
-**Status:** Reviewed 2026-12-27 against the project PRD and current repository structure.  
-**Current architecture:** Next.js + Java Spring Boot Core API + PostgreSQL. The current AI chat endpoint is implemented in Java and calls Gemini. A Python FastAPI starter exists, but the separate AI service and Java-to-Python integration are Phase 7 work.
+**Product and phase source of truth:** [`PRD.md`](../PRD.md)  
+**Status:** Reviewed 2026-12-27 against the merged PRD v2.0 and current repository structure.  
+**Current architecture:** Next.js + Java Spring Boot Core API + Neon PostgreSQL in production. The current AI chat endpoint is implemented in Java and calls Gemini. The earlier Python FastAPI starter is reference material only; the fresh standalone AI service and Java-to-Python integration are Phase 7 work.
 
-This notebook is the long-term hands-on learning guide and interview reference for FinTracker. It distinguishes what is implemented from what remains on the roadmap. A topic is not complete just because it appears in the PRD or an architecture diagram.
+This notebook is the long-term hands-on learning guide and interview reference for FinTracker. It records concepts actually understood and applied, with FinTracker examples, and keeps future concepts as headings until we study and implement them. The PRD defines product requirements, phase scope, and the complete curriculum; this notebook is the practical learning record, not a replacement for that curriculum. A topic is not complete just because it appears in the PRD or an architecture diagram.
 
 ## How we learn each concept
 
@@ -16,6 +17,15 @@ This notebook is the long-term hands-on learning guide and interview reference f
 4. **Test** — unit, integration, API, and end-to-end evidence as appropriate.
 5. **Break** — deliberately exercise invalid inputs, duplicate requests, concurrency, slow queries, and unavailable dependencies.
 6. **Defend** — explain the implementation and alternatives as in a senior engineering interview.
+
+### Learning resources and course mapping
+
+- **Udemy — LLM Engineering: Master AI and Large Language Models:** https://www.udemy.com/course/llm-engineering-master-ai-and-large-language-models/
+- **AI Atlas:** https://aiatlas.codefirsttech.ai/
+- Use FinTracker as the primary project for the course. Integrate the concepts already covered in the course's earlier weeks and map the remaining lessons to the FinTracker AI service and later engineering phases. Use a small isolated experiment only when a concept cannot reasonably be demonstrated in the application.
+- Map LLM foundations to Part III, Section 38; the fresh Python service to Section 37; tool calling and safety to Section 39; Hugging Face to Section 40; evaluation to Section 41; RAG to Section 42; fine-tuning to Section 43; and production AI to Section 44.
+- Map backend, database, distributed-systems, scalability, reliability, and production-engineering study to Sections 29–36. Use Sections 45–46 for system-design practice.
+- These resources support the PRD curriculum; they do not replace it. Watching a lesson is not evidence of implementation or mastery.
 
 ### Engineering quality rules
 
@@ -65,6 +75,7 @@ PostgreSQL
   - financial domain records
   - relationships, constraints, indexes
   - Flyway-managed schema
+  - Neon PostgreSQL is the production database
 ```
 
 **Current AI flow:** The browser calls authenticated `POST /api/v1/ai/chat`. Java builds financial context using owner-scoped reporting queries and calls Gemini using the server-only `FINTRACKER_AI_GEMINI_API_KEY`. The browser does not call Gemini directly and never receives the provider key.
@@ -332,6 +343,9 @@ These sections intentionally contain no explanations or project examples yet. We
 ## Optimistic locking
 ## Pessimistic locking
 ## Idempotent APIs and duplicate-request protection
+## Spring Data JPA and Hibernate behavior
+## Domain-driven design and practical domain boundaries
+## API sorting and filtering
 ## Advanced API versioning and compatibility
 ## OpenAPI contract design and contract testing
 ## OWASP API security and threat modeling
@@ -370,6 +384,7 @@ These sections intentionally contain no explanations or project examples yet. We
 ## CAP theorem
 ## Consistency models
 ## Strong versus eventual consistency
+## Availability and failure detection
 ## Network partitions and partial failure
 ## Synchronous versus asynchronous communication
 ## Distributed transactions
@@ -464,6 +479,8 @@ These sections intentionally contain no explanations or project examples yet. We
 ## Low-cost provider selection and model routing
 ## Structured model responses and schema validation
 ## AI request validation and error handling
+## Streaming AI responses and backpressure
+## AI request history, retention, and privacy
 ## Java-owned identity, authorization, and financial context
 ## Typed read-only financial tools; no arbitrary SQL
 ## Prompt-injection and untrusted-input defenses
@@ -605,13 +622,13 @@ These sections intentionally contain no explanations or project examples yet. We
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Existing application audit | Completed |
-| 1 | Local development foundation / starter environment | Completed as initial foundation |
+| 1 | Local development foundation / starter environment | Completed as an initial experiment; the old Python scaffold is not the Phase 7 service |
 | 2 | Architecture and database foundation | Completed for current Java/PostgreSQL direction |
 | 3 | Authentication and authorization | Completed |
 | 4 | Financial backend APIs, dashboard, analytics, and reporting | Completed |
 | 5 | Supabase-to-PostgreSQL data migration | Completed and reconciled |
 | 6 | Frontend integration and Supabase cutover | Completed for the Phase 6 cutover scope; PR #56 merged |
-| 7 | Python AI service | Not started; starter scaffold only |
+| 7 | Fresh Python AI service implementation | Planned; not started as a standalone service. The earlier scaffold is reference-only. |
 | 8 | Distributed systems | Not started |
 | 9 | Scalability and reliability | Not started |
 | 10 | Advanced database engineering | Not started |
