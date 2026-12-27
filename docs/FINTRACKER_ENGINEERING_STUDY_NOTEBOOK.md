@@ -3,10 +3,11 @@
 ## Project architecture, completed concepts, and progressive learning roadmap
 
 **Repository:** `rudrapatirohith/FinTracker`  
-**Status:** Updated after Phase 6 and PR #56 merge  
-**Current architecture:** Next.js + Java Spring Boot Core API + PostgreSQL. A separate Python FastAPI AI service is planned for Phase 7.
+**Product and phase source of truth:** [`PRD.md`](../PRD.md)  
+**Status:** Reviewed 2026-12-27 against the merged PRD v2.0 and current repository structure.  
+**Current architecture:** Next.js + Java Spring Boot Core API + Neon PostgreSQL in production. The current AI chat endpoint is implemented in Java and calls Gemini. The earlier Python FastAPI starter is reference material only; the fresh standalone AI service and Java-to-Python integration are Phase 7 work.
 
-This notebook is the long-term hands-on learning guide and interview reference for FinTracker. It distinguishes what is implemented from what remains on the roadmap. A topic is not complete just because it appears in the PRD or an architecture diagram.
+This notebook is the long-term hands-on learning guide and interview reference for FinTracker. It records concepts actually understood and applied, with FinTracker examples, and keeps future concepts as headings until we study and implement them. The PRD defines product requirements, phase scope, and the complete curriculum; this notebook is the practical learning record, not a replacement for that curriculum. A topic is not complete just because it appears in the PRD or an architecture diagram.
 
 ## How we learn each concept
 
@@ -16,6 +17,15 @@ This notebook is the long-term hands-on learning guide and interview reference f
 4. **Test** — unit, integration, API, and end-to-end evidence as appropriate.
 5. **Break** — deliberately exercise invalid inputs, duplicate requests, concurrency, slow queries, and unavailable dependencies.
 6. **Defend** — explain the implementation and alternatives as in a senior engineering interview.
+
+### Learning resources and course mapping
+
+- **Udemy — LLM Engineering: Master AI and Large Language Models:** https://www.udemy.com/course/llm-engineering-master-ai-and-large-language-models/
+- **AI Atlas:** https://aiatlas.codefirsttech.ai/
+- Use FinTracker as the primary project for the course. Integrate the concepts already covered in the course's earlier weeks and map the remaining lessons to the FinTracker AI service and later engineering phases. Use a small isolated experiment only when a concept cannot reasonably be demonstrated in the application.
+- Map LLM foundations to Part III, Section 38; the fresh Python service to Section 37; tool calling and safety to Section 39; Hugging Face to Section 40; evaluation to Section 41; RAG to Section 42; fine-tuning to Section 43; and production AI to Section 44.
+- Map backend, database, distributed-systems, scalability, reliability, and production-engineering study to Sections 29–36. Use Sections 45–46 for system-design practice.
+- These resources support the PRD curriculum; they do not replace it. Watching a lesson is not evidence of implementation or mastery.
 
 ### Engineering quality rules
 
@@ -65,11 +75,12 @@ PostgreSQL
   - financial domain records
   - relationships, constraints, indexes
   - Flyway-managed schema
+  - Neon PostgreSQL is the production database
 ```
 
 **Current AI flow:** The browser calls authenticated `POST /api/v1/ai/chat`. Java builds financial context using owner-scoped reporting queries and calls Gemini using the server-only `FINTRACKER_AI_GEMINI_API_KEY`. The browser does not call Gemini directly and never receives the provider key.
 
-**Future AI boundary:** A Python FastAPI starter exists, but the separate Python AI service is not yet the completed production service. Phase 7 will define and implement the Java-to-Python contract. Java remains the authority for authentication, authorization, user ownership, and financial data access. Python should receive only the minimum authorized context needed for an AI task; it must not have unrestricted access to the financial database.
+**Phase 7 learning boundary:** The Python FastAPI starter is not yet the separate AI service described in the PRD. Phase 7 will cover the service architecture, Java-to-Python contract, provider abstraction, structured responses, and read-only financial tools. Java remains responsible for authentication, authorization, user ownership, financial calculations, and authoritative financial data access. Python must not become an unrestricted database client.
 
 **Not implemented merely because planned:** Redis, Kafka, RabbitMQ, NGINX load balancing, gRPC, WebSockets, sharding, RAG, and fine-tuning remain future learning topics until implemented and tested.
 
@@ -332,6 +343,9 @@ These sections intentionally contain no explanations or project examples yet. We
 ## Optimistic locking
 ## Pessimistic locking
 ## Idempotent APIs and duplicate-request protection
+## Spring Data JPA and Hibernate behavior
+## Domain-driven design and practical domain boundaries
+## API sorting and filtering
 ## Advanced API versioning and compatibility
 ## OpenAPI contract design and contract testing
 ## OWASP API security and threat modeling
@@ -370,6 +384,7 @@ These sections intentionally contain no explanations or project examples yet. We
 ## CAP theorem
 ## Consistency models
 ## Strong versus eventual consistency
+## Availability and failure detection
 ## Network partitions and partial failure
 ## Synchronous versus asynchronous communication
 ## Distributed transactions
@@ -456,19 +471,23 @@ These sections intentionally contain no explanations or project examples yet. We
 
 # 37. Python AI service engineering — Phase 7
 
-## FastAPI service architecture
+## FastAPI service architecture and service lifecycle
 ## Pydantic request and response models
-## Java-to-Python service contract
-## Internal service authentication
-## AI provider abstraction
-## Model routing
-## Structured model responses
+## Java-to-Python service contract and versioning
+## Internal service authentication and secret rotation
+## AI provider abstraction and configuration
+## Low-cost provider selection and model routing
+## Structured model responses and schema validation
 ## AI request validation and error handling
-## AI service timeouts, retries, and fallbacks
-## Token and cost tracking
-## Streaming AI responses
-## Read-only financial tools
-## AI service tests and CI integration
+## Streaming AI responses and backpressure
+## AI request history, retention, and privacy
+## Java-owned identity, authorization, and financial context
+## Typed read-only financial tools; no arbitrary SQL
+## Prompt-injection and untrusted-input defenses
+## AI service timeouts, bounded retries, and fallbacks
+## Token, latency, and cost tracking
+## AI evaluation dataset and regression tests
+## AI service CI, deployment, and observability
 
 # 38. LLM foundations
 
@@ -603,13 +622,13 @@ These sections intentionally contain no explanations or project examples yet. We
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Existing application audit | Completed |
-| 1 | Local development foundation / starter environment | Completed as initial foundation |
+| 1 | Local development foundation / starter environment | Completed as an initial experiment; the old Python scaffold is not the Phase 7 service |
 | 2 | Architecture and database foundation | Completed for current Java/PostgreSQL direction |
 | 3 | Authentication and authorization | Completed |
 | 4 | Financial backend APIs, dashboard, analytics, and reporting | Completed |
 | 5 | Supabase-to-PostgreSQL data migration | Completed and reconciled |
-| 6 | Frontend integration and Supabase cutover | Completed; PR #56 merged |
-| 7 | Python AI service | Not started |
+| 6 | Frontend integration and Supabase cutover | Completed for the Phase 6 cutover scope; PR #56 merged |
+| 7 | Fresh Python AI service implementation | Planned; not started as a standalone service. The earlier scaffold is reference-only. |
 | 8 | Distributed systems | Not started |
 | 9 | Scalability and reliability | Not started |
 | 10 | Advanced database engineering | Not started |
@@ -638,3 +657,124 @@ Before calling a concept learned, be able to:
 ## Final principle
 
 **FinTracker is both a real application and a structured engineering laboratory.** A future technology is not complete because a dependency was installed or a diagram was drawn. A concept becomes completed in this notebook only after we understand it, make a justified design decision, implement it, test it, deliberately exercise failure cases, and can defend the trade-offs.
+
+
+---
+
+# Part IV — Adaptive learning and mid-level interview preparation
+
+## 49. Learning pace and evidence-based progression
+
+The roadmap is a scope map, not a fixed-speed schedule. Progress is calibrated from observed implementation work, debugging effort, independent reasoning, retention, and interview explanation—not from hours watched or PR count.
+
+### Working principles
+
+- Keep April 2027 as the target to begin applying, not as a deadline to finish every roadmap phase.
+- Adjust weekly scope to the learner's demonstrated pace. Increase difficulty when concepts are understood and applied independently; slow down and add practice when explanations, implementation, or recall are weak.
+- Do not equate long hours with mastery. Deliberate practice, rest, and spaced revision are part of the plan.
+- Keep applying preparation active while FinTracker implementation continues. Do not postpone applications until every advanced topic is complete.
+- Prioritize mid-level Java backend/full-stack competencies before advanced infrastructure breadth.
+
+### Progress evidence to record
+
+For each learning milestone, record:
+- Concept and the production problem it solves.
+- FinTracker feature, files, API, schema, or experiment where it appears.
+- What the learner designed and implemented independently versus with guidance.
+- Tests run and their results; relevant PR/commit references.
+- Failure cases debugged and the root cause.
+- Trade-offs the learner can explain.
+- Recall result: can the learner explain it without notes?
+- Next practice needed and a review date.
+
+Use these statuses:
+- **Planned:** not studied yet.
+- **Studying:** currently learning or implementing.
+- **Implemented:** code exists, but understanding/verification is incomplete.
+- **Verified:** tests and required behavior are evidenced.
+- **Explainable:** learner can independently explain, modify, debug, and defend it.
+- **Needs revision:** previously learned but recall or application needs reinforcement.
+
+Only mark a topic mastered when evidence supports **Explainable**. A merged PR alone is not proof of mastery.
+
+## 50. Mid-level software engineer competency matrix
+
+The target is a mid-level Java backend/full-stack role with applied AI as a differentiator. Build evidence for:
+
+- Independently implementing features across controller, service, repository, DTO, UI, and database layers.
+- Designing clear REST contracts, validation, status codes, and error handling.
+- Writing correct SQL and understanding joins, indexes, transactions, isolation, and query plans.
+- Enforcing authentication, authorization, and multi-tenant data isolation.
+- Writing useful unit, integration, contract, and end-to-end tests.
+- Debugging unfamiliar code, production-style failures, and regressions.
+- Explaining modular design, API boundaries, database trade-offs, and reliability choices.
+- Working effectively with Git, branches, pull requests, CI, code review, and technical documentation.
+- Communicating ownership, uncertainty, trade-offs, and lessons learned.
+
+## 51. Coding interview and problem-solving track
+
+Practice DSA consistently alongside project work. Prioritize:
+- Arrays and strings; hash maps and sets.
+- Two pointers and sliding windows.
+- Stack, queue, linked list.
+- Binary search and sorting.
+- Trees, binary search trees, and graph traversal.
+- Heaps and priority queues.
+- Recursion and backtracking.
+- Intervals and greedy reasoning.
+- Dynamic programming fundamentals.
+- Time and space complexity.
+
+For each problem: explain the brute-force approach, improve it, state complexity, implement cleanly, test edge cases, and explain the reasoning aloud. Use Java as the primary interview language unless a target role requires otherwise. Track patterns understood rather than counting solved problems only.
+
+## 52. Practical backend and system-design interview track
+
+Use FinTracker examples to practice:
+- API design, pagination, filtering, sorting, idempotency, and versioning.
+- Relational modeling, transaction boundaries, locking, and concurrency.
+- Authentication, authorization, tenant isolation, and secrets.
+- Caching, asynchronous processing, retries, timeouts, and circuit breakers.
+- Observability, debugging, deployment, rollback, and recovery.
+- Capacity estimation, bottleneck identification, consistency, and failure analysis.
+
+For every answer, distinguish what FinTracker currently implements, what was tested in an isolated lab, and what remains a design proposal. Never describe planned infrastructure as production experience.
+
+## 53. Interview recall and spaced revision
+
+Maintain a rolling revision queue:
+- Same session: summarize the concept from memory after implementation.
+- Next study session: answer a few questions without opening the notebook.
+- About one week later: explain and modify the implementation again.
+- Later review: solve a new scenario that uses the same concept.
+
+When recall fails, mark **Needs revision**, revisit the code, and add a simpler explanation or exercise. The notebook is a revision aid, not a script to memorize.
+
+## 54. April 2027 application-readiness gates
+
+Begin applying when the core evidence is credible; do not wait for all advanced phases. Review these gates together:
+
+1. Can independently implement and test a representative Java/Spring feature.
+2. Can design and explain a relational schema and a non-trivial SQL query; diagnose a basic query-plan or indexing issue.
+3. Can explain transaction boundaries, data integrity, and concurrent-update risks.
+4. Can demonstrate secure authenticated APIs and explain tenant isolation.
+5. Can debug a failing test or application issue systematically and show the regression test.
+6. Can solve common DSA patterns in Java while explaining complexity.
+7. Can design a moderately complex backend system and discuss scaling and failure trade-offs.
+8. Can describe FinTracker honestly, including personal contribution, team/tool assistance, trade-offs, and lessons learned.
+9. Can demonstrate the Phase 7 Python AI integration if it is ready; otherwise present it clearly as active work, not a completed production feature.
+
+Review readiness using actual mock interviews and feedback. These gates guide preparation; they do not guarantee a hiring outcome.
+
+## 55. Weekly adaptive review
+
+At the end of each week, record:
+- What was planned versus completed.
+- What was implemented independently.
+- What took longer than expected and why.
+- Bugs/failures understood and fixed.
+- Concepts recalled without notes.
+- Test and CI evidence.
+- Interview practice completed.
+- What should be accelerated, repeated, or deferred next week.
+
+Adjust the next week's scope based on this evidence. Keep Java/Spring, SQL, testing/debugging, DSA, and system design as recurring priorities while progressing through the PRD phases.
